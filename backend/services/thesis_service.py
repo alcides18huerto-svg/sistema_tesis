@@ -1,0 +1,81 @@
+from datetime import datetime, date
+from backend.models.thesis import Thesis
+from backend.models.jury import Jury
+from backend.models.evaluation import Evaluation
+from backend.models.teacher import Teacher
+from backend.services.business_days_service import BusinessDaysService
+from backend.services.notification_service import NotificationService
+from backend.extensions import db
+
+class ThesisService:
+    @staticmethod
+    def get_all():
+        return Thesis.query.order_by(Thesis.submission_date.desc()).all()
+
+    @staticmethod
+    def get_by_id(thesis_id: int):
+        return Thesis.query.get(thesis_id)
+
+    @staticmethod
+    def assign_juries(thesis_id: int, president_id: int = None, secretary_id: int = None, vocal_id: int = None, juries_list: list = None):
+        """
+        Asigna la comisión o terna de jurados (cantidad manual y flexible: 1, 2, 3, 6, etc.)
+        e inicializa el plazo normativo de 15 días hábiles.
+        """
+        thesis = Thesis.query.get_or_404(thesis_id)
+        
+        # Calcular fecha de vencimiento (15 días hábiles a partir de hoy)
+        due_date = BusinessDaysService.calculate_due_date(date.today(), 15)
+        due_datetime = datetime.combine(due_date, datetime.max.time())
+
+        if not juries_list:
+            juries_list = []
+            if president_id:
+                juries_list.append({"teacher_id": president_id, "role": "PRESIDENTE"})
+            if secretary_id:
+                juries_list.append({"teacher_id": secretary_id, "role": "SECRETARIO"})
+            if vocal_id:
+                juries_list.append({"teacher_id": vocal_id, "role": "VOCAL"})
+
+        created_juries = []
+        for item in juries_list:
+            if isinstance(item, dict):
+                teacher_id = item.get('teacher_id')
+                role_name = item.get('role', 'JURADO')
+            else:
+                teacher_id, role_name = item[0], item[1]
+
+            if not teacher_id:
+                continue
+
+            jury = Jury(
+                thesis_id=thesis.id,
+                teacher_id=int(teacher_id),
+                role=role_name or "JURADO",
+                status="ASIGNADO"
+            )
+            db.session.add(jury)
+            db.session.flush()
+
+            # Crear evaluación asociada con plazo de 15 días hábiles
+            eval_entry = Evaluation(
+                jury_id=jury.id,
+                status="PENDIENTE",
+                start_date=datetime.utcnow(),
+                due_date=due_datetime
+            )
+            db.session.add(eval_entry)
+            created_juries.append(jury)
+
+            # Notificar al docente
+            teacher = Teacher.query.get(teacher_id)
+            if teacher and teacher.user_id:
+                NotificationService.send(
+                    teacher.user_id,
+                    f"Ha sido designado como {role_name} para evaluar la tesis '{thesis.title}'. Plazo: 15 días hábiles."
+                )
+
+        thesis.status = "EN_REVISION"
+        db.session.commit()
+        return created_juries
+

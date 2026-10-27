@@ -1,0 +1,292 @@
+from flask import Blueprint, request, jsonify
+from backend.models.user import User
+from backend.models.role import Role
+from backend.models.student import Student
+from backend.models.teacher import Teacher
+from backend.services.audit_service import AuditService
+from backend.services import login_guard
+from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
+from backend.utils.constants import ROLE_DOCENTE, ROLE_ESTUDIANTE
+from backend.utils.validators import validate_unheval_email
+from backend.extensions import db
+import logging
+
+logger = logging.getLogger(__name__)
+user_bp = Blueprint('user_bp', __name__)
+
+MIN_PASSWORD_LENGTH = 8
+
+
+def _role_name(role_id):
+    role = Role.query.get(role_id)
+    return role.name if role else "N/A"
+
+
+def _serialize_user(u):
+    from backend.services import login_guard
+    from datetime import datetime
+
+    locked = login_guard.is_locked(u)
+    return {
+        "id": u.id,
+        "email": u.email,
+        "first_name": u.first_name,
+        "last_name": u.last_name,
+        "role_id": u.role_id,
+        "role": _role_name(u.role_id),
+        "is_active": u.is_active,
+        "failed_attempts": u.failed_attempts or 0,
+        "locked_until": u.locked_until.isoformat() if u.locked_until else None,
+        "locked": locked,
+        "retry_after": login_guard.retry_after_seconds(u) if locked else 0,
+        "suspended": u.suspended_at is not None,
+        "created_at": u.created_at.strftime("%Y-%m-%d %H:%M") if u.created_at else None
+    }
+
+
+def _validate_password(password: str):
+    if not password or len(password) < MIN_PASSWORD_LENGTH:
+        return f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres."
+    return None
+
+
+def _validate_email(email: str):
+    # Cuenta seed del sistema local puede no cumplir dominio si se usa en demo
+    clean = (email or '').strip().lower()
+    if not clean or '@' not in clean:
+        return "El correo electrónico no es válido."
+    return None
+
+
+def _sync_profile(user, data, role_name):
+    # Crea o completa el perfil (Student / Teacher) según el rol del usuario."
+    if role_name == ROLE_ESTUDIANTE:
+        student = Student.query.filter_by(user_id=user.id).first()
+        if not student:
+            student = Student(user_id=user.id)
+            db.session.add(student)
+        student.student_code = (data.get('student_code') or student.student_code or f"EST-{user.id:06d}").strip()
+        student.faculty = (data.get('faculty') or student.faculty or 'Facultad de Ingeniería Industrial y de Sistemas').strip()
+        student.school = (data.get('school') or student.school or 'Ingeniería de Sistemas').strip()
+    elif role_name == ROLE_DOCENTE:
+        teacher = Teacher.query.filter_by(user_id=user.id).first()
+        if not teacher:
+            teacher = Teacher(user_id=user.id)
+            db.session.add(teacher)
+        teacher.teacher_code = (data.get('teacher_code') or teacher.teacher_code or f"DOC-{user.id:04d}").strip()
+        teacher.department = (data.get('department') or teacher.department or 'Ingeniería de Sistemas').strip()
+        teacher.academic_degree = (data.get('academic_degree') or teacher.academic_degree or None)
+        # Categoría docente (PRINCIPAL / AUXILIAR / AUDITOR): define el rol en la terna.
+        if 'category' in data:
+            from backend.services.teacher_service import TeacherService
+            teacher.category = TeacherService.normalize_category(data.get('category'))
+
+
+@user_bp.route('/', methods=['GET'])
+@role_required('ADMINISTRADOR', 'SECRETARIA')
+def list_users():
+    # Se devuelven también cuentas bloqueadas, suspendidas o inactivas para
+    # que el administrador pueda verlas y reactivarlas.
+    users = User.query.order_by(User.id).all()
+    return jsonify([_serialize_user(u) for u in users]), 200
+
+
+@user_bp.route('/<int:user_id>', methods=['GET'])
+@role_required('ADMINISTRADOR', 'SECRETARIA')
+def get_user(user_id):
+    u = User.query.get_or_404(user_id)
+    return jsonify(_serialize_user(u)), 200
+
+
+@user_bp.route('/', methods=['POST'])
+@role_required('ADMINISTRADOR')
+def create_user():
+    data = request.get_json() or {}
+    required = ['email', 'password', 'first_name', 'last_name', 'role_id']
+    missing = [f for f in required if not data.get(f)]
+    if missing:
+        return jsonify({"error": f"Campos requeridos: {', '.join(missing)}"}), 400
+
+    email_err = _validate_email(data['email'])
+    if email_err:
+        return jsonify({"error": email_err}), 400
+
+    pwd_err = _validate_password(data['password'])
+    if pwd_err:
+        return jsonify({"error": pwd_err}), 400
+
+    if User.query.filter_by(email=data['email'].strip().lower()).first():
+        return jsonify({"error": "El correo ya está registrado."}), 409
+
+    role = Role.query.get(data['role_id'])
+    if not role:
+        return jsonify({"error": "El rol indicado no existe."}), 400
+    if role.name == ROLE_ESTUDIANTE and not data.get('student_code'):
+        return jsonify({"error": "El código de estudiante es obligatorio para el rol ESTUDIANTE."}), 400
+    user = User(
+        email=data['email'].strip().lower(),
+        first_name=data['first_name'].strip(),
+        last_name=data['last_name'].strip(),
+        role_id=data['role_id']
+    )
+    user.set_password(data['password'])
+    db.session.add(user)
+
+    try:
+        # Crear también el perfil correspondiente (Student / Teacher)
+        db.session.flush()
+        _sync_profile(user, data, role.name)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.exception("Error creando usuario")
+        return jsonify({"error": "No se pudo crear el usuario. Verifique los datos e inténtelo nuevamente."}), 400
+    AuditService.log(f"Creación de usuario {user.email}", user_id=user.id, entity_type="USER", entity_id=user.id)
+
+    return jsonify({"message": "Usuario creado exitosamente", "user_id": user.id}), 201
+
+
+@user_bp.route('/<int:user_id>', methods=['PUT'])
+@role_required('ADMINISTRADOR')
+def update_user(user_id):
+    user = User.query.get_or_404(user_id)
+    data = request.get_json() or {}
+
+    if 'first_name' in data:
+        user.first_name = data['first_name'].strip()
+    if 'last_name' in data:
+        user.last_name = data['last_name'].strip()
+    if 'email' in data:
+        email_err = _validate_email(data['email'])
+        if email_err:
+            return jsonify({"error": email_err}), 400
+        user.email = data['email'].strip().lower()
+    if 'role_id' in data:
+        new_role = Role.query.get(data['role_id'])
+        if not new_role:
+            return jsonify({"error": "El rol indicado no existe."}), 400
+        user.role_id = data['role_id']
+    if 'is_active' in data:
+        user.is_active = bool(data['is_active'])
+        if user.is_active:
+            # Reactivar limpia el bloqueo y la suspensión por intentos fallidos
+            login_guard.unlock(user)
+    if 'password' in data and data['password']:
+        pwd_err = _validate_password(data['password'])
+        if pwd_err:
+            return jsonify({"error": pwd_err}), 400
+        user.set_password(data['password'])
+        # Cambio de contraseña reinicia el contador de intentos fallidos
+        login_guard.register_success(user)
+
+    # Actualizar/crear el perfil según el rol vigente
+    try:
+        _sync_profile(user, data, _role_name(user.role_id))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.exception("Error actualizando usuario")
+        return jsonify({"error": "No se pudo actualizar el usuario. Verifique los datos."}), 400
+    AuditService.log(f"Actualización de usuario ID {user_id}", entity_type="USER", entity_id=user_id)
+
+    return jsonify({"message": "Usuario actualizado exitosamente"}), 200
+
+
+@user_bp.route('/<int:user_id>', methods=['DELETE'])
+@role_required('ADMINISTRADOR')
+def deactivate_user(user_id):
+    user = User.query.get_or_404(user_id)
+    user.is_active = False
+    db.session.commit()
+
+    AuditService.log(f"Desactivación de usuario ID {user_id}", entity_type="USER", entity_id=user_id)
+
+    return jsonify({"message": "Usuario desactivado exitosamente"}), 200
+
+
+@user_bp.route('/<int:user_id>/unlock', methods=['POST'])
+@role_required('ADMINISTRADOR')
+def unlock_user(user_id):
+    """
+    Desbloquea y/o reactiva una cuenta afectada por la política de
+    intentos fallidos (bloqueo temporal o suspensión).
+    """
+    user = User.query.get_or_404(user_id)
+    was_suspended = user.suspended_at is not None
+    was_locked = login_guard.is_locked(user)
+
+    login_guard.unlock(user)
+    db.session.commit()
+
+    AuditService.log(
+        f"{'Reactivación' if was_suspended else 'Desbloqueo'} de usuario "
+        f"{user.email} (ID {user_id})",
+        user_id=get_request_user().id if get_request_user() else None,
+        entity_type="USER",
+        entity_id=user_id,
+    )
+
+    if was_suspended:
+        message = "Cuenta reactivada. El usuario ya puede iniciar sesión."
+    elif was_locked:
+        message = "Bloqueo eliminado. El usuario ya puede iniciar sesión."
+    else:
+        message = "Cuenta habilitada. El usuario ya puede iniciar sesión."
+    return jsonify({"message": message}), 200
+
+
+@user_bp.route('/students', methods=['GET'])
+@role_required('ADMINISTRADOR', 'SECRETARIA')
+def list_students():
+    students = Student.query.all()
+    result = []
+    for s in students:
+        user = User.query.get(s.user_id)
+        result.append({
+            "id": s.id,
+            "student_code": s.student_code,
+            "faculty": s.faculty,
+            "school": s.school,
+            "user_id": s.user_id,
+            "name": f"{user.first_name} {user.last_name}" if user else "N/A",
+            "email": user.email if user else ""
+        })
+    return jsonify(result), 200
+
+
+@user_bp.route('/teachers', methods=['GET'])
+@token_required
+def list_teachers():
+    # DOCENTE y SECRETARIA necesitan el listado para asignar jurados / evaluaciones
+    role = get_request_role()
+    if role not in ('ADMINISTRADOR', 'SECRETARIA', 'DOCENTE'):
+        return jsonify({"error": "Acceso Denegado", "message": "Se requiere rol ADMINISTRADOR, SECRETARIA o DOCENTE"}), 403
+    from backend.services.teacher_service import TeacherService, category_label
+
+    teachers = Teacher.query.order_by(Teacher.category, Teacher.teacher_code).all()
+    result = []
+    for t in teachers:
+        user = User.query.get(t.user_id)
+        category = TeacherService.category_of(t)
+        result.append({
+            "id": t.id,
+            "teacher_code": t.teacher_code,
+            "department": t.department,
+            "academic_degree": t.academic_degree,
+            "category": category,
+            "category_label": category_label(category),
+            "user_id": t.user_id,
+            "name": f"{user.first_name} {user.last_name}" if user else "N/A"
+        })
+    return jsonify(result), 200
+
+
+@user_bp.route('/roles', methods=['GET'])
+@role_required('ADMINISTRADOR', 'SECRETARIA')
+def list_roles():
+    roles = Role.query.all()
+    return jsonify([{
+        "id": r.id,
+        "name": r.name,
+        "description": r.description
+    } for r in roles]), 200

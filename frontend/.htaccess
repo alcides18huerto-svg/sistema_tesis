@@ -1,0 +1,7 @@
+# Protege archivos internos del frontend (dotfiles y backups)
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+<FilesMatch "(?i)(\.ini|\.log|\.bak|\.old|\.sql)$">
+    Require all denied
+</FilesMatch>

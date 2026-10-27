@@ -1,0 +1,603 @@
+/* ==========================================================================
+   Tailwind CSS — fuente del Sistema de Tesis UNHEVAL
+   --------------------------------------------------------------------------
+   Este archivo SOLO importa Tailwind y declara las capas mínimas del sistema.
+   Todo el estilado de la interfaz se hace con utilidades Tailwind en el HTML.
+
+   Compilar con:  npm run build      (genera assets/css/app.css)
+   Desarrollo:    npm run watch
+   ========================================================================== */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* --------------------------------------------------------------------------
+   Base
+   -------------------------------------------------------------------------- */
+@layer base {
+    html {
+        scroll-behavior: smooth;
+    }
+
+    body {
+        @apply text-slate-800 font-sans antialiased;
+        /* Fondo con gradiente sutil: da profundidad y hace resaltar las
+           tarjetas blancas (antes el body era slate-50, casi igual al card). */
+        background-color: #eef2f8;
+        background-image:
+            radial-gradient(circle at 12% 0%, rgba(37, 99, 235, 0.06), transparent 42%),
+            radial-gradient(circle at 88% 8%, rgba(99, 102, 241, 0.05), transparent 46%),
+            linear-gradient(180deg, #f1f5fb 0%, #e7edf7 100%);
+        background-attachment: fixed;
+    }
+
+    /* La app ocupa la ventana; el scroll vive en <main>, no en el body. */
+    html,
+    body {
+        height: 100%;
+        overflow: hidden;
+    }
+
+    ::selection {
+        @apply bg-blue-600 text-white;
+    }
+
+    /* Scrollbar sobria */
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Componentes del sistema (pocos y reutilizables)
+   -------------------------------------------------------------------------- */
+@layer components {
+
+    /* --- Tarjetas y superficies ---
+       Las tarjetas son blancas y con sombra definida: sobre el fondo con
+       gradiente del body se separan con claridad del lienzo. */
+    .card {
+        @apply bg-white border-slate-200 rounded-xl;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 20px -12px rgba(15, 23, 42, 0.18);
+    }
+
+    .card-header {
+        @apply flex-wrap items-center justify-between gap-3 px-5 py-4
+               border-b border-slate-200 rounded-t-xl
+               bg-gradient-to-r from-slate-50 to-white;
+    }
+
+    .card-body {
+        @apply p-5;
+    }
+
+    /* --- Títulos --- */
+    .page-title {
+        @apply text-xl sm:text-2xl font-bold tracking-tight text-slate-900;
+    }
+
+    .page-subtitle {
+        @apply text-xs sm:text-sm text-slate-500 mt-0.5;
+    }
+
+    .eyebrow {
+        @apply text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500;
+    }
+
+    .section-title {
+        @apply flex items-center gap-2 text-sm font-bold text-slate-900;
+    }
+
+    /* --- Botones --- */
+    .btn {
+        @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30 disabled:opacity-50 disabled:pointer-events-none;
+    }
+
+    .btn-primary {
+        @apply bg-blue-600 text-white shadow-sm hover:bg-blue-700;
+    }
+
+    .btn-outline {
+        @apply bg-white text-slate-700 border-slate-200 hover:bg-slate-100;
+    }
+
+    .btn-ghost {
+        @apply text-slate-500 hover:bg-slate-100 hover:text-slate-900;
+    }
+
+    .btn-danger {
+        @apply bg-red-600 text-white hover:bg-red-700;
+    }
+
+    .btn-icon {
+        @apply p-2.5;
+    }
+
+    .btn-sm {
+        @apply px-2.5 py-1.5 text-[11px];
+    }
+
+    .btn-block {
+        @apply w-full;
+    }
+
+    /* --- Badges --- */
+    .badge {
+        @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold
+               border whitespace-nowrap;
+    }
+
+    /* Cabecera de pagina compacta con acento institucional: barra lateral
+       azul y degradado sutil para separarla del lienzo. */
+    .page-hero {
+        @apply bg-white border-slate-200 rounded-xl px-5 py-4
+               flex-wrap items-center justify-between gap-4
+               border-l-4 border-l-blue-600
+               bg-gradient-to-r from-blue-50/60 via-white to-white;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 24px -16px rgba(15, 23, 42, 0.22);
+    }
+
+    /* Paneles: mismo lenguaje visual que .card (usado en varias páginas
+       que antes no tenían estilo definido). */
+    .panel {
+        @apply bg-white border-slate-200 rounded-xl overflow-hidden;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 20px -12px rgba(15, 23, 42, 0.18);
+    }
+
+    .badge-primary {
+        @apply bg-blue-50 text-blue-700 border-blue-200;
+    }
+
+    .badge-success {
+        @apply bg-emerald-50 text-emerald-700 border-emerald-200;
+    }
+
+    .badge-warning {
+        @apply bg-amber-50 text-amber-700 border-amber-200;
+    }
+
+    .badge-danger {
+        @apply bg-red-50 text-red-700 border-red-200;
+    }
+
+    .badge-neutral {
+        @apply bg-slate-100 text-slate-600 border-slate-200;
+    }
+
+    /* --- Tablas --- */
+    .table {
+        @apply w-full text-left text-sm text-slate-600;
+    }
+
+    .table thead th {
+        @apply bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500 px-4 py-3 border-b border-slate-200 whitespace-nowrap;
+    }
+
+    .table tbody td {
+        @apply px-4 py-3.5 border-b border-slate-100 align-middle;
+    }
+
+    .table tbody tr:last-child td { @apply border-b-0; }
+    .table tbody tr { @apply transition-colors hover:bg-slate-50/70; }
+
+    /* La tabla no debe sangrar hasta el borde de la tarjeta. */
+    .card-flush .table-wrap { @apply p-4 sm:p-5; }
+    .card-flush .table { @apply rounded-lg overflow-hidden border-slate-100; }
+
+    /* --- Formularios --- */
+    .label {
+        @apply block text-[11px] font-bold uppercase tracking-wide text-slate-700 mb-1.5;
+    }
+
+    .input, .select, .textarea {
+        @apply w-full px-3.5 py-2 rounded-lg bg-white border border-slate-300
+               text-sm text-slate-800 placeholder:text-slate-400
+               transition-colors
+               focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20;
+    }
+
+    .textarea {
+        @apply resize-y;
+    }
+
+    /* --- Nav lateral --- */
+    .nav-item {
+        @apply flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-600 border-l-[3px] border-transparent transition-colors hover:bg-slate-100 hover:text-slate-900;
+    }
+
+    .nav-item-active {
+        @apply bg-blue-50 text-blue-700 border-l-blue-600;
+    }
+
+    /* --- Estado vacío --- */
+    .empty-state {
+        @apply flex flex-col items-center justify-center text-center px-4 py-6 text-slate-500;
+    }
+
+    .empty-icon {
+        @apply w-14 h-14 rounded-2xl bg-slate-50 border-slate-200 flex items-center justify-center text-slate-400 mb-3;
+    }
+
+    /* --- Apilado vertical ---
+       `gap-*` solo tiene efecto en un contenedor flex o grid: sin `flex`
+       no separa nada y los bloques quedan pegados. */
+    .stack {
+        @apply flex flex-col gap-6;
+    }
+
+    .stack-sm {
+        @apply flex flex-col gap-3;
+    }
+
+    .stack-xs {
+        @apply flex flex-col gap-1.5;
+    }
+
+    /* --- Filas horizontales ---
+       `gap-*` solo tiene efecto en un contenedor flex o grid. */
+    .row {
+        @apply flex items-center gap-2;
+    }
+
+    .row-between {
+        @apply flex items-center justify-between gap-2;
+    }
+
+    /* Texto secundario (etiquetas, ayudas). */
+    .text-muted {
+        @apply text-slate-500;
+    }
+
+    /* Indicador de carga inline (peticiones en curso). */
+    .spinner {
+        @apply inline-block w-4 h-4 border-2 border-slate-300 border-t-blue-600 rounded-full animate-spin;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Utilidades puntuales del sistema
+   -------------------------------------------------------------------------- */
+@layer utilities {
+
+    /* Oculta la barra inferior móvil en pantallas grandes (evita solapes). */
+    .safe-bottom {
+        padding-bottom: env(safe-area-inset-bottom, 0);
+    }
+}
+/* ==========================================================================
+   Componentes de composición
+   --------------------------------------------------------------------------
+   Definidos aquí (y no repetidos en cada HTML) para no duplicar 15 utilidades
+   en 200 sitios. Es el patrón recomendado por Tailwind: utilidades para lo
+   puntual, componentes para lo que se repite.
+   ========================================================================== */
+@layer components {
+
+    /* --- Layout de página --- */
+    .page-hero {
+        @apply bg-white border-slate-200 rounded-xl
+               px-5 py-4 flex-wrap items-center justify-between gap-4
+               border-l-4 border-l-blue-600;
+    }
+
+    /* Rejillas.
+       `grid-cols-*` solo define las columnas: sin `grid` no hay contenedor. */
+    .form-grid {
+        @apply grid grid-cols-1 sm:grid-cols-2 gap-3.5;
+    }
+
+    .grid-aside {
+        @apply grid grid-cols-1 lg:grid-cols-3 gap-6 items-start;
+    }
+
+    .card-grid {
+        @apply grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4;
+    }
+
+    .split-review {
+        @apply grid grid-cols-1 lg:grid-cols-2 gap-6 items-start;
+    }
+
+    /* --- Tarjetas --- */
+    .card-flush {
+        @apply overflow-hidden;
+    }
+
+    .card-flush .table-wrap {
+        @apply p-4 sm:p-5;
+    }
+
+    .card-flush .table {
+        @apply rounded-lg overflow-hidden;
+    }
+
+    .table-wrap {
+        @apply w-full overflow-x-auto;
+    }
+
+    /* --- Métricas (tarjetas KPI) --- */
+    .metric {
+        @apply flex items-start gap-3.5 bg-white border-slate-200
+               rounded-xl p-4 transition-shadow
+               hover:shadow-md;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 20px -14px rgba(15, 23, 42, 0.2);
+    }
+
+    .metric-icon {
+        @apply w-10 h-10 rounded-lg flex items-center justify-center shrink-0;
+    }
+
+    .metric-value {
+        @apply text-2xl font-bold leading-none tracking-tight text-slate-900;
+    }
+
+    .metric-label {
+        @apply text-[11px] font-semibold uppercase tracking-wide text-slate-500 mt-1.5;
+    }
+
+    /* --- Plazo / progreso --- */
+    .deadline-cell {
+        @apply flex flex-col gap-1.5 w-full max-w-[11rem];
+    }
+
+    .progress {
+        @apply h-1.5 w-full rounded-full bg-slate-100 overflow-hidden;
+    }
+
+    .progress > span {
+        @apply block h-full rounded-full bg-blue-600 transition-all duration-500;
+    }
+
+    .progress.is-warning > span { @apply bg-amber-500; }
+    .progress.is-danger  > span { @apply bg-red-600; }
+    .progress.is-success > span { @apply bg-emerald-600; }
+
+    .status-dot {
+        @apply w-1.5 h-1.5 rounded-full bg-current shrink-0;
+    }
+
+    /* --- Listas --- */
+    .list-item {
+        @apply flex items-start justify-between gap-3 p-3
+               bg-slate-50 border-slate-200 rounded-lg
+               transition-colors hover:bg-white hover:border-slate-300;
+    }
+
+    .list-index {
+        @apply w-5 h-5 rounded-full bg-blue-50 text-blue-700 border-blue-100
+               text-[11px] font-bold flex items-center justify-center shrink-0;
+    }
+
+    .timeline-item {
+        @apply relative pl-6 pb-4 border-l border-slate-200 last:pb-0 last:border-transparent;
+    }
+
+    /* --- Avatares --- */
+    .avatar {
+        @apply w-8 h-8 rounded-full flex items-center justify-center
+               text-[11px] font-bold shrink-0;
+    }
+
+    .avatar-primary { @apply bg-blue-50 text-blue-700 border-blue-100; }
+    .avatar-slate   { @apply bg-slate-100 text-slate-700 border-slate-200; }
+
+    .user-card {
+        @apply flex items-center justify-between gap-2 p-2
+               bg-white border-slate-200 rounded-lg shadow-sm;
+    }
+
+    /* --- Sidebar --- */
+    .brand-mark {
+        @apply w-8 h-8 rounded-lg bg-blue-600 text-white
+               flex items-center justify-center font-bold text-lg shadow-sm shrink-0;
+    }
+
+    .nav-label {
+        @apply px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400;
+    }
+
+    /* --- Modales --- */
+    .modal-panel {
+        @apply flex w-full max-w-lg max-h-[92vh] flex-col bg-white
+               rounded-xl shadow-2xl overflow-hidden;
+    }
+
+    .modal-header {
+        @apply flex items-center justify-between gap-3 px-5 py-3.5
+               bg-slate-50 border-b border-slate-100 shrink-0;
+    }
+
+    .modal-title {
+        @apply text-base font-bold text-slate-900;
+    }
+
+    .modal-close {
+        @apply w-8 h-8 flex items-center justify-center rounded-lg
+               text-slate-400 text-xl leading-none
+               transition-colors hover:bg-slate-200 hover:text-slate-700;
+    }
+
+    .modal-body {
+        @apply flex flex-1 min-h-0 overflow-y-auto p-5 flex-col gap-4;
+    }
+
+    .modal-footer {
+        @apply flex items-center justify-end gap-3 pt-2 mt-auto;
+    }
+
+    /* Mensaje de error dentro de un formulario */
+    .form-error {
+        @apply text-xs font-semibold text-red-600 bg-red-50
+               border-red-200 rounded-lg px-3 py-2;
+    }
+
+    /* --- Acciones dentro de celdas --- */
+    .row-actions {
+        @apply inline-flex items-center justify-end gap-1.5;
+    }
+}
+
+/* ==========================================================================
+   Visor de documentos
+   ========================================================================== */
+@layer components {
+
+    .viewer {
+        @apply flex flex-col flex-1 min-h-[26rem] bg-slate-100;
+    }
+
+    .viewer-toolbar {
+        @apply flex-wrap items-center justify-between gap-3
+               bg-slate-900 text-white px-4 py-3;
+    }
+
+    .viewer-body {
+        @apply flex flex-col flex-1 min-h-0;
+    }
+
+    .viewer-frame {
+        @apply w-full flex-1 min-h-[24rem] bg-white border-0;
+    }
+}
+
+/* ==========================================================================
+   Zona de carga de archivos (dropzone)
+   ========================================================================== */
+@layer components {
+
+    .dropzone {
+        @apply flex flex-col items-center justify-center gap-2
+               px-5 py-8 rounded-xl cursor-pointer text-center
+               bg-slate-50 border-2 border-dashed border-slate-300
+               transition-colors
+               hover:border-blue-500 hover:bg-blue-50/40
+               focus:outline-none focus:ring-2 focus:ring-blue-500/30;
+    }
+
+    .dropzone.is-dragging {
+        @apply border-blue-500 bg-blue-50;
+    }
+
+    .dropzone.is-filled {
+        @apply border-solid border-emerald-500 bg-emerald-50;
+    }
+
+    .dropzone-icon {
+        @apply w-12 h-12 rounded-xl bg-white border-slate-200
+               flex items-center justify-center text-blue-600;
+    }
+
+    .dropzone-title {
+        @apply text-xs font-bold text-slate-800;
+    }
+
+    .dropzone-hint {
+        @apply text-[11px] text-slate-400 max-w-md;
+    }
+
+    /* El input real nunca se muestra: lo activa la zona completa. */
+    .dropzone input[type="file"] {
+        @apply hidden;
+    }
+
+    /* --- Pestañas (centradas y adaptables) --- */
+    .tabs-nav {
+        @apply flex items-center justify-center gap-x-1 sm:gap-x-4 lg:gap-x-6
+               w-full max-w-full overflow-x-auto;
+        scrollbar-width: none;
+    }
+
+    .tabs-nav::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+        @apply inline-flex items-center justify-center gap-1 sm:gap-2
+               px-1.5 sm:px-3 py-2.5 sm:py-3 text-center whitespace-nowrap
+               transition-colors duration-150 min-w-0 self-stretch -mb-px;
+    }
+
+    /* En pantallas estrechas la etiqueta se acorta en vez de romper el layout. */
+    .tab-btn > span:not(.badge) {
+        @apply truncate max-w-[4.5rem] sm:max-w-none;
+    }
+}
+/* ==========================================================================
+   Componentes que faltaban por definir
+   --------------------------------------------------------------------------
+   Estaban usados en el HTML pero nunca declarados aqui, por lo que el
+   navegador los ignoraba: la alerta normativa perdia su recuadro, las
+   tarjetas su relleno y los grids de 2/3 columnas colapsaban.
+   ========================================================================== */
+@layer components {
+
+    /* --- Alertas / avisos --- */
+    .alert {
+        @apply flex items-start gap-3 px-3.5 py-3 rounded-lg
+               border text-xs leading-relaxed;
+    }
+
+    .alert i, .alert svg { @apply shrink-0 mt-0.5; }
+
+    .alert-info {
+        @apply bg-blue-50 border-blue-200 text-blue-900;
+    }
+
+    .alert-warning {
+        @apply bg-amber-50 border-amber-200 text-amber-900;
+    }
+
+    .alert-danger {
+        @apply bg-red-50 border-red-200 text-red-700;
+    }
+
+    .alert-success {
+        @apply bg-emerald-50 border-emerald-200 text-emerald-800;
+    }
+
+    /* --- Tarjeta con relleno interior --- */
+    .card-pad {
+        @apply p-5 sm:p-6;
+    }
+
+    /* --- Boton de accion destructiva --- */
+    .btn-danger {
+        @apply bg-red-600 text-white shadow-sm hover:bg-red-700;
+    }
+
+    /* --- Estado vacio: textos --- */
+    .empty-title {
+        @apply text-xs font-semibold text-slate-600;
+    }
+
+    .empty-hint {
+        @apply text-[11px] text-slate-400 mt-1 max-w-[15rem];
+    }
+
+    /* --- Rejillas de 2 y 3 columnas --- */
+    .grid-2 {
+        @apply grid-cols-1 lg:grid-cols-2 gap-6 items-start;
+    }
+
+    .grid-3 {
+        @apply grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 items-start;
+    }
+
+    /* --- Marco del visor de documentos --- */
+    .viewer-frame {
+        @apply w-full flex-1 min-h-[24rem] bg-white border-0;
+    }
+}

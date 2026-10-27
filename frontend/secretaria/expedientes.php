@@ -1,0 +1,105 @@
+﻿<?php
+$page_title  = "Gestión de Expedientes";
+$module_name = "Gestión de Expedientes";
+
+include '../includes/header.php';
+include '../includes/sidebar.php';
+?>
+
+<div class="lg:pl-64 flex h-screen flex-col pt-16 overflow-hidden">
+    <?php include '../includes/navbar.php'; ?>
+
+    <main class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8">
+        <div class="max-w-7xl mx-auto space-y-6 animate-fade-in">
+
+            <!-- Encabezado + herramientas -->
+            <div class="page-hero">
+                <div class="min-w-0">
+                    <p class="eyebrow">Mesa de partes</p>
+                    <h1 class="page-title">Todos los expedientes</h1>
+                    <p class="page-subtitle">
+                        Expedientes oficiales registrados y en proceso normativo.
+                    </p>
+                </div>
+                <a href="subir-tesis.php" class="btn btn-primary shrink-0">
+                    <i data-lucide="plus-circle" width="16" height="16"></i>
+                    <span>Subir tesis oficial</span>
+                </a>
+            </div>
+
+            <!-- Tabla con filtros -->
+            <section class="card card-flush">
+                <div class="card-header">
+                    <div class="section-title">
+                        <i data-lucide="folder" width="17" height="17" style="color:var(--c-slate-500)"></i>
+                        Expedientes
+                        <span class="badge badge-neutral" id="expedientesCount">0</span>
+                    </div>
+
+                    <div class="row gap-2 row-wrap">
+                        <input type="search" id="expSearch" class="input"
+                               placeholder="Buscar por tesista, código o título…"
+                               style="min-width:15rem" aria-label="Buscar expedientes">
+                        <select id="expStatusFilter" class="select" style="width:auto" aria-label="Filtrar por estado">
+                            <option value="">Todos los estados</option>
+                            <option value="REGISTRADO">Registrado</option>
+                            <option value="EN_REVISION">En revisión</option>
+                            <option value="OBSERVADO">Observado</option>
+                            <option value="APROBADO">Aprobado</option>
+                            <option value="RECHAZADO">Rechazado</option>
+                        </select>
+                        <button type="button" id="expReloadBtn" class="btn btn-outline btn-sm"
+                                onclick="loadExpedientes()" title="Volver a cargar los expedientes">
+                            <i data-lucide="refresh-cw" width="14" height="14"></i>
+                            <span>Actualizar</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Expediente</th>
+                                <th>Tesista</th>
+                                <th>Título</th>
+                                <th>Estado</th>
+                                <th>Plazo</th>
+                                <th class="col-actions">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="expedientesList">
+                            <tr>
+                                <td colspan="6" class="text-center text-muted" style="padding:2rem">
+                                    <span class="spinner"></span> Cargando expedientes…
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </div>
+    </main>
+</div>
+
+<?php include '../includes/footer.php'; ?>
+<?php
+/**
+ * Prefijo absoluto a la raíz de /frontend/, calculado desde la ruta física
+ * del archivo (independiente de SCRIPT_NAME, así funciona en subcarpetas
+ * y también en Windows).
+ */
+$frontend_dir = str_replace('\\', '/', dirname(__DIR__));
+$doc_root     = str_replace('\\', '/', realpath($_SERVER['DOCUMENT_ROOT'] ?? '') ?: '');
+if ($doc_root !== '' && strpos($frontend_dir, $doc_root) === 0) {
+    $base = substr($frontend_dir, strlen($doc_root));
+} else {
+    $base = '/frontend';
+}
+$base = rtrim($base, '/');
+?>
+<!-- Rutas absolutas + versión por fecha de modificación: nunca se sirve código viejo -->
+<script src="<?php echo htmlspecialchars($base); ?>/js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: time(); ?>"></script>
+<script src="<?php echo htmlspecialchars($base); ?>/js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: time(); ?>"></script>
+<script src="<?php echo htmlspecialchars($base); ?>/secretaria/secretaria.js?v=<?php echo @filemtime(__DIR__ . '/secretaria.js') ?: time(); ?>"></script>

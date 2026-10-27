@@ -1,0 +1,40 @@
+﻿<?php
+/**
+ * Navbar superior fijo. Nunca se desplaza; el scroll vive en <main>.
+ */
+$base_url   = (isset($is_root) && $is_root) ? '' : '../';
+$role       = $_SESSION['userSession']['role']  ?? '';
+$user_email = $_SESSION['userSession']['email'] ?? '';
+?>
+<header class="fixed top-0 right-0 left-0 lg:left-64 z-40 h-16 shrink-0
+               bg-white/95 backdrop-blur border-b border-slate-200
+               flex items-center justify-between gap-3 px-4 sm:px-6">
+
+    <div class="min-w-0">
+        <p class="truncate text-sm sm:text-base font-bold tracking-tight text-slate-800">
+            <?php echo isset($module_name) ? htmlspecialchars($module_name) : 'Portal UNHEVAL'; ?>
+        </p>
+    </div>
+
+    <div class="shrink-0 flex items-center gap-2 sm:gap-3">
+        <?php if ($user_email !== ''): ?>
+        <div class="hidden lg:flex items-center gap-2 min-w-0">
+            <div class="w-8 h-8 rounded-full bg-blue-50 text-blue-700 border-blue-100
+                        flex items-center justify-center text-[11px] font-bold shrink-0">
+                <?php echo htmlspecialchars(strtoupper(substr($user_email, 0, 2))); ?>
+            </div>
+            <div class="min-w-0">
+                <p class="text-xs font-semibold text-slate-800 truncate max-w-[12rem]">
+                    <?php echo htmlspecialchars($user_email); ?>
+                </p>
+                <span class="eyebrow"><?php echo htmlspecialchars($role); ?></span>
+            </div>
+        </div>
+        <?php endif; ?>
+
+        <a href="<?php echo $base_url; ?>logout.php" class="btn btn-outline btn-sm">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span>Salir</span>
+        </a>
+    </div>
+</header>

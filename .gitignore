@@ -1,0 +1,36 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment
+venv/
+env/
+
+# Environment variables
+.env
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Uploads
+backend/uploads/theses/*
+backend/uploads/documents/*
+!backend/uploads/theses/.gitkeep
+!backend/uploads/documents/.gitkeep
+
+# ML models
+ml/trained_models/*.pkl
+ml/trained_models/*.h5
+
+# Node
+node_modules/
+
+# Tailwind: app.css se GENERA desde tailwind.css con `npm run build`.
+# No se versiona para evitar conflictos y ruido en los diffs.
+frontend/assets/css/app.css

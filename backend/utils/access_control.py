@@ -1,0 +1,120 @@
+"""Control de acceso centralizado (anti-IDOR) para el Sistema de Tesis UNHEVAL."""
+from backend.models.student import Student
+from backend.models.teacher import Teacher
+from backend.models.thesis import Thesis
+from backend.models.evaluation import Evaluation
+from backend.models.jury import Jury
+from backend.models.document import Document
+from backend.utils.constants import (
+    ROLE_ADMIN,
+    ROLE_SECRETARIA,
+    ROLE_DOCENTE,
+    ROLE_ESTUDIANTE,
+)
+
+STAFF_ROLES = (ROLE_ADMIN, ROLE_SECRETARIA)
+
+
+def get_student_by_user(user_id) -> Student | None:
+    return Student.query.filter_by(user_id=user_id).first()
+
+
+def get_teacher_by_user(user_id) -> Teacher | None:
+    return Teacher.query.filter_by(user_id=user_id).first()
+
+
+def user_is_staff(role: str | None) -> bool:
+    return role in STAFF_ROLES
+
+
+def can_access_thesis(user, role: str | None, thesis: Thesis | None) -> bool:
+    """True si el usuario puede ver la tesis (detalle, documentos, evaluaciones)."""
+    if not thesis or not user:
+        return False
+    if user_is_staff(role):
+        return True
+    if role == ROLE_ESTUDIANTE:
+        student = get_student_by_user(user.id)
+        return bool(student and thesis.student_id == student.id)
+    if role in (ROLE_DOCENTE, 'JURADO'):
+        teacher = get_teacher_by_user(user.id)
+        if not teacher:
+            return False
+        if any(j.teacher_id == teacher.id for j in thesis.juries):
+            return True
+        # Asesor por nombre (el modelo no tiene FK de asesor)
+        if thesis.advisor_name and user:
+            full = f"{user.first_name} {user.last_name}".strip().lower()
+            advisor = (thesis.advisor_name or '').strip().lower()
+            if full and full in advisor:
+                return True
+            last = (user.last_name or '').strip().lower()
+            if len(last) > 2 and last in advisor:
+                return True
+        return False
+    return False
+
+
+def can_access_thesis_id(user, role: str | None, thesis_id: int) -> bool:
+    thesis = db_get_thesis(thesis_id)
+    return can_access_thesis(user, role, thesis)
+
+
+def db_get_thesis(thesis_id: int):
+    return Thesis.query.get(thesis_id)
+
+
+def can_access_document(user, role: str | None, document: Document | None) -> bool:
+    if not document:
+        return False
+    thesis = Thesis.query.get(document.thesis_id)
+    return can_access_thesis(user, role, thesis)
+
+
+def can_access_evaluation(user, role: str | None, evaluation: Evaluation | None) -> bool:
+    if not evaluation:
+        return False
+    jury = Jury.query.get(evaluation.jury_id)
+    if not jury:
+        return False
+    if user_is_staff(role):
+        return True
+    if role == ROLE_DOCENTE:
+        teacher = get_teacher_by_user(user.id)
+        return bool(teacher and jury.teacher_id == teacher.id)
+    if role == ROLE_ESTUDIANTE:
+        thesis = Thesis.query.get(jury.thesis_id)
+        return can_access_thesis(user, role, thesis)
+    return False
+
+
+def can_modify_observation(user, role: str | None, observation) -> bool:
+    """Solo jurado asignado / secretaría / admin pueden marcar observación resuelta."""
+    if not observation:
+        return False
+    if user_is_staff(role):
+        return True
+    if role == ROLE_DOCENTE:
+        evaluation = Evaluation.query.get(observation.evaluation_id)
+        if not evaluation:
+            return False
+        jury = Jury.query.get(evaluation.jury_id)
+        teacher = get_teacher_by_user(user.id)
+        return bool(jury and teacher and jury.teacher_id == teacher.id)
+    return False
+
+
+def can_manage_jury(user, role: str | None, jury: Jury | None) -> bool:
+    """Aceptar/rechazar jurado: solo el docente asignado (o staff)."""
+    if not jury:
+        return False
+    if user_is_staff(role):
+        return True
+    if role == ROLE_DOCENTE:
+        teacher = get_teacher_by_user(user.id)
+        return bool(teacher and jury.teacher_id == teacher.id)
+    return False
+
+
+def can_access_notification(user, notification) -> bool:
+    return bool(user and notification and notification.user_id == user.id)

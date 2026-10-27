@@ -1,0 +1,24 @@
+# Protección de archivos sensibles cuando el docroot es la raíz del proyecto
+# (XAMPP suele servir todo el árbol del proyecto).
+
+# Denegar acceso a archivos ocultos y de configuración
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# Bloquear .env y logs
+<FilesMatch "(?i)^(\.env.*|.*\.log|.*\.ini|.*\.md|.*\.ps1|.*\.sql)$">
+    Require all denied
+</FilesMatch>
+
+# Denegar ejecución / lectura de código backend y venv
+<If "%{REQUEST_URI} =~ m#^/?(backend|venv|node_modules|database|scripts|tools|ml|java-oracle)(/|$)#">
+    Require all denied
+</If>
+
+# Headers básicos
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set Referrer-Policy "no-referrer"
+</IfModule>

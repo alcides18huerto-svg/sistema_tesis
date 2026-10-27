@@ -1,0 +1,75 @@
+import re
+
+def validate_unheval_email(email: str) -> bool:
+    """Valida que el correo pertenezca al dominio institucional @unheval.edu.pe"""
+    if not email:
+        return False
+    pattern = r'^[a-zA-Z0-9_.+-]+@unheval\.edu\.pe$'
+    return bool(re.match(pattern, email.strip().lower()))
+
+# Extensiones permitidas para documentos de tesis.
+# Solo PDF: es el formato oficial del expediente de tesis.
+EXTENSIONES_DOCUMENTO_PERMITIDAS = {
+    'pdf',
+}
+
+MIMETYPES_DOCUMENTO = {
+    'pdf':  'application/pdf',
+    'doc':  'application/msword',
+    'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'odt':  'application/vnd.oasis.opendocument.text',
+    'rtf':  'application/rtf',
+    'xls':  'application/vnd.ms-excel',
+    'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'ods':  'application/vnd.oasis.opendocument.spreadsheet',
+    'ppt':  'application/vnd.ms-powerpoint',
+    'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'odp':  'application/vnd.oasis.opendocument.presentation',
+    'zip':  'application/zip',
+}
+
+# Tipos que el navegador NO puede previsualizar directamente (requieren conversion o descarga).
+EXTENSIONES_OFIMATICAS = {'doc', 'docx', 'odt', 'rtf', 'xls', 'xlsx', 'ods', 'ppt', 'pptx', 'odp'}
+
+
+def get_extension(filename: str) -> str:
+    # Devuelve la extension (en minusculas, sin punto) de un nombre de archivo.
+    if not filename or '.' not in filename:
+        return ''
+    return filename.rsplit('.', 1)[1].lower()
+
+
+def validate_document_file(filename: str) -> bool:
+    # Valida que el archivo sea un tipo de documento permitido (unicamente PDF).
+    return get_extension(filename) in EXTENSIONES_DOCUMENTO_PERMITIDAS
+
+def validate_pdf_file(filename: str) -> bool:
+    """Valida extensión de archivo PDF"""
+    return get_extension(filename) == 'pdf'
+
+
+def validate_pdf_content(file_storage) -> bool:
+    """Comprueba la firma real del archivo (%PDF-) y no solo su extensión."""
+    if not file_storage:
+        return False
+    try:
+        position = file_storage.stream.tell()
+    except Exception:
+        position = None
+    try:
+        header = file_storage.stream.read(5)
+    finally:
+        if position is not None:
+            try:
+                file_storage.stream.seek(position)
+            except Exception:
+                pass
+    if isinstance(header, str):
+        header = header.encode('latin-1', 'ignore')
+    return header == b'%PDF-'
+
+def sanitize_string(text: str) -> str:
+    """Limpia caracteres potencialmente peligrosos"""
+    if not text:
+        return ''
+    return text.strip()

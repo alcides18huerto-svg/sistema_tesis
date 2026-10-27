@@ -1,0 +1,16 @@
+{
+  "name": "sistema-tesis-unheval-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Build de Tailwind CSS para el frontend del Sistema de Tesis UNHEVAL",
+  "scripts": {
+    "build": "tailwindcss -i ./frontend/assets/css/tailwind.css -o ./frontend/assets/css/app.css --minify",
+    "watch": "tailwindcss -i ./frontend/assets/css/tailwind.css -o ./frontend/assets/css/app.css --watch",
+    "dev": "tailwindcss -i ./frontend/assets/css/tailwind.css -o ./frontend/assets/css/app.css",
+    "start": "powershell -ExecutionPolicy Bypass -File ./scripts/dev.ps1",
+    "start:css": "powershell -ExecutionPolicy Bypass -File ./scripts/dev.ps1 -SoloCss"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}
