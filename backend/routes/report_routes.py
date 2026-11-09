@@ -328,7 +328,6 @@ def export_posgrado_markdown():
         headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
 
-
 @report_bp.route('/posgrado-csv', methods=['GET'])
 @token_required
 def export_posgrado_csv():
@@ -376,4 +375,3 @@ def export_posgrado_csv():
         mimetype="text/csv; charset=utf-8",
         headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
-

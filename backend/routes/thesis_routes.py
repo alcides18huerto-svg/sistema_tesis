@@ -955,4 +955,3 @@ def register_repository(thesis_id):
         "repository_status": t.repository_status,
         "repository_url": t.repository_url
     }), 200
-
