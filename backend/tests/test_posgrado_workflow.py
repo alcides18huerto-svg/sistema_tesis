@@ -154,7 +154,9 @@ def test_meetings_bitacora(app, client):
     token_doc = _get_token(app, "doc1@unheval.edu.pe")
     with app.app_context():
         student = Student.query.first()
-        thesis = Thesis(title="Tesis de Prueba Bitacora", student_id=student.id)
+        advisor = Teacher.query.filter_by(teacher_code="DOC001").first()
+        thesis = Thesis(title="Tesis de Prueba Bitacora", student_id=student.id,
+                        advisor_teacher_id=advisor.id)
         db.session.add(thesis)
         db.session.commit()
         t_id = thesis.id
@@ -204,6 +206,73 @@ def test_defense_and_act(app, client):
     assert res_act.get_json()["status"] == "SUSTENTADO"
     assert res_act.get_json()["result"] == "UNANIMIDAD"
     assert res_act.get_json()["score"] == 18.5
+
+
+def _approved_thesis(app, title="Tesis para Acta"):
+    with app.app_context():
+        student = Student.query.first()
+        thesis = Thesis(title=title, student_id=student.id, status="APROBADO", stage=5)
+        db.session.add(thesis)
+        db.session.commit()
+        return thesis.id
+
+
+def test_institutional_routes_reject_students_and_teachers(app, client):
+    """Un tesista o docente no puede mover etapa, programar ni firmar actas."""
+    t_id = _approved_thesis(app)
+    for email in ("est@unheval.edu.pe", "doc2@unheval.edu.pe"):
+        h = {"Authorization": f"Bearer {_get_token(app, email)}"}
+        assert client.put(f'/api/theses/{t_id}/stage', json={"stage": 6}, headers=h).status_code == 403
+        assert client.post(f'/api/theses/{t_id}/turnitin', json={"percentage": 5}, headers=h).status_code == 403
+        assert client.post(f'/api/theses/{t_id}/ethics', json={"approved": True}, headers=h).status_code == 403
+        assert client.post(f'/api/theses/{t_id}/schedule-defense',
+                           json={"defense_date": "2026-12-15"}, headers=h).status_code == 403
+        assert client.post(f'/api/theses/{t_id}/defense-act',
+                           json={"result": "UNANIMIDAD", "score": 18}, headers=h).status_code == 403
+        assert client.post(f'/api/theses/{t_id}/repository', json={}, headers=h).status_code == 403
+    with app.app_context():
+        assert db.session.get(Thesis, t_id).status == "APROBADO"
+
+
+def test_meetings_and_resolution_block_unrelated_users(app, client):
+    """Un docente ajeno al expediente no puede leer ni escribir su bitácora."""
+    t_id = _approved_thesis(app)
+    h = {"Authorization": f"Bearer {_get_token(app, 'doc2@unheval.edu.pe')}"}
+    assert client.get(f'/api/theses/{t_id}/meetings', headers=h).status_code == 403
+    assert client.post(f'/api/theses/{t_id}/meetings', json={"agreement": "x"}, headers=h).status_code == 403
+    assert client.get(f'/api/theses/{t_id}/resolution', headers=h).status_code == 403
+
+
+def test_defense_act_enforces_minimum_score(app, client):
+    """Nota mínima aprobatoria 14 y coherencia entre resultado y nota."""
+    h = {"Authorization": f"Bearer {_get_token(app, 'sec@unheval.edu.pe')}"}
+    t_id = _approved_thesis(app)
+    url = f'/api/theses/{t_id}/defense-act'
+    assert client.post(url, json={"result": "UNANIMIDAD", "score": 13.9}, headers=h).status_code == 400
+    assert client.post(url, json={"result": "MAYORIA"}, headers=h).status_code == 400
+    assert client.post(url, json={"result": "UNANIMIDAD", "score": 25}, headers=h).status_code == 400
+    assert client.post(url, json={"result": "UNANIMIDAD", "score": "abc"}, headers=h).status_code == 400
+    assert client.post(url, json={"result": "DESAPROBADO", "score": 15}, headers=h).status_code == 400
+    ok = client.post(url, json={"result": "MAYORIA", "score": 14}, headers=h)
+    assert ok.status_code == 200 and ok.get_json()["status"] == "SUSTENTADO"
+
+
+def test_defense_act_requires_approved_status_and_failed_defense_stays_open(app, client):
+    h = {"Authorization": f"Bearer {_get_token(app, 'sec@unheval.edu.pe')}"}
+    with app.app_context():
+        student = Student.query.first()
+        thesis = Thesis(title="Aun en revision", student_id=student.id, status="EN_REVISION")
+        db.session.add(thesis)
+        db.session.commit()
+        pending_id = thesis.id
+    res = client.post(f'/api/theses/{pending_id}/defense-act',
+                      json={"result": "UNANIMIDAD", "score": 16}, headers=h)
+    assert res.status_code == 409
+
+    t_id = _approved_thesis(app, "Desaprobada")
+    res = client.post(f'/api/theses/{t_id}/defense-act',
+                      json={"result": "DESAPROBADO", "score": 10}, headers=h)
+    assert res.status_code == 200 and res.get_json()["status"] == "APROBADO"
 
 
 def test_posgrado_reports_and_markdown_export(app, client):

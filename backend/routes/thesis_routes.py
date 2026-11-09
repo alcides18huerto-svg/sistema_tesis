@@ -9,7 +9,7 @@ from backend.models.teacher import Teacher
 from backend.models.jury import Jury
 from backend.services.thesis_service import ThesisService
 from backend.services.business_days_service import BusinessDaysService
-from backend.services.thesis_state_machine import ThesisStateError
+from backend.services.thesis_state_machine import ThesisStateError, ThesisStateMachine
 from backend.services.audit_service import AuditService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
 from backend.utils.constants import (
@@ -50,6 +50,29 @@ def _is_truthy(value):
     if isinstance(value, bool):
         return value
     return str(value or "").strip().lower() in ("1", "true", "yes", "si", "sí")
+
+
+# Roles que pueden registrar actos institucionales del expediente
+# (etapa, similitud, ética, programación y acta de sustentación, repositorio).
+INSTITUTIONAL_ROLES = (ROLE_SECRETARIA, 'ADMINISTRADOR')
+
+# Nota mínima aprobatoria de la sustentación (escala vigesimal).
+DEFENSE_MIN_PASSING_SCORE = 14.0
+DEFENSE_MAX_SCORE = 20.0
+
+
+def _deny_unless_can_access(thesis):
+    """Devuelve una respuesta 403 si el usuario actual no puede ver el expediente.
+
+    Cierra el acceso a expedientes ajenos (IDOR) en las rutas que antes solo
+    exigían estar autenticado. Devuelve ``None`` si el acceso está permitido.
+    """
+    if not can_access_thesis(get_request_user(), get_request_role(), thesis):
+        return jsonify({
+            "error": "Acceso Denegado",
+            "message": "No tiene permisos sobre este expediente."
+        }), 403
+    return None
 
 
 def _is_thesis_closed(thesis):
@@ -680,16 +703,19 @@ def get_teachers_matrix():
 
 
 @thesis_bp.route('/<int:thesis_id>/stage', methods=['PUT'])
-@token_required
+@role_required(*INSTITUTIONAL_ROLES)
 def update_thesis_stage(thesis_id):
     """Actualiza la etapa del flujo del procedimiento (1 a 6)."""
     t = Thesis.query.get_or_404(thesis_id)
     data = request.get_json() or {}
-    new_stage = data.get('stage')
-    if not new_stage or int(new_stage) < 1 or int(new_stage) > 6:
+    try:
+        new_stage = int(data.get('stage'))
+    except (TypeError, ValueError):
+        new_stage = None
+    if new_stage is None or new_stage < 1 or new_stage > 6:
         return jsonify({"error": "La etapa debe ser un número entero entre 1 y 6"}), 400
 
-    t.stage = int(new_stage)
+    t.stage = new_stage
     if t.stage == 4 and t.status in ('EN_REVISION', 'REGISTRADO'):
         t.status = 'APROBADO'
     elif t.stage == 5 and t.status != 'SUSTENTADO':
@@ -704,7 +730,7 @@ def update_thesis_stage(thesis_id):
 
 
 @thesis_bp.route('/<int:thesis_id>/turnitin', methods=['POST'])
-@token_required
+@role_required(*INSTITUTIONAL_ROLES)
 def update_turnitin(thesis_id):
     """Módulo de carga de informes de similitud/antiplagio Turnitin (Pestaña 4)."""
     t = Thesis.query.get_or_404(thesis_id)
@@ -736,7 +762,7 @@ def update_turnitin(thesis_id):
 
 
 @thesis_bp.route('/<int:thesis_id>/ethics', methods=['POST'])
-@token_required
+@role_required(*INSTITUTIONAL_ROLES)
 def update_ethics(thesis_id):
     """Check-list de validación ética para investigaciones en Psicología (Pestaña 4)."""
     import json
@@ -762,6 +788,9 @@ def update_ethics(thesis_id):
 def get_resolution_data(thesis_id):
     """Generador automático de plantilla de Resolución Decanal (Pestaña 2)."""
     t = Thesis.query.get_or_404(thesis_id)
+    denied = _deny_unless_can_access(t)
+    if denied:
+        return denied
     juries_list = []
     for j in t.juries:
         teacher = j.teacher or Teacher.query.get(j.teacher_id)
@@ -801,6 +830,9 @@ def get_resolution_data(thesis_id):
 def get_thesis_meetings(thesis_id):
     """Bitácora digital de reuniones Asesor-Tesista (Pestaña 4)."""
     from backend.models.thesis_meeting import ThesisMeeting
+    denied = _deny_unless_can_access(Thesis.query.get_or_404(thesis_id))
+    if denied:
+        return denied
     meetings = ThesisMeeting.query.filter_by(thesis_id=thesis_id).order_by(ThesisMeeting.meeting_date.desc()).all()
     return jsonify([m.to_dict() for m in meetings]), 200
 
@@ -811,6 +843,9 @@ def create_thesis_meeting(thesis_id):
     """Registra una sesión de asesoría en la bitácora digital (Pestaña 4)."""
     from backend.models.thesis_meeting import ThesisMeeting
     t = Thesis.query.get_or_404(thesis_id)
+    denied = _deny_unless_can_access(t)
+    if denied:
+        return denied
     data = request.get_json() or {}
     agreement = sanitize_string(data.get('agreement', ''))
     if not agreement:
@@ -847,6 +882,9 @@ def sign_thesis_meeting(thesis_id, meeting_id):
     """Firma electrónica de conformidad en la bitácora de asesoría."""
     from backend.models.thesis_meeting import ThesisMeeting
     m = ThesisMeeting.query.filter_by(id=meeting_id, thesis_id=thesis_id).first_or_404()
+    denied = _deny_unless_can_access(Thesis.query.get_or_404(thesis_id))
+    if denied:
+        return denied
     role = get_request_role()
     if role == 'DOCENTE':
         m.advisor_signed = True
@@ -861,7 +899,7 @@ def sign_thesis_meeting(thesis_id, meeting_id):
 
 
 @thesis_bp.route('/<int:thesis_id>/schedule-defense', methods=['POST'])
-@token_required
+@role_required(*INSTITUTIONAL_ROLES)
 def schedule_defense(thesis_id):
     """Programación de la sustentación pública del grado (Pestaña 5)."""
     t = Thesis.query.get_or_404(thesis_id)
@@ -896,7 +934,7 @@ def schedule_defense(thesis_id):
 
 
 @thesis_bp.route('/<int:thesis_id>/defense-act', methods=['POST'])
-@token_required
+@role_required(*INSTITUTIONAL_ROLES)
 def save_defense_act(thesis_id):
     """Módulo de deliberación y firma del Acta de Sustentación (Pestaña 5)."""
     t = Thesis.query.get_or_404(thesis_id)
@@ -907,22 +945,52 @@ def save_defense_act(thesis_id):
     if not result or result not in ('UNANIMIDAD', 'MAYORIA', 'DESAPROBADO'):
         return jsonify({"error": "Resultado de sustentación inválido. Debe ser: UNANIMIDAD, MAYORIA o DESAPROBADO"}), 400
 
-    t.defense_result = result
-    if score is not None:
-        try:
-            t.defense_score = float(score)
-        except ValueError:
-            pass
+    # Solo un expediente con proyecto/borrador aprobado puede sustentarse.
+    if (t.status or '').upper() != 'APROBADO':
+        return jsonify({
+            "error": "El expediente debe estar APROBADO para registrar el acta de sustentación.",
+            "status": t.status,
+        }), 409
 
+    # Nota vigesimal: obligatoria si aprueba, opcional si desaprueba.
+    parsed_score = None
+    if score is not None and score != '':
+        try:
+            parsed_score = float(score)
+        except (TypeError, ValueError):
+            return jsonify({"error": "La nota debe ser un número."}), 400
+        if parsed_score < 0 or parsed_score > DEFENSE_MAX_SCORE:
+            return jsonify({"error": f"La nota debe estar entre 0 y {int(DEFENSE_MAX_SCORE)}."}), 400
+
+    approved_result = result in ('UNANIMIDAD', 'MAYORIA')
+    if approved_result:
+        if parsed_score is None:
+            return jsonify({"error": "Debe registrar la nota para un resultado aprobatorio."}), 400
+        if parsed_score < DEFENSE_MIN_PASSING_SCORE:
+            return jsonify({
+                "error": f"La nota mínima aprobatoria es {int(DEFENSE_MIN_PASSING_SCORE)}; "
+                         f"no es compatible con el resultado {result}."
+            }), 400
+    elif parsed_score is not None and parsed_score >= DEFENSE_MIN_PASSING_SCORE:
+        return jsonify({
+            "error": f"Una nota de {parsed_score:g} es aprobatoria; no es compatible con DESAPROBADO."
+        }), 400
+
+    if approved_result:
+        # Única vía autorizada para cambiar de estado: la máquina de estados.
+        try:
+            ThesisStateMachine.transition(t, 'SUSTENTADO')
+        except ThesisStateError as exc:
+            return jsonify({"error": exc.message}), 409
+        t.stage = 6 # Etapa 6: Trámite de grado y depósito
+    # Si desaprueba, el expediente permanece APROBADO para poder programar una
+    # nueva sustentación (no se cierra de forma terminal).
+
+    t.defense_result = result
+    t.defense_score = parsed_score
     t.defense_act_signed = True
     year = t.submission_date.year if t.submission_date else datetime.utcnow().year
     t.defense_act_number = f"ACTA-SUST-{str(t.id).zfill(4)}-{year}-FPSI"
-
-    if result in ('UNANIMIDAD', 'MAYORIA'):
-        t.status = 'SUSTENTADO'
-        t.stage = 6 # Etapa 6: Trámite de grado y depósito
-    else:
-        t.status = 'RECHAZADO'
 
     db.session.commit()
     AuditService.log(f"Acta de sustentación firmada: {result} (Nota: {score})", entity_type="THESIS", entity_id=thesis_id)
@@ -937,7 +1005,7 @@ def save_defense_act(thesis_id):
 
 
 @thesis_bp.route('/<int:thesis_id>/repository', methods=['POST'])
-@token_required
+@role_required(*INSTITUTIONAL_ROLES)
 def register_repository(thesis_id):
     """Registro de depósito en Repositorio Institucional SUNEDU/RENATI (Etapa 6)."""
     t = Thesis.query.get_or_404(thesis_id)
