@@ -20,8 +20,10 @@ from backend.models.holiday import Holiday
 from backend.models.audit_log import AuditLog
 from backend.models.ai_prediction import AIPrediction
 from backend.models.thesis_stage import ThesisStage, StageObservation, StageEvent
+from backend.models.stage_step import StageStep
 
 __all__ = [
+    "StageStep",
     "Role",
     "User",
     "Student",
