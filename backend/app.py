@@ -169,6 +169,7 @@ def create_app(config_class=Config):
     from backend.routes.notification_routes import notification_bp
     from backend.routes.observation_routes import observation_bp
     from backend.routes.report_routes import report_bp
+    from backend.routes.stage_routes import stage_bp
 
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(thesis_bp, url_prefix='/api/theses')
@@ -181,6 +182,7 @@ def create_app(config_class=Config):
     app.register_blueprint(notification_bp, url_prefix='/api/notifications')
     app.register_blueprint(observation_bp, url_prefix='/api/observations')
     app.register_blueprint(report_bp, url_prefix='/api/reports')
+    app.register_blueprint(stage_bp, url_prefix='/api/stages')
 
     return app
 

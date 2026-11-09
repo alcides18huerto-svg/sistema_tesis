@@ -8,6 +8,8 @@ from backend.models.user import User
 from backend.models.student import Student
 from backend.models.teacher import Teacher
 from backend.models.thesis import Thesis
+from backend.models.thesis_member import ThesisMember
+from backend.models.thesis_meeting import ThesisMeeting
 from backend.models.document import Document
 from backend.models.jury import Jury
 from backend.models.evaluation import Evaluation
@@ -17,6 +19,7 @@ from backend.models.notification import Notification
 from backend.models.holiday import Holiday
 from backend.models.audit_log import AuditLog
 from backend.models.ai_prediction import AIPrediction
+from backend.models.thesis_stage import ThesisStage, StageObservation, StageEvent
 
 __all__ = [
     "Role",
@@ -24,6 +27,8 @@ __all__ = [
     "Student",
     "Teacher",
     "Thesis",
+    "ThesisMember",
+    "ThesisMeeting",
     "Document",
     "Jury",
     "Evaluation",
@@ -33,4 +38,5 @@ __all__ = [
     "Holiday",
     "AuditLog",
     "AIPrediction",
+    "ThesisStage", "StageObservation", "StageEvent",
 ]

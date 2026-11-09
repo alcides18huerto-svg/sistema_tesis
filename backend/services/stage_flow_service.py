@@ -1,0 +1,185 @@
+"""Servicio del Flujo de Etapas Dinámico (3 etapas).
+
+Regla central: una etapa solo pasa a `completado` con aprobación del
+asesor/jurado y visto bueno de Secretaría; al completarse, la siguiente
+pasa automáticamente de `pendiente` a `en_proceso`. El tesista nunca
+puede saltar etapas: `submit` exige etapa `en_proceso` y PDF cargado.
+"""
+from datetime import datetime
+from backend.extensions import db
+from backend.models.thesis_stage import STAGE_DEFS, ThesisStage, StageObservation, StageEvent
+from backend.models.notification import Notification
+from backend.models.student import Student
+from backend.services.audit_service import AuditService
+from backend.services.thesis_state_machine import ThesisStateMachine, ThesisStateError
+
+
+class StageFlowError(Exception):
+    def __init__(self, message, status=400):
+        super().__init__(message)
+        self.message, self.status = message, status
+
+
+class StageFlowService:
+    @staticmethod
+    def ensure_stages(thesis):
+        stages = ThesisStage.query.filter_by(thesis_id=thesis.id).order_by(ThesisStage.order_index).all()
+        if stages:
+            return stages
+        created = []
+        for order, code, name, legacy_stage in STAGE_DEFS:
+            status = "en_proceso" if order == 1 else "pendiente"
+            # Sincroniza con el stage legacy (1-6) si la tesis ya avanzó.
+            legacy = getattr(thesis, "stage", 1) or 1
+            if legacy >= legacy_stage and order > 1:
+                status = "completado" if legacy > legacy_stage else "en_proceso"
+            s = ThesisStage(thesis_id=thesis.id, code=code, name=name,
+                            order_index=order, status=status)
+            db.session.add(s)
+            created.append(s)
+        db.session.flush()
+        StageFlowService._event(thesis.id, None, None, None, "flujo_inicializado",
+                                "Flujo de etapas inicializado (Proyecto → Borrador → Sustentación)")
+        return created
+
+    @staticmethod
+    def _event(thesis_id, stage_id, user_id, role, event_type, description):
+        db.session.add(StageEvent(thesis_id=thesis_id, thesis_stage_id=stage_id,
+                                  actor_user_id=user_id, actor_role=role,
+                                  event_type=event_type, description=description))
+
+    @staticmethod
+    def _notify(user_ids, message):
+        for uid in set(u for u in user_ids if u):
+            db.session.add(Notification(user_id=uid, message=message[:255]))
+
+    @staticmethod
+    def _student_user_id(thesis):
+        st = Student.query.get(thesis.student_id)
+        return st.user_id if st else None
+
+    @staticmethod
+    def _sync_thesis(thesis, stage):
+        legacy = {s[0]: s[3] for s in STAGE_DEFS}[stage.order_index]
+        thesis.stage = legacy
+        try:
+            target = {"PROYECTO": "EN_REVISION", "BORRADOR": "EN_REVISION",
+                      "SUSTENTACION": "APROBADO"}[stage.code]
+            if ThesisStateMachine.can_transition(thesis, target):
+                ThesisStateMachine.transition(thesis, target)
+        except ThesisStateError:
+            pass
+
+    @staticmethod
+    def get_flow(thesis):
+        stages = StageFlowService.ensure_stages(thesis)
+        db.session.commit() if db.session.new or db.session.dirty else None
+        completed = sum(1 for s in stages if s.status == "completado")
+        current = next((s for s in stages if s.status != "completado"), None)
+        return {
+            "thesis": {"id": thesis.id, "title": thesis.title, "status": thesis.status,
+                       "stage": getattr(thesis, "stage", 1),
+                       "cut_code": thesis.cut_code, "expediente_code": thesis.expediente_code,
+                       "advisor_name": thesis.advisor_name},
+            "stages": [s.to_dict() for s in stages],
+            "progress_percent": round(completed / len(stages) * 100) if stages else 0,
+            "current_stage": current.to_dict() if current else None,
+            "events": [e.to_dict() for e in StageEvent.query.filter_by(thesis_id=thesis.id)
+                       .order_by(StageEvent.created_at.desc()).limit(50).all()],
+        }
+
+    @staticmethod
+    def _get_stage(thesis_id, stage_id):
+        s = ThesisStage.query.filter_by(id=stage_id, thesis_id=thesis_id).first()
+        if not s:
+            raise StageFlowError("Etapa no encontrada para este expediente", 404)
+        return s
+
+    @staticmethod
+    def submit(thesis, stage, user, role):
+        if stage.status == "completado":
+            raise StageFlowError("Esta etapa ya está completada")
+        if stage.status != "en_proceso" and stage.status != "observado":
+            raise StageFlowError("Solo puede enviarse la etapa activa (en_proceso). "
+                                 "Complete la etapa anterior primero.", 409)
+        if not stage.documents:
+            raise StageFlowError("Debe subir al menos un PDF antes de enviar a revisión", 400)
+        stage.status = "en_revision"
+        stage.submitted_at = datetime.utcnow()
+        StageFlowService._event(thesis.id, stage.id, user.id, role, "envio_revision",
+                                f"Tesista envió '{stage.name}' a revisión")
+        advisor_uid = thesis.advisor.user_id if getattr(thesis, "advisor", None) else None
+        StageFlowService._notify([advisor_uid], f"Nuevo envío a revisión: {stage.name} ({thesis.title[:60]})")
+        AuditService.log(f"Etapa '{stage.name}' enviada a revisión (tesis {thesis.id})",
+                         entity_type="THESIS_STAGE", entity_id=stage.id)
+        db.session.commit()
+        return stage
+
+    @staticmethod
+    def review(thesis, stage, user, role, decision, observation_text, category="general"):
+        if stage.status != "en_revision":
+            raise StageFlowError("La etapa no está en revisión (envío del tesista pendiente)", 409)
+        decision = (decision or "").strip().lower()
+        if observation_text:
+            db.session.add(StageObservation(thesis_stage_id=stage.id, author_user_id=user.id,
+                                            author_role=role, category=category,
+                                            content=observation_text))
+        if decision in ("aprobado", "aprobar", "approved"):
+            stage.status = "completado"
+            stage.completed_at = datetime.utcnow()
+            StageFlowService._event(thesis.id, stage.id, user.id, role, "etapa_aprobada_docente",
+                                    f"Docente aprobó '{stage.name}'")
+        elif decision in ("observado", "observar", "rechazado"):
+            stage.status = "observado"
+            StageFlowService._event(thesis.id, stage.id, user.id, role, "etapa_observada",
+                                    f"Docente observó/rechazó '{stage.name}'")
+        else:
+            raise StageFlowError("decision debe ser 'aprobado' u 'observado'", 400)
+        StageFlowService._notify([StageFlowService._student_user_id(thesis)],
+                                 f"Su etapa '{stage.name}' fue {decision}. Revise las observaciones.")
+        AuditService.log(f"Revisión docente de '{stage.name}': {decision} (tesis {thesis.id})",
+                         entity_type="THESIS_STAGE", entity_id=stage.id)
+        db.session.commit()
+        return stage
+
+    @staticmethod
+    def secretaria_validate(thesis, stage, user, role):
+        if stage.status not in ("en_revision", "completado"):
+            raise StageFlowError("Solo puede validarse una etapa enviada a revisión", 409)
+        if stage.status == "en_revision":
+            stage.status = "completado"
+            stage.completed_at = datetime.utcnow()
+        stage.validated_by_user_id, stage.validated_at = user.id, datetime.utcnow()
+        nxt = ThesisStage.query.filter(ThesisStage.thesis_id == thesis.id,
+                                       ThesisStage.order_index == stage.order_index + 1).first()
+        if nxt and nxt.status == "pendiente":
+            nxt.status = "en_proceso"
+        if not nxt:
+            try:
+                if ThesisStateMachine.can_transition(thesis, "SUSTENTADO"):
+                    ThesisStateMachine.transition(thesis, "SUSTENTADO")
+            except ThesisStateError:
+                pass
+        StageFlowService._sync_thesis(thesis, stage)
+        StageFlowService._event(thesis.id, stage.id, user.id, role, "visto_bueno_secretaria",
+                                f"Secretaría dio visto bueno a '{stage.name}'"
+                                + (f"; avanzó a '{nxt.name}'" if nxt else "; flujo completado"))
+        StageFlowService._notify([StageFlowService._student_user_id(thesis)],
+                                 f"Visto bueno de Secretaría: '{stage.name}' completada"
+                                 + (f". Ahora: {nxt.name}" if nxt else ". ¡Flujo completado!"))
+        AuditService.log(f"Visto bueno Secretaría '{stage.name}' (tesis {thesis.id})",
+                         entity_type="THESIS_STAGE", entity_id=stage.id)
+        db.session.commit()
+        return stage
+
+    @staticmethod
+    def add_observation(thesis, stage, user, role, content, category="general"):
+        if not content:
+            raise StageFlowError("El contenido de la observación es obligatorio", 400)
+        obs = StageObservation(thesis_stage_id=stage.id, author_user_id=user.id,
+                               author_role=role, category=category or "general", content=content)
+        db.session.add(obs)
+        StageFlowService._event(thesis.id, stage.id, user.id, role, "observacion",
+                                f"Observación ({category}): {content[:120]}")
+        db.session.commit()
+        return obs

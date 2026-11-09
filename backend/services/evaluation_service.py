@@ -5,6 +5,12 @@ from backend.models.observation import Observation
 from backend.models.thesis import Thesis
 from backend.services.notification_service import NotificationService
 from backend.services.business_days_service import BusinessDaysService
+from backend.services.thesis_state_machine import ThesisStateMachine
+from backend.utils.constants import (
+    THESIS_STATUS_APROBADO,
+    THESIS_STATUS_OBSERVADO,
+    THESIS_STATUS_RECHAZADO,
+)
 from backend.extensions import db
 
 # Estados terminales: una evaluación en estos estados no se reescribe.
@@ -34,32 +40,54 @@ class EvaluationService:
         if evaluation.status != "PENDIENTE":
             return None, "La evaluación ya fue iniciada."
 
+        if EvaluationService.is_overdue(evaluation):
+            return None, "El plazo de revisión venció; no es posible iniciar la evaluación."
+
         evaluation.status = "EN_CURSO"
         evaluation.start_date = datetime.utcnow()
         db.session.commit()
         return evaluation, None
 
     @staticmethod
-    def add_observation(evaluation_id: int, description: str, page_number: int = None):
+    def is_overdue(evaluation, now: datetime = None) -> bool:
+        """True si la evaluación ya superó su fecha límite (15 días hábiles)."""
+        if not evaluation or not evaluation.due_date:
+            return False
+        return (now or datetime.utcnow()) > evaluation.due_date
+
+    @staticmethod
+    def add_observation(evaluation_id: int, description: str, page_number: int = None, line_number: int = None):
         evaluation = Evaluation.query.get(evaluation_id)
         if not evaluation:
             return None, "Evaluación no encontrada."
         if evaluation.status in TERMINAL_EVAL_STATUSES:
             return None, "La evaluación ya está finalizada; no se pueden agregar observaciones."
+        if EvaluationService.is_overdue(evaluation):
+            return None, "El plazo de revisión venció; no se pueden registrar observaciones."
+
+        jury = Jury.query.get(evaluation.jury_id)
+        thesis = Thesis.query.get(jury.thesis_id) if jury else None
+        if not thesis:
+            return None, "El expediente asociado a la evaluación no existe."
+        if ThesisStateMachine.is_terminal(thesis):
+            return None, "El expediente ya está dictaminado; no admite observaciones."
 
         obs = Observation(
             evaluation_id=evaluation_id,
             description=description,
-            page_number=page_number
+            page_number=page_number,
+            line_number=line_number
         )
         db.session.add(obs)
 
         evaluation.status = "OBSERVADO"
+
+        # El expediente también pasa a OBSERVADO para que el tesista lo vea.
+        if ThesisStateMachine.can_transition(thesis, THESIS_STATUS_OBSERVADO):
+            ThesisStateMachine.transition(thesis, THESIS_STATUS_OBSERVADO)
         db.session.commit()
 
-        jury = Jury.query.get(evaluation.jury_id)
         if jury:
-            thesis = Thesis.query.get(jury.thesis_id)
             if thesis and thesis.author and thesis.author.user_id:
                 NotificationService.send(
                     thesis.author.user_id,
@@ -79,27 +107,67 @@ class EvaluationService:
         if evaluation.status in TERMINAL_EVAL_STATUSES:
             return None, "La evaluación ya está finalizada y no puede modificarse."
 
-        evaluation.status = result
-        evaluation.completed_date = datetime.utcnow()
-        db.session.commit()
+        # Plazo normativo: vencido el término no se admiten dictámenes.
+        if EvaluationService.is_overdue(evaluation):
+            return None, (
+                "El plazo de 15 días hábiles venció el "
+                f"{evaluation.due_date:%d/%m/%Y}. No se puede registrar el dictamen."
+            )
 
         jury = Jury.query.get(evaluation.jury_id)
-        if jury:
-            thesis = Thesis.query.get(jury.thesis_id)
-            if thesis:
-                all_evals = EvaluationService.get_by_thesis(thesis.id)
-                if all_evals and all(e.status in TERMINAL_EVAL_STATUSES for e in all_evals):
-                    thesis.status = "RECHAZADO" if any(
-                        e.status == "RECHAZADO" for e in all_evals
-                    ) else "APROBADO"
-                    db.session.commit()
-                if thesis.author and thesis.author.user_id:
-                    NotificationService.send(
-                        thesis.author.user_id,
-                        f"Su tesis '{thesis.title}' fue evaluada como: {result}"
-                    )
+        thesis = Thesis.query.get(jury.thesis_id) if jury else None
+        if not thesis:
+            return None, "El expediente asociado a la evaluación no existe."
+        if ThesisStateMachine.is_terminal(thesis):
+            return None, "El expediente ya está dictaminado."
+
+        evaluation.status = result
+        evaluation.completed_date = datetime.utcnow()
+
+        # Cierre del expediente cuando toda la terna terminó.
+        EvaluationService._advance_thesis_status(thesis, result)
+        db.session.commit()
+
+        if thesis.author and thesis.author.user_id:
+            NotificationService.send(
+                thesis.author.user_id,
+                f"Su tesis '{thesis.title}' fue evaluada como: {result}"
+            )
 
         return evaluation, None
+
+    @staticmethod
+    def _advance_thesis_status(thesis, last_result: str):
+        """Actualiza el estado del expediente tras un dictamen, vía la máquina.
+
+        Regla:
+          * RECHAZADO -> expediente RECHAZADO (un rechazo basta para no aprobar).
+          * Si toda la terna terminó sin rechazos -> APROBADO (incluye el caso
+            de un dictamen OBSERVADO que resulta ser el último).
+          * En cualquier otro caso -> OBSERVADO (aún hay revisiones pendientes).
+        """
+        statuses = [e.status for e in EvaluationService.get_by_thesis(thesis.id)]
+        any_rejected = any(s == "RECHAZADO" for s in statuses)
+        all_done = bool(statuses) and all(s in TERMINAL_EVAL_STATUSES for s in statuses)
+
+        def go(target):
+            """Aplica la transición si la máquina la permite (idempotente)."""
+            if ThesisStateMachine.can_transition(thesis, target):
+                ThesisStateMachine.transition(thesis, target)
+
+        if last_result == "APROBADO":
+            go(THESIS_STATUS_APROBADO)
+        elif last_result == "RECHAZADO":
+            go(THESIS_STATUS_RECHAZADO)
+        elif all_done and not any_rejected:
+            # Todos los jurados se pronunciaron sin rechazos: se cierra.
+            go(THESIS_STATUS_APROBADO)
+        elif any_rejected:
+            go(THESIS_STATUS_RECHAZADO)
+        else:
+            # Quedan revisiones pendientes: el expediente sigue observado.
+            go(THESIS_STATUS_OBSERVADO)
+        return None
 
     @staticmethod
     def get_overdue_evaluations():

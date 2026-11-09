@@ -137,6 +137,11 @@ include '../includes/sidebar.php';
                     </div>
 
                     <div class="mt-4">
+                        <p class="eyebrow mb-2">Tesistas</p>
+                        <ul id="hdMembers" class="stack-sm"></ul>
+                    </div>
+
+                    <div class="mt-4">
                         <p class="eyebrow mb-2">Documentos de la solicitud</p>
                         <ul id="hdDocuments" class="stack-sm"></ul>
                     </div>

@@ -84,11 +84,12 @@ def add_observation(evaluation_id):
     data = request.get_json() or {}
     description = data.get('description', '').strip()
     page_number = data.get('page_number')
+    line_number = data.get('line_number')
 
     if not description:
         return jsonify({"error": "La descripción de la observación es requerida"}), 400
 
-    obs, error = EvaluationService.add_observation(evaluation_id, description, page_number)
+    obs, error = EvaluationService.add_observation(evaluation_id, description, page_number, line_number)
     if error:
         return jsonify({"error": error}), 400
 

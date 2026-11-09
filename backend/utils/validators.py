@@ -8,10 +8,16 @@ def validate_unheval_email(email: str) -> bool:
     return bool(re.match(pattern, email.strip().lower()))
 
 # Extensiones permitidas para documentos de tesis.
-# Solo PDF: es el formato oficial del expediente de tesis.
+# PDF es el formato oficial; Word (doc/docx) se admite para los borradores
+# y los adjuntos de la solicitud (carta, boleta, FUT).
 EXTENSIONES_DOCUMENTO_PERMITIDAS = {
     'pdf',
+    'doc',
+    'docx',
 }
+
+# Extensiones Word admitidas (para inferir tipo de documento).
+EXTENSIONES_WORD = {'doc', 'docx'}
 
 MIMETYPES_DOCUMENTO = {
     'pdf':  'application/pdf',
@@ -40,8 +46,51 @@ def get_extension(filename: str) -> str:
 
 
 def validate_document_file(filename: str) -> bool:
-    # Valida que el archivo sea un tipo de documento permitido (unicamente PDF).
+    # Valida que el archivo sea un tipo de documento permitido (PDF o Word).
     return get_extension(filename) in EXTENSIONES_DOCUMENTO_PERMITIDAS
+
+
+def validate_upload_content(filename: str, file_storage) -> bool:
+    """Comprueba el contenido real del archivo, no solo su extensión.
+
+    * PDF: exige la firma '%PDF-'.
+    * DOCX: exige un contenedor ZIP OpenXML con word/document.xml.
+    * DOC (binario OLE): exige la firma \xd0\xcf\x11\xe0 (D0 CF 11 E0).
+    """
+    ext = get_extension(filename)
+    if not file_storage:
+        return False
+
+    try:
+        position = file_storage.stream.tell()
+    except Exception:
+        position = None
+
+    try:
+        header = file_storage.stream.read(8)
+        ok = False
+        if ext == 'pdf':
+            ok = header.startswith(b'%PDF-')
+        elif ext == 'docx':
+            import zipfile
+            file_storage.stream.seek(0)
+            try:
+                with zipfile.ZipFile(file_storage.stream) as zf:
+                    ok = 'word/document.xml' in zf.namelist()
+            except (zipfile.BadZipFile, OSError, ValueError):
+                ok = False
+        elif ext == 'doc':
+            # Firma OLE2 Compound File (cabecera de los .doc binarios).
+            ok = header.startswith(b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1')
+        return ok
+    except Exception:
+        return False
+    finally:
+        if position is not None:
+            try:
+                file_storage.stream.seek(position)
+            except Exception:
+                pass
 
 def validate_pdf_file(filename: str) -> bool:
     """Valida extensión de archivo PDF"""

@@ -12,6 +12,10 @@ class Teacher(db.Model):
     #   AUXILIAR/AUDITOR -> elegidos al azar como complemento (1 de cada tipo)
     # NULL en filas antiguas = AUXILIAR (ver TeacherService.normalize_category).
     category = db.Column(db.String(20), nullable=True, server_default='AUXILIAR')
+    # Especialidad / Línea de investigación en Psicología
+    research_line = db.Column(db.String(150), default='Psicología Clínica y de la Salud')
+    # Capacidad máxima de tutorías para evitar sobrecarga docente
+    max_advising_capacity = db.Column(db.Integer, default=5)
 
     user = db.relationship('User', backref=db.backref('teacher_profile', uselist=False))
 

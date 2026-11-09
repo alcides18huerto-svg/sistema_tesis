@@ -4,7 +4,17 @@ from backend.models.teacher import Teacher
 from backend.models.user import User
 from backend.models.evaluation import Evaluation
 from backend.models.thesis import Thesis
+from backend.models.role import Role
 from backend.services.audit_service import AuditService
+from backend.services.business_days_service import BusinessDaysService
+from backend.services.thesis_state_machine import ThesisStateMachine
+from backend.utils.constants import (
+    CATEGORY_EXTRA_ROLE,
+    PRINCIPAL_JURY_ROLES,
+    TEACHER_CATEGORY_AUDITOR,
+    TEACHER_CATEGORY_AUXILIAR,
+    TEACHER_CATEGORY_PRINCIPAL,
+)
 from backend.services.notification_service import NotificationService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
 from backend.utils.access_control import can_access_thesis, can_manage_jury
@@ -12,6 +22,13 @@ from backend.services.teacher_service import TeacherService, category_label
 from backend.extensions import db
 
 jury_bp = Blueprint('jury_bp', __name__)
+
+
+def default_due_datetime():
+    """Vencimiento normativo (15 días hábiles) cuando no hay plazo heredable."""
+    from datetime import datetime as _dt, time as _time
+    due = BusinessDaysService.calculate_due_date(_dt.utcnow().date())
+    return _dt.combine(due, _time.max)
 
 
 def _can_view_thesis(user, role, thesis_id):
@@ -74,6 +91,12 @@ def accept_jury(jury_id):
     j = Jury.query.get_or_404(jury_id)
     if not can_manage_jury(get_request_user(), get_request_role(), j):
         return jsonify({"error": "Solo el docente asignado a este jurado puede aceptar la asignación"}), 403
+    if j.status != "ASIGNADO":
+        return jsonify({"error": f"La asignación ya fue respondida (estado actual: {j.status})"}), 409
+    thesis = Thesis.query.get(j.thesis_id)
+    if not thesis or ThesisStateMachine.is_terminal(thesis):
+        return jsonify({"error": "El expediente ya está dictaminado; no admite cambios de terna"}), 409
+
     j.status = "ACEPTADO"
     db.session.commit()
 
@@ -87,10 +110,31 @@ def reject_jury(jury_id):
     j = Jury.query.get_or_404(jury_id)
     if not can_manage_jury(get_request_user(), get_request_role(), j):
         return jsonify({"error": "Solo el docente asignado a este jurado puede rechazar la asignación"}), 403
+    if j.status != "ASIGNADO":
+        return jsonify({"error": f"La asignación ya fue respondida (estado actual: {j.status})"}), 409
+    thesis = Thesis.query.get(j.thesis_id)
+    if not thesis or ThesisStateMachine.is_terminal(thesis):
+        return jsonify({"error": "El expediente ya está dictaminado; no admite cambios de terna"}), 409
+
     j.status = "RECHAZADO"
     db.session.commit()
 
     AuditService.log(f"Jurado ID {jury_id} rechazó la asignación", entity_type="JURY", entity_id=jury_id)
+
+    # El cupo rechazado debe volver a Secretaría: se libera la evaluación
+    # pendiente de ese docente para no computar un plazo que nunca iniciará.
+    Evaluation.query.filter_by(jury_id=j.id, status="PENDIENTE").delete()
+    db.session.commit()
+
+    # Secretaría debe saber que la terna quedó incompleta.
+    sec_role = Role.query.filter_by(name="SECRETARIA").first()
+    if sec_role:
+        for staff in User.query.filter_by(role_id=sec_role.id, is_active=True).all():
+            NotificationService.send(
+                staff.id,
+                f"El docente rechazó el rol de jurado en el expediente de tesis ID {j.thesis_id}. "
+                "Debe designar un reemplazo."
+            )
 
     teacher = Teacher.query.get(j.teacher_id)
     if teacher and teacher.user_id:
@@ -121,6 +165,84 @@ def get_available_teachers():
             "category_label": category_label(TeacherService.category_of(t))
         })
     return jsonify(result), 200
+
+
+@jury_bp.route('/<int:jury_id>/reassign', methods=['PUT'])
+@role_required('SECRETARIA', 'ADMINISTRADOR')
+def reassign_jury(jury_id):
+    """Reemplaza a un jurado que rechazó la asignación, conservando el rol.
+
+    Mantiene la integridad de la terna: no se borran filas (perdería el rastro)
+    sino que el docente rechazado queda en RECHAZADO y se crea una nueva
+    asignación con el reemplazo, heredando la fecha de vencimiento vigente.
+    """
+    j = Jury.query.get_or_404(jury_id)
+    if j.status == "ACEPTADO":
+        return jsonify({"error": "No se puede reemplazar a un jurado que ya aceptó"}), 409
+
+    thesis = Thesis.query.get(j.thesis_id)
+    if not thesis or ThesisStateMachine.is_terminal(thesis):
+        return jsonify({"error": "El expediente ya está dictaminado; no admite cambios de terna"}), 409
+
+    data = request.get_json() or {}
+    teacher_id = data.get('teacher_id')
+    try:
+        teacher_id = int(teacher_id)
+    except (TypeError, ValueError):
+        return jsonify({"error": "teacher_id es requerido"}), 400
+
+    if Teacher.query.get(teacher_id) is None:
+        return jsonify({"error": "El docente indicado no existe"}), 404
+
+    if Jury.query.filter_by(thesis_id=j.thesis_id, teacher_id=teacher_id).first():
+        return jsonify({"error": "El docente ya integra esta terna"}), 409
+
+    # Coherencia categoría <-> rol (mismas reglas que la asignación inicial)
+    new_teacher = Teacher.query.get(teacher_id)
+    category = TeacherService.category_of(new_teacher)
+    role_name = (j.role or '').upper()
+    if role_name == CATEGORY_EXTRA_ROLE.get(TEACHER_CATEGORY_AUXILIAR) and category != TEACHER_CATEGORY_AUXILIAR:
+        return jsonify({"error": "El rol ASESOR corresponde a un docente AUXILIAR"}), 400
+    if role_name == CATEGORY_EXTRA_ROLE.get(TEACHER_CATEGORY_AUDITOR) and category != TEACHER_CATEGORY_AUDITOR:
+        return jsonify({"error": "El rol AUDITOR corresponde a un docente AUDITOR"}), 400
+    if role_name in PRINCIPAL_JURY_ROLES and category != TEACHER_CATEGORY_PRINCIPAL:
+        return jsonify({"error": f"El rol {role_name} debe recaer en un docente PRINCIPAL"}), 400
+
+    # Heredar fecha límite del expediente (el plazo corre desde la asignación
+    # original, no se reinicia al cambiar a un miembro de la terna).
+    previous_eval = Evaluation.query.filter_by(jury_id=j.id).first()
+    due_date = previous_eval.due_date if previous_eval else None
+
+    j.status = "RECHAZADO"
+
+    replacement = Jury(
+        thesis_id=j.thesis_id,
+        teacher_id=teacher_id,
+        role=j.role,
+        status="ASIGNADO",
+    )
+    db.session.add(replacement)
+    db.session.flush()
+
+    db.session.add(Evaluation(
+        jury_id=replacement.id,
+        status="PENDIENTE",
+        start_date=previous_eval.start_date if previous_eval else None,
+        due_date=due_date or default_due_datetime(),
+    ))
+    db.session.commit()
+
+    AuditService.log(
+        f"Jurado ID {jury_id} reemplazado por docente ID {teacher_id} "
+        f"(rol {j.role}) en tesis ID {j.thesis_id}",
+        entity_type="JURY",
+        entity_id=replacement.id,
+    )
+    return jsonify({
+        "message": "Jurado reemplazado correctamente",
+        "jury_id": replacement.id,
+        "teacher_id": teacher_id,
+    }), 201
 
 
 @jury_bp.route('/committee-suggestion', methods=['GET'])

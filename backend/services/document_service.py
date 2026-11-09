@@ -8,10 +8,11 @@ from backend.models.thesis import Thesis
 from backend.extensions import db
 from backend.utils.validators import (
     validate_document_file,
-    validate_pdf_content,
+    validate_upload_content,
     get_extension,
     MIMETYPES_DOCUMENTO,
     EXTENSIONES_OFIMATICAS,
+    EXTENSIONES_WORD,
 )
 from backend.utils.security import calculate_file_hash
 
@@ -19,12 +20,18 @@ UPLOAD_FOLDER = os.path.join(os.path.dirname(__file__), '..', 'uploads', 'docume
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 ALLOWED_TYPES = {
-    'PDF_TESIS': 'PDF de Tesis',
-    'CARTA_APROBACION': 'Carta de Aprobaci\u00f3n (PDF)',
+    'PDF_TESIS': 'Documento de tesis (PDF)',
+    'WORD_TESIS': 'Documento de tesis (Word)',
+    'CARTA_APROBACION': 'Carta de aceptación del proyecto',
     'INFORME_SIMILITUD': 'Informe de Similitud (PDF)',
-    'FICHA_INSCRIPCION': 'Ficha de Inscripci\u00f3n (PDF)',
+    'FICHA_INSCRIPCION': 'Ficha de Inscripción (PDF)',
     'CERTIFICADO': 'Certificado (PDF)',
+    'BOLETA_PAGO': 'Boleta de pago',
+    'FUT': 'Formulario Único de Trámite (FUT)',
 }
+
+# Documentos obligatorios de la solicitud del tesista (PDF o Word).
+REQUIRED_REQUEST_TYPES = ('CARTA_APROBACION', 'BOLETA_PAGO', 'FUT')
 
 MAX_UPLOAD_NAME_LENGTH = 120
 
@@ -50,9 +57,12 @@ class DocumentService:
 
     @staticmethod
     def infer_doc_type(filename: str, doc_type: str = None) -> str:
-        # Solo se admiten PDF: el tipo explicito debe ser uno de los permitidos.
+        """Tipo explícito si es válido; si no, deduce por extensión."""
         if doc_type and doc_type in ALLOWED_TYPES:
             return doc_type
+        ext = get_extension(filename)
+        if ext in EXTENSIONES_WORD:
+            return 'WORD_TESIS'
         return 'PDF_TESIS'
 
     @staticmethod
@@ -61,10 +71,13 @@ class DocumentService:
             return None, "No se proporcion\u00f3 archivo."
 
         if not validate_document_file(file.filename):
-            return None, "Formato no permitido. Solo se aceptan archivos PDF."
+            return None, "Formato no permitido. Solo se aceptan archivos PDF, DOC o DOCX."
 
-        if not validate_pdf_content(file):
-            return None, "El archivo no es un PDF válido (contenido corrupto o extensión falsa)."
+        if not validate_upload_content(file.filename, file):
+            return None, (
+                "El archivo está dañado o su extensión no coincide con su "
+                "contenido real (PDF, DOC o DOCX válido requerido)."
+            )
 
         thesis = Thesis.query.get(thesis_id)
         if not thesis:

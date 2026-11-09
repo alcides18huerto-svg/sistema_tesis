@@ -40,19 +40,22 @@ def can_access_thesis(user, role: str | None, thesis: Thesis | None) -> bool:
         teacher = get_teacher_by_user(user.id)
         if not teacher:
             return False
+        # Jurado formal de la terna
         if any(j.teacher_id == teacher.id for j in thesis.juries):
             return True
-        # Asesor por nombre (el modelo no tiene FK de asesor)
-        if thesis.advisor_name and user:
-            full = f"{user.first_name} {user.last_name}".strip().lower()
-            advisor = (thesis.advisor_name or '').strip().lower()
-            if full and full in advisor:
-                return True
-            last = (user.last_name or '').strip().lower()
-            if len(last) > 2 and last in advisor:
-                return True
-        return False
+        # Asesor designado: comparación estricta por ID.
+        # Nunca por nombre: coincidencias de apellido ("Quispe", "Flores")
+        # otorgaban acceso a expedientes ajenos.
+        return _is_advisor(teacher, thesis)
     return False
+
+
+def _is_advisor(teacher: Teacher | None, thesis: Thesis | None) -> bool:
+    """True si el docente es el asesor designado del expediente (por ID)."""
+    if not teacher or not thesis:
+        return False
+    advisor_id = getattr(thesis, 'advisor_teacher_id', None)
+    return bool(advisor_id) and int(advisor_id) == int(teacher.id)
 
 
 def can_access_thesis_id(user, role: str | None, thesis_id: int) -> bool:

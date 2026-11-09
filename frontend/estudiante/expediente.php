@@ -41,7 +41,7 @@ include '../includes/sidebar.php';
 
                     <div class="form-grid">
                         <div class="field">
-                            <label for="studentCodeInput" class="label">Código universitario</label>
+                            <label for="studentCodeInput" class="label">Código universitario *</label>
                             <input type="text" id="studentCodeInput" class="input bg-slate-100 text-slate-500" readonly>
                         </div>
 
@@ -52,10 +52,55 @@ include '../includes/sidebar.php';
                         </div>
                     </div>
 
+                    <!-- Modalidad del proyecto de tesis -->
                     <div class="field">
-                        <label for="reqFut" class="label">N.º de recibo / FUT *</label>
-                        <input type="text" id="reqFut" class="input" required
-                               placeholder="Ej: FUT-2026-004521">
+                        <span class="label">Modalidad de presentación *</span>
+                        <div class="grid sm:grid-cols-2 gap-3">
+                            <label class="flex items-start gap-3 p-3 rounded-lg border border-slate-300 cursor-pointer hover:bg-blue-50 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                                <input type="radio" name="reqModality" value="INDIVIDUAL" class="mt-1" checked>
+                                <span class="min-w-0">
+                                    <span class="block text-sm font-semibold text-slate-900">Individual</span>
+                                    <span class="block text-xs text-slate-500">Un solo tesista</span>
+                                </span>
+                            </label>
+                            <label class="flex items-start gap-3 p-3 rounded-lg border border-slate-300 cursor-pointer hover:bg-blue-50 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                                <input type="radio" name="reqModality" value="GRUPAL" class="mt-1">
+                                <span class="min-w-0">
+                                    <span class="block text-sm font-semibold text-slate-900">Grupal</span>
+                                    <span class="block text-xs text-slate-500">Dos tesistas</span>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Segundo tesista (solo visible en modalidad grupal) -->
+                    <div id="coauthorFields" class="hidden rounded-lg border border-blue-200 bg-blue-50/40 p-4 stack">
+                        <p class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="user-plus" class="w-4 h-4 text-blue-600"></i>
+                            Datos del segundo tesista
+                        </p>
+                        <div class="form-grid">
+                            <div class="field">
+                                <label for="coauthorCodeInput" class="label">Código universitario del segundo tesista *</label>
+                                <input type="text" id="coauthorCodeInput" class="input"
+                                       placeholder="Código registrado en el sistema" autocomplete="off">
+                            </div>
+                            <div class="field">
+                                <label for="coauthorNameInput" class="label">Nombre del segundo tesista</label>
+                                <input type="text" id="coauthorNameInput" class="input bg-slate-100 text-slate-500"
+                                       readonly placeholder="Se completa automáticamente">
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-500">
+                            El segundo tesista debe estar registrado en el sistema. Sus datos se
+                            vincularán a este expediente como coautor, sin mezclarse con los suyos.
+                        </p>
+                    </div>
+
+                    <div class="field">
+                        <label for="reqLetterNumber" class="label">Número de carta *</label>
+                        <input type="text" id="reqLetterNumber" class="input" required
+                               placeholder="Ej: CARTA-2026-004521">
                     </div>
 
                     <div class="field">
@@ -64,32 +109,62 @@ include '../includes/sidebar.php';
                                   placeholder="Información adicional sobre la solicitud…"></textarea>
                     </div>
 
-                    <!-- Adjunto obligatorio: el expediente solo acepta PDF -->
-                    <div class="field">
-                        <span class="label">Documento de tesis (PDF) *</span>
-                        <div id="studentDropZone" class="dropzone" tabindex="0" role="button"
-                             aria-label="Seleccionar el PDF de la tesis">
-                            <div class="dropzone-icon">
-                                <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+                    <!-- Adjuntos obligatorios: PDF o Word -->
+                    <div class="stack">
+                        <span class="label">Documentos obligatorios (PDF o Word) *</span>
+                        <p class="text-xs text-slate-500 -mt-2">
+                            Adjunte los tres documentos. Formatos aceptados: PDF, DOC y DOCX · Máx 20 MB c/u.
+                        </p>
+
+                        <div class="field">
+                            <span class="label text-xs">Carta de aceptación del proyecto de tesis *</span>
+                            <div id="dropZoneCarta" class="dropzone" tabindex="0" role="button"
+                                 aria-label="Seleccionar carta de aceptación">
+                                <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5"></i></div>
+                                <p class="dropzone-title">Carta de aceptación</p>
+                                <p class="dropzone-hint">PDF, DOC o DOCX</p>
+                                <input type="file" id="reqCartaInput" accept=".pdf,.doc,.docx" required>
                             </div>
-                            <p class="dropzone-title">Haga clic o arrastre aquí su tesis en PDF</p>
-                            <p class="dropzone-hint">
-                                Solo formato PDF · Máx 20 MB · Requisito obligatorio para enviar la solicitud
-                            </p>
-                            <input type="file" id="reqPdfInput" accept=".pdf,application/pdf" required>
+                            <div id="cartaFileName" class="alert alert-success hidden" style="margin-top:.5rem">
+                                <i data-lucide="check-circle-2" class="w-4 h-4"></i><span id="cartaFileNameText"></span>
+                            </div>
                         </div>
-                        <div id="reqFileName" class="alert alert-success hidden" style="margin-top:.75rem">
-                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                            <span id="reqFileNameText"></span>
+
+                        <div class="field">
+                            <span class="label text-xs">Boleta de pago *</span>
+                            <div id="dropZoneBoleta" class="dropzone" tabindex="0" role="button"
+                                 aria-label="Seleccionar boleta de pago">
+                                <div class="dropzone-icon"><i data-lucide="receipt" class="w-5 h-5"></i></div>
+                                <p class="dropzone-title">Boleta de pago</p>
+                                <p class="dropzone-hint">PDF, DOC o DOCX</p>
+                                <input type="file" id="reqBoletaInput" accept=".pdf,.doc,.docx" required>
+                            </div>
+                            <div id="boletaFileName" class="alert alert-success hidden" style="margin-top:.5rem">
+                                <i data-lucide="check-circle-2" class="w-4 h-4"></i><span id="boletaFileNameText"></span>
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <span class="label text-xs">FUT (Formulario Único de Trámite) *</span>
+                            <div id="dropZoneFut" class="dropzone" tabindex="0" role="button"
+                                 aria-label="Seleccionar FUT">
+                                <div class="dropzone-icon"><i data-lucide="file-signature" class="w-5 h-5"></i></div>
+                                <p class="dropzone-title">FUT</p>
+                                <p class="dropzone-hint">PDF, DOC o DOCX</p>
+                                <input type="file" id="reqFutInput" accept=".pdf,.doc,.docx" required>
+                            </div>
+                            <div id="futFileName" class="alert alert-success hidden" style="margin-top:.5rem">
+                                <i data-lucide="check-circle-2" class="w-4 h-4"></i><span id="futFileNameText"></span>
+                            </div>
                         </div>
                     </div>
 
                     <div class="alert alert-info">
                         <i data-lucide="info" class="w-5 h-5"></i>
                         <p>
-                            <strong>Nota normativa:</strong> la solicitud se envía junto con el PDF de la tesis.
-                            Secretaría Académica revisará los requisitos y procederá con la validación del
-                            documento oficial, la designación del docente asesor y la asignación de la terna de jurados.
+                            <strong>Nota normativa:</strong> la solicitud se envía con la carta de aceptación,
+                            la boleta de pago y el FUT. Secretaría Académica revisará los requisitos y
+                            procederá con la designación del docente asesor y la asignación de la terna de jurados.
                         </p>
                     </div>
 

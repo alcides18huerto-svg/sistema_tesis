@@ -6,7 +6,7 @@ from backend.models.teacher import Teacher
 from backend.services.audit_service import AuditService
 from backend.services import login_guard
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
-from backend.utils.constants import ROLE_DOCENTE, ROLE_ESTUDIANTE
+from backend.utils.constants import ROLE_DOCENTE, ROLE_ESTUDIANTE, ROLES_LIST
 from backend.utils.validators import validate_unheval_email
 from backend.extensions import db
 import logging
@@ -23,8 +23,12 @@ def _role_name(role_id):
 
 
 def _serialize_user(u):
+    """Vista administrativa completa (incluye estado de bloqueo y seguridad).
+
+    Solo se expone a ADMINISTRADOR: contiene datos de credenciales
+    (intentos fallidos, suspensión, ventana de bloqueo).
+    """
     from backend.services import login_guard
-    from datetime import datetime
 
     locked = login_guard.is_locked(u)
     return {
@@ -41,6 +45,19 @@ def _serialize_user(u):
         "retry_after": login_guard.retry_after_seconds(u) if locked else 0,
         "suspended": u.suspended_at is not None,
         "created_at": u.created_at.strftime("%Y-%m-%d %H:%M") if u.created_at else None
+    }
+
+
+def _serialize_operational_user(u):
+    """Vista operativa acotada: sin credenciales, bloqueos ni reintentos."""
+    return {
+        "id": u.id,
+        "email": u.email,
+        "first_name": u.first_name,
+        "last_name": u.last_name,
+        "name": f"{u.first_name} {u.last_name}".strip(),
+        "role": _role_name(u.role_id),
+        "is_active": bool(u.is_active),
     }
 
 
@@ -83,16 +100,16 @@ def _sync_profile(user, data, role_name):
 
 
 @user_bp.route('/', methods=['GET'])
-@role_required('ADMINISTRADOR', 'SECRETARIA')
+@role_required('ADMINISTRADOR')
 def list_users():
-    # Se devuelven también cuentas bloqueadas, suspendidas o inactivas para
-    # que el administrador pueda verlas y reactivarlas.
+    # Solo ADMINISTRADOR: incluye estado de bloqueo, suspensión y reintentos.
+    # Secretaría usa /users/students y /users/teachers (vista operativa).
     users = User.query.order_by(User.id).all()
     return jsonify([_serialize_user(u) for u in users]), 200
 
 
 @user_bp.route('/<int:user_id>', methods=['GET'])
-@role_required('ADMINISTRADOR', 'SECRETARIA')
+@role_required('ADMINISTRADOR')
 def get_user(user_id):
     u = User.query.get_or_404(user_id)
     return jsonify(_serialize_user(u)), 200
@@ -121,6 +138,8 @@ def create_user():
     role = Role.query.get(data['role_id'])
     if not role:
         return jsonify({"error": "El rol indicado no existe."}), 400
+    if role.name not in ROLES_LIST:
+        return jsonify({"error": f"Rol no permitido: {role.name}"}), 400
     if role.name == ROLE_ESTUDIANTE and not data.get('student_code'):
         return jsonify({"error": "El código de estudiante es obligatorio para el rol ESTUDIANTE."}), 400
     user = User(
@@ -238,7 +257,12 @@ def unlock_user(user_id):
 @user_bp.route('/students', methods=['GET'])
 @role_required('ADMINISTRADOR', 'SECRETARIA')
 def list_students():
-    students = Student.query.all()
+    """Listado acotado de tesistas (vista operativa para Secretaría).
+
+    Solo datos operativos del tesista (código, facultad, escuela, nombre y
+    correo). Nada de credenciales, intentos fallidos, bloqueos ni rol.
+    """
+    students = Student.query.order_by(Student.student_code).all()
     result = []
     for s in students:
         user = User.query.get(s.user_id)
@@ -249,18 +273,18 @@ def list_students():
             "school": s.school,
             "user_id": s.user_id,
             "name": f"{user.first_name} {user.last_name}" if user else "N/A",
-            "email": user.email if user else ""
+            "email": user.email if user else "",
+            "is_active": bool(user.is_active) if user else False,
         })
     return jsonify(result), 200
 
 
 @user_bp.route('/teachers', methods=['GET'])
-@token_required
+@role_required('ADMINISTRADOR', 'SECRETARIA', 'DOCENTE')
 def list_teachers():
-    # DOCENTE y SECRETARIA necesitan el listado para asignar jurados / evaluaciones
-    role = get_request_role()
-    if role not in ('ADMINISTRADOR', 'SECRETARIA', 'DOCENTE'):
-        return jsonify({"error": "Acceso Denegado", "message": "Se requiere rol ADMINISTRADOR, SECRETARIA o DOCENTE"}), 403
+    # Vista operativa del directorio docente: Secretaría la usa para conformar
+    # la terna y el docente para consultar categorías. No expone credenciales
+    # ni el estado de bloqueo de las cuentas.
     from backend.services.teacher_service import TeacherService, category_label
 
     teachers = Teacher.query.order_by(Teacher.category, Teacher.teacher_code).all()
@@ -282,7 +306,7 @@ def list_teachers():
 
 
 @user_bp.route('/roles', methods=['GET'])
-@role_required('ADMINISTRADOR', 'SECRETARIA')
+@role_required('ADMINISTRADOR')
 def list_roles():
     roles = Role.query.all()
     return jsonify([{

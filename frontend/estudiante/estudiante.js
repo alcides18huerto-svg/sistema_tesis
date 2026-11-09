@@ -39,12 +39,223 @@ document.addEventListener('DOMContentLoaded', () => {
 /* Dashboard                                                             */
 /* ===================================================================== */
 
+/**
+ * Etapas normativas del procedimiento de tesis (manual de posgrado, 1 a 6).
+ * `soft` y `color` se aplican con estilo en línea para no depender de clases
+ * dinámicas que Tailwind no compila.
+ */
+const THESIS_STAGES = [
+    {
+        n: 1, short: 'Registro',
+        title: 'Registro y Mesa de Partes',
+        desc: 'Presenta tu proyecto y los requisitos administrativos.',
+        icon: 'file-plus-2', color: '#2563eb', soft: '#eff6ff'
+    },
+    {
+        n: 2, short: 'Resolución',
+        title: 'Resolución y jurado',
+        desc: 'Se designa al asesor y a la terna evaluadora.',
+        icon: 'scale', color: '#4f46e5', soft: '#eef2ff'
+    },
+    {
+        n: 3, short: 'Dictamen',
+        title: 'Dictamen del proyecto',
+        desc: 'El jurado evalúa el proyecto y emite observaciones.',
+        icon: 'clipboard-check', color: '#7c3aed', soft: '#f5f3ff'
+    },
+    {
+        n: 4, short: 'Ética y plagio',
+        title: 'Ética y antiplagio',
+        desc: 'Control de similitud (Turnitin) y validación ética.',
+        icon: 'shield-check', color: '#d97706', soft: '#fffbeb'
+    },
+    {
+        n: 5, short: 'Sustentación',
+        title: 'Sustentación pública',
+        desc: 'Defensa oral de la tesis ante el jurado calificador.',
+        icon: 'presentation', color: '#059669', soft: '#ecfdf5'
+    },
+    {
+        n: 6, short: 'Grado',
+        title: 'Grado y repositorio',
+        desc: 'Depósito institucional y emisión del grado académico.',
+        icon: 'award', color: '#0d9488', soft: '#f0fdfa'
+    }
+];
+
+/** Etapa efectiva: usa `stage` y lo refuerza con hitos ya registrados. */
+function resolveCurrentStage(thesis) {
+    let stage = parseInt(thesis && thesis.stage, 10);
+    if (!stage || stage < 1) stage = 1;
+
+    const status = String((thesis && thesis.status) || '').toUpperCase();
+    const t = thesis || {};
+
+    if (status === 'SUSTENTADO') stage = Math.max(stage, 6);
+    if (t.repository_status === 'DEPOSITADO') stage = Math.max(stage, 6);
+    if (t.defense_result && String(t.defense_result).toUpperCase() !== 'PENDIENTE') {
+        stage = Math.max(stage, 6);
+    }
+    if (t.defense_date) stage = Math.max(stage, 5);
+    if (t.turnitin_status === 'APROBADO' || t.ethics_approved) stage = Math.max(stage, 4);
+    if (status === 'APROBADO') stage = Math.max(stage, 4);
+    if (status === 'EN_REVISION' || status === 'OBSERVADO') stage = Math.max(stage, 3);
+
+    return Math.min(Math.max(stage, 1), THESIS_STAGES.length);
+}
+
+/** Texto breve del avance concreto de una etapa. */
+function stageDetail(stageNumber, thesis) {
+    const t = thesis || {};
+
+    switch (stageNumber) {
+        case 1:
+            return t.submission_date
+                ? `Solicitud enviada el ${UI.formatDate(t.submission_date)}`
+                : 'Aún no registras tu solicitud.';
+        case 2:
+            if (t.resolution_number) return `Resolución ${t.resolution_number}`;
+            if (t.advisor_name) return `Asesor: ${t.advisor_name}`;
+            return 'Pendiente de resolución y designación.';
+        case 3: {
+            const juries = Array.isArray(t.juries) ? t.juries : [];
+            if (!juries.length) return 'Pendiente de asignación de la terna.';
+            const approved = juries.filter(
+                j => String(j.evaluation_status || '').toUpperCase() === 'APROBADO'
+            ).length;
+            return `${approved} de ${juries.length} jurados aprobaron.`;
+        }
+        case 4: {
+            const parts = [];
+            if (t.turnitin_percentage !== null && t.turnitin_percentage !== undefined) {
+                parts.push(`Similitud: ${t.turnitin_percentage}%`);
+            }
+            parts.push(t.ethics_approved ? 'Ética aprobada' : 'Ética pendiente');
+            return parts.join(' · ');
+        }
+        case 5:
+            return t.defense_date
+                ? `Programada: ${UI.formatDateTime(t.defense_date)}`
+                : 'Pendiente de programación de la sustentación.';
+        case 6:
+            return t.repository_status === 'DEPOSITADO'
+                ? 'Depositada en el repositorio institucional.'
+                : 'Pendiente de depósito en el repositorio.';
+        default:
+            return '';
+    }
+}
+
+/** Frase de "qué sigue" según la etapa actual. */
+function nextStepHint(stageNumber) {
+    return {
+        1: 'Secretaría validará tu solicitud y designará a tu asesor y jurado.',
+        2: 'Se está emitiendo la resolución de designación de asesor y jurado.',
+        3: 'El jurado evalúa tu proyecto y registrará sus observaciones.',
+        4: 'Se realiza el control de similitud y la validación ética.',
+        5: 'Se programa y realiza la defensa pública de tu tesis.',
+        6: 'Se deposita la tesis en el repositorio y se tramita tu grado.'
+    }[stageNumber] || '';
+}
+
+/** Barra superior con las 6 etapas y el punto en que se encuentra el tesista. */
+function renderStageStepper(container, currentStage) {
+    if (!container) return;
+
+    container.innerHTML = THESIS_STAGES.map(stage => {
+        const state = stage.n < currentStage ? 'done'
+            : stage.n === currentStage ? 'current' : 'pending';
+        const circleStyle = state === 'done'
+            ? 'background:#059669;color:#fff;'
+            : state === 'current'
+                ? 'background:#2563eb;color:#fff;'
+                : 'background:#e2e8f0;color:#94a3b8;';
+        const labelClass = state === 'pending' ? 'text-slate-400'
+            : state === 'current' ? 'text-blue-700' : 'text-slate-600';
+        const inner = state === 'done'
+            ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>'
+            : String(stage.n);
+
+        return `
+        <div class="flex-1 min-w-0 flex flex-col items-center gap-1.5 text-center">
+            <span class="flex items-center justify-center rounded-full w-8 h-8 text-[11px] font-bold shrink-0"
+                  style="${circleStyle}">${inner}</span>
+            <span class="text-[10px] font-semibold leading-none ${labelClass}">
+                ${UI.escapeHTML(stage.short)}
+            </span>
+        </div>`;
+    }).join('');
+}
+
+/** Tarjetas de las 6 etapas con su estado y avance concreto. */
+function renderStageCards(container, currentStage, thesis) {
+    if (!container) return;
+
+    container.innerHTML = THESIS_STAGES.map(stage => {
+        const state = stage.n < currentStage ? 'done'
+            : stage.n === currentStage ? 'current' : 'pending';
+        const detail = stageDetail(stage.n, thesis);
+        const accent = state === 'pending' ? '#cbd5e1' : stage.color;
+        const cardStyle = state === 'current'
+            ? `box-shadow:0 0 0 2px ${stage.color}33, 0 8px 20px -12px rgba(15,23,42,.18);`
+            : '';
+
+        const badge = state === 'done'
+            ? '<span class="badge badge-success"><i data-lucide="check" class="w-3 h-3"></i>Completada</span>'
+            : state === 'current'
+                ? '<span class="badge badge-primary"><span class="status-dot"></span>En curso</span>'
+                : '<span class="badge badge-neutral">Pendiente</span>';
+
+        const iconBg = state === 'pending' ? '#f1f5f9' : stage.soft;
+        const iconColor = state === 'pending' ? '#94a3b8' : stage.color;
+        const detailColor = state === 'pending' ? '#94a3b8' : '#475569';
+
+        return `
+        <article class="card relative overflow-hidden p-4" style="${cardStyle}">
+            <span class="absolute inset-y-0 left-0 w-1.5" style="background:${accent}"></span>
+            <div class="flex items-start gap-3">
+                <div class="metric-icon" style="background:${iconBg};color:${iconColor}">
+                    <i data-lucide="${stage.icon}" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                            Etapa ${stage.n}
+                        </p>
+                        ${badge}
+                    </div>
+                    <h3 class="text-sm font-bold text-slate-900 mt-1">
+                        ${UI.escapeHTML(stage.title)}
+                    </h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                        ${UI.escapeHTML(stage.desc)}
+                    </p>
+                    <p class="text-[11px] font-semibold mt-2" style="color:${detailColor}">
+                        ${UI.escapeHTML(detail)}
+                    </p>
+                </div>
+            </div>
+        </article>`;
+    }).join('');
+}
+
 async function loadStudentDashboard() {
-    const docsList   = document.getElementById('studentDocsList');
-    const juriesList = document.getElementById('studentJuriesList');
+    const docsList    = document.getElementById('studentDocsList');
+    const juriesList  = document.getElementById('studentJuriesList');
     const bannerTitle = document.getElementById('studentStatusBannerTitle');
     const bannerDesc  = document.getElementById('studentStatusBannerDesc');
     const accent      = document.getElementById('statusAccent');
+    const stepper     = document.getElementById('stageStepper');
+    const stagesGrid  = document.getElementById('studentStages');
+    const stageSummary = document.getElementById('stageSummary');
+    const modalityBadge = document.getElementById('studentModalityBadge');
+    const greeting    = document.getElementById('studentGreeting');
+
+    // Saludo personalizado con la identidad de la sesión PHP.
+    const session = UI.session();
+    if (greeting && session && session.name) {
+        greeting.textContent = `Hola, ${String(session.name).trim().split(/\s+/)[0]}`;
+    }
 
     const theses = await api.get('/theses/');
     const current = (Array.isArray(theses) && theses.length) ? theses[0] : null;
@@ -56,6 +267,17 @@ async function loadStudentDashboard() {
                 + 'Puedes enviar tu primera solicitud desde Mesa de Partes.';
         }
         if (accent) accent.className = 'absolute inset-y-0 left-0 w-1.5 bg-slate-300';
+        if (stageSummary) {
+            stageSummary.textContent = 'Sin etapa';
+            stageSummary.className = 'badge badge-neutral';
+        }
+        if (modalityBadge) modalityBadge.textContent = 'Sin expediente';
+
+        renderStageStepper(stepper, 0);
+        if (stagesGrid) {
+            UI.emptyState(stagesGrid, 'git-commit-vertical', 'Aún no iniciaste tu trámite',
+                          'Registra tu solicitud en Mesa de Partes para habilitar las etapas.');
+        }
         UI.emptyState(docsList, 'folder-open', 'No hay documentos registrados',
                       'Cuando Secretaría suba el documento oficial aparecerá aquí.');
         UI.emptyState(juriesList, 'users-2', 'No hay jurados designados',
@@ -63,22 +285,44 @@ async function loadStudentDashboard() {
         return;
     }
 
-    const statusText = (current.status || 'EN_REVISION').replace(/_/g, ' ');
-    const expCode = UI.expedientCode(current.id);
+    // Una sola consulta al detalle sirve para etapas, documentos y jurados.
+    const detailed = await api.get(`/theses/${current.id}`);
+    const thesis = Object.assign({}, current,
+        (detailed && !detailed.error) ? detailed : {});
 
-    if (bannerTitle) bannerTitle.textContent = statusText;
+    const statusText = (thesis.status || 'EN_REVISION').replace(/_/g, ' ');
+    const expCode = UI.expedientCode(thesis.id);
+    const currentStage = resolveCurrentStage(thesis);
+    const stageInfo = THESIS_STAGES[currentStage - 1];
+
+    if (bannerTitle) {
+        bannerTitle.textContent = `Etapa ${currentStage}: ${stageInfo.title}`;
+    }
     if (bannerDesc) {
         bannerDesc.innerHTML = `Tu expediente <strong class="text-slate-800 font-semibold">`
-            + `${UI.escapeHTML(expCode)}</strong> se encuentra en estado `
-            + `<strong class="text-slate-800 font-semibold">${UI.escapeHTML(statusText)}</strong>.`;
+            + `${UI.escapeHTML(expCode)}</strong> está en estado `
+            + `<strong class="text-slate-800 font-semibold">${UI.escapeHTML(statusText)}</strong>. `
+            + `${UI.escapeHTML(nextStepHint(currentStage))}`;
     }
-    if (accent) accent.className = `absolute inset-y-0 left-0 w-1.5 ${accentForStatus(current.status)}`;
+    if (accent) accent.className = `absolute inset-y-0 left-0 w-1.5 ${accentForStatus(thesis.status)}`;
 
-    // Una sola consulta al detalle sirve para documentos y jurados.
-    const detailed = await api.get(`/theses/${current.id}`);
+    if (stageSummary) {
+        stageSummary.textContent = `Etapa ${currentStage} de ${THESIS_STAGES.length}`;
+        stageSummary.className = 'badge badge-primary';
+    }
 
-    renderStudentDocuments(docsList, (detailed && detailed.documents) || []);
-    renderStudentJuries(juriesList, (detailed && detailed.juries) || []);
+    if (modalityBadge) {
+        const members = Array.isArray(thesis.members) ? thesis.members : [];
+        const isGroup = thesis.modality === 'GRUPAL' || members.length > 1;
+        modalityBadge.textContent = isGroup
+            ? `Tesista grupal (${members.length || 2})`
+            : 'Tesista individual';
+    }
+
+    renderStageStepper(stepper, currentStage);
+    renderStageCards(stagesGrid, currentStage, thesis);
+    renderStudentDocuments(docsList, thesis.documents || []);
+    renderStudentJuries(juriesList, thesis.juries || []);
 
     UI.refreshIcons();
 }
@@ -299,6 +543,27 @@ function timelineDot(state) {
 /* Mesa de partes                                                        */
 /* ===================================================================== */
 
+/** Máximo permitido por documento (igual que el backend: 20 MB). */
+const REQUEST_DOC_MAX_MB = 20;
+
+/** Extensiones aceptadas para los adjuntos de la solicitud. */
+const REQUEST_DOC_EXTENSIONS = ['.pdf', '.doc', '.docx'];
+
+/** Adjuntos obligatorios de la solicitud (id dropzone -> tipo backend). */
+const REQUEST_DOC_FIELDS = [
+    { dropzone: 'dropZoneCarta',  input: 'reqCartaInput',  label: 'cartaFileName',  text: 'cartaFileNameText',  type: 'CARTA_APROBACION', title: 'la carta de aceptación' },
+    { dropzone: 'dropZoneBoleta', input: 'reqBoletaInput', label: 'boletaFileName', text: 'boletaFileNameText', type: 'BOLETA_PAGO',      title: 'la boleta de pago' },
+    { dropzone: 'dropZoneFut',    input: 'reqFutInput',    label: 'futFileName',    text: 'futFileNameText',    type: 'FUT',              title: 'el FUT' },
+];
+
+function isAcceptedRequestDoc(file) {
+    const name = (file.name || '').toLowerCase();
+    const byExt = REQUEST_DOC_EXTENSIONS.some(ext => name.endsWith(ext));
+    const byMime = ['application/pdf', 'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(file.type);
+    return byExt || byMime;
+}
+
 function initRequestForm() {
     const codeInput = document.getElementById('studentCodeInput');
 
@@ -313,56 +578,100 @@ function initRequestForm() {
         }
     }).catch(() => {});
 
-    setupRequestDropZone();
+    setupRequestDropZones();
+    setupModalitySwitch();
+    setupCoauthorLookup();
     document.getElementById('requestForm').addEventListener('submit', submitRequest);
 }
 
-/** Máximo permitido para el PDF de la solicitud (igual que el backend: 20 MB). */
-const REQUEST_PDF_MAX_MB = 20;
+/** Muestra/oculta los campos del segundo tesista según la modalidad. */
+function setupModalitySwitch() {
+    const coauthorBox = document.getElementById('coauthorFields');
+    if (!coauthorBox) return;
 
-/** Zona de arrastre para adjuntar el PDF de la tesis. */
-function setupRequestDropZone() {
-    const dropZone = document.getElementById('studentDropZone');
-    const fileInput = document.getElementById('reqPdfInput');
-    if (!dropZone || !fileInput) return;
-
-    const openPicker = () => fileInput.click();
-    dropZone.addEventListener('click', openPicker);
-    dropZone.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPicker(); }
-    });
-
-    ['dragenter', 'dragover'].forEach(evt => {
-        dropZone.addEventListener(evt, (e) => {
-            e.preventDefault();
-            dropZone.classList.add('is-dragging');
+    document.querySelectorAll('input[name="reqModality"]').forEach(radio => {
+        radio.addEventListener('change', () => {
+            const grupal = document.querySelector('input[name="reqModality"]:checked')?.value === 'GRUPAL';
+            coauthorBox.classList.toggle('hidden', !grupal);
+            const codeInput = document.getElementById('coauthorCodeInput');
+            const nameInput = document.getElementById('coauthorNameInput');
+            if (!grupal) {
+                if (codeInput) codeInput.value = '';
+                if (nameInput) nameInput.value = '';
+            } else if (codeInput) {
+                codeInput.focus();
+            }
         });
-    });
-
-    ['dragleave', 'drop'].forEach(evt => {
-        dropZone.addEventListener(evt, (e) => {
-            e.preventDefault();
-            dropZone.classList.remove('is-dragging');
-        });
-    });
-
-    dropZone.addEventListener('drop', (e) => {
-        const files = e.dataTransfer.files;
-        if (files.length) applyRequestFile(files[0], fileInput);
-    });
-
-    fileInput.addEventListener('change', () => {
-        if (fileInput.files.length) applyRequestFile(fileInput.files[0], fileInput);
     });
 }
 
-/** Solo se acepta el PDF de la tesis: valida extensión y tamaño. */
-function applyRequestFile(file, fileInput) {
-    const dropZone = document.getElementById('studentDropZone');
-    const nameDisplay = document.getElementById('reqFileName');
-    const textEl = document.getElementById('reqFileNameText');
+/** Al escribir el código del coprotagonista, muestra su nombre real (feedback). */
+function setupCoauthorLookup() {
+    const codeInput = document.getElementById('coauthorCodeInput');
+    const nameInput = document.getElementById('coauthorNameInput');
+    if (!codeInput || !nameInput) return;
 
-    const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+    let timer = null;
+    codeInput.addEventListener('input', () => {
+        clearTimeout(timer);
+        const value = codeInput.value.trim();
+        nameInput.value = '';
+        if (!value) return;
+        timer = setTimeout(async () => {
+            const students = await api.get('/users/students');
+            if (!Array.isArray(students)) return;
+            const found = students.find(
+                s => (s.student_code || '').toUpperCase() === value.toUpperCase()
+            );
+            nameInput.value = found ? found.name : '';
+        }, 400);
+    });
+}
+
+/** Zonas de arrastre de los tres adjuntos obligatorios. */
+function setupRequestDropZones() {
+    for (const field of REQUEST_DOC_FIELDS) {
+        const dropZone = document.getElementById(field.dropzone);
+        const fileInput = document.getElementById(field.input);
+        if (!dropZone || !fileInput) continue;
+
+        const openPicker = () => fileInput.click();
+        dropZone.addEventListener('click', openPicker);
+        dropZone.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPicker(); }
+        });
+
+        ['dragenter', 'dragover'].forEach(evt => {
+            dropZone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                dropZone.classList.add('is-dragging');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(evt => {
+            dropZone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('is-dragging');
+            });
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const files = e.dataTransfer.files;
+            if (files.length) applyRequestFile(files[0], fileInput, field);
+        });
+
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files.length) applyRequestFile(fileInput.files[0], fileInput, field);
+        });
+    }
+}
+
+/** Valida y muestra un adjunto (PDF/DOC/DOCX, máximo 20 MB). */
+function applyRequestFile(file, fileInput, field) {
+    const dropZone = document.getElementById(field.dropzone);
+    const nameDisplay = document.getElementById(field.label);
+    const textEl = document.getElementById(field.text);
+
     const reject = (message) => {
         UI.notify(message, 'error');
         fileInput.value = '';
@@ -370,17 +679,17 @@ function applyRequestFile(file, fileInput) {
         dropZone?.classList.remove('is-filled');
     };
 
-    if (!isPdf) {
-        reject('Formato no permitido. El documento de tesis debe estar en PDF.');
+    if (!isAcceptedRequestDoc(file)) {
+        reject(`Formato no permitido para ${field.title}. Use PDF, DOC o DOCX.`);
         return;
     }
-    if (file.size > REQUEST_PDF_MAX_MB * 1024 * 1024) {
-        reject(`El archivo excede el límite de ${REQUEST_PDF_MAX_MB} MB permitido.`);
+    if (file.size > REQUEST_DOC_MAX_MB * 1024 * 1024) {
+        reject(`El archivo excede el límite de ${REQUEST_DOC_MAX_MB} MB permitido.`);
         return;
     }
 
     const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
-    if (textEl) textEl.textContent = `PDF seleccionado: ${file.name} (${sizeMb} MB)`;
+    if (textEl) textEl.textContent = `Archivo seleccionado: ${file.name} (${sizeMb} MB)`;
     nameDisplay?.classList.remove('hidden');
     dropZone?.classList.add('is-filled');
     UI.refreshIcons();
@@ -392,26 +701,51 @@ async function submitRequest(event) {
     const button = document.getElementById('submitRequestBtn');
     const title = document.getElementById('reqTitle')?.value.trim();
     const studentCode = document.getElementById('studentCodeInput')?.value.trim();
-    const fut = document.getElementById('reqFut')?.value.trim();
-    const fileInput = document.getElementById('reqPdfInput');
-    const pdfFile = (fileInput && fileInput.files.length) ? fileInput.files[0] : null;
+    const letterNumber = document.getElementById('reqLetterNumber')?.value.trim();
+    const modality = document.querySelector('input[name="reqModality"]:checked')?.value || 'INDIVIDUAL';
+    const coauthorCode = document.getElementById('coauthorCodeInput')?.value.trim() || '';
 
+    // ── Validaciones previas al envío ──────────────────────────────────
     if (!title) { UI.notify('Ingrese el título de la tesis.', 'error'); return; }
     if (!studentCode) { UI.notify('No se pudo determinar su código universitario.', 'error'); return; }
-    if (!fut) { UI.notify('Ingrese el número de recibo o FUT.', 'error'); return; }
-    if (!pdfFile) { UI.notify('Adjunte el documento de la tesis en PDF.', 'error'); return; }
-    if (!/\.pdf$/i.test(pdfFile.name) && pdfFile.type !== 'application/pdf') {
-        UI.notify('El documento de la tesis debe ser un archivo PDF.', 'error');
+    if (!letterNumber) { UI.notify('Ingrese el número de la carta de aceptación.', 'error'); return; }
+    if (modality === 'GRUPAL' && !coauthorCode) {
+        UI.notify('Indique el código del segundo tesista o cambie la modalidad a individual.', 'error');
         return;
+    }
+    if (modality === 'GRUPAL' && coauthorCode.toUpperCase() === studentCode.toUpperCase()) {
+        UI.notify('El segundo tesista no puede ser usted mismo.', 'error');
+        return;
+    }
+
+    const attached = [];
+    for (const field of REQUEST_DOC_FIELDS) {
+        const input = document.getElementById(field.input);
+        const file = (input && input.files.length) ? input.files[0] : null;
+        if (!file) {
+            UI.notify(`Adjunte ${field.title} antes de enviar la solicitud.`, 'error');
+            return;
+        }
+        if (!isAcceptedRequestDoc(file)) {
+            UI.notify(`El formato de ${field.title} no es válido. Use PDF, DOC o DOCX.`, 'error');
+            return;
+        }
+        if (file.size > REQUEST_DOC_MAX_MB * 1024 * 1024) {
+            UI.notify(`${field.title} supera el límite de ${REQUEST_DOC_MAX_MB} MB.`, 'error');
+            return;
+        }
+        attached.push({ file, field });
     }
 
     UI.setLoading(button, true, 'Enviando…');
 
-    // 1) Registra la solicitud. El asesor y la terna los designa Secretaría.
+    // 1) Registra la solicitud con modalidad y número de carta.
     const response = await api.post('/theses/', {
         title,
         student_code: studentCode,
-        expediente_code: fut
+        letter_number: letterNumber,
+        expediente_code: letterNumber,
+        coauthor_student_code: modality === 'GRUPAL' ? coauthorCode : '',
     });
 
     if (!response || response.error || !response.id) {
@@ -420,24 +754,33 @@ async function submitRequest(event) {
         return;
     }
 
-    // 2) Adjunta el PDF a la solicitud recién creada.
-    const formData = new FormData();
-    formData.append('file', pdfFile);
-    formData.append('thesis_id', response.id);
-    formData.append('name', pdfFile.name);
-    formData.append('type', 'PDF_TESIS');
+    // 2) Adjunta los tres documentos a la solicitud recién creada.
+    const failed = [];
+    for (const { file, field } of attached) {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('thesis_id', response.id);
+        formData.append('name', file.name);
+        formData.append('type', field.type);
 
-    const uploaded = await api.request('/documents/upload', { method: 'POST', body: formData });
+        const uploaded = await api.request('/documents/upload', { method: 'POST', body: formData });
+        if (!uploaded || uploaded.error) {
+            failed.push(`${field.title}: ${(uploaded && uploaded.error) || 'error desconocido'}`);
+        }
+    }
 
     UI.setLoading(button, false);
 
-    if (!uploaded || uploaded.error) {
-        UI.notify('La solicitud se registró, pero el PDF no se pudo adjuntar: '
-            + `${(uploaded && uploaded.error) || 'error desconocido'}. Reintente desde la solicitud.`, 'error');
+    if (failed.length) {
+        UI.notify('La solicitud se registró, pero hubo problemas al adjuntar: ' + failed.join(' · ')
+            + '. Puede reintentarlo desde la solicitud.', 'error');
         return;
     }
 
-    UI.notify('Solicitud y PDF enviados correctamente. Secretaría la revisará.', 'success');
+    UI.notify(
+        `Solicitud ${modality === 'GRUPAL' ? 'grupal (2 tesistas)' : 'individual'} y documentos enviados correctamente.`,
+        'success'
+    );
     setTimeout(() => { window.location.href = 'dashboard.php'; }, 1400);
 }
 
@@ -620,7 +963,9 @@ function renderHistoryDetail(id) {
     setTextContent('hdTitle', thesis.title || '—');
     const meta = document.getElementById('hdMeta');
     if (meta) {
-        meta.textContent = `Enviada: ${UI.formatDateTime(thesis.submission_date)}`;
+        const letter = thesis.letter_number ? ` · Carta N.º ${thesis.letter_number}` : '';
+        const modality = thesis.modality === 'GRUPAL' ? ' · Grupal (2 tesistas)' : ' · Individual';
+        meta.textContent = `Enviada: ${UI.formatDateTime(thesis.submission_date)}${letter}${modality}`;
     }
     const statusEl = document.getElementById('hdStatus');
     if (statusEl) {
@@ -639,12 +984,39 @@ function renderHistoryDetail(id) {
     const bar = document.getElementById('hdProgressBar');
     if (bar) bar.style.width = `${pct}%`;
 
+    renderHistoryMembers(thesis.members || []);
     renderHistoryDocuments(thesis.documents || []);
     renderHistoryReviews(thesis.reviews || [], summary);
     renderHistoryObservations(thesis.observations || []);
     renderHistoryTimeline(thesis.timeline || []);
 
     UI.refreshIcons();
+}
+
+/** Tesistas del expediente (individual o grupal). */
+function renderHistoryMembers(members) {
+    const list = document.getElementById('hdMembers');
+    if (!list) return;
+
+    if (!members.length) {
+        list.innerHTML = '<li class="text-xs text-slate-400">Sin tesistas registrados.</li>';
+        return;
+    }
+
+    list.innerHTML = members.map(m => `
+        <li class="list-item">
+            <span class="badge ${m.position === 1 ? 'badge-primary' : 'badge-neutral'} shrink-0">
+                Tesista ${m.position}
+            </span>
+            <div class="min-w-0">
+                <p class="text-sm font-medium text-slate-900 truncate">
+                    ${UI.escapeHTML(m.name || m.student_code || '—')}
+                </p>
+                <p class="text-xs text-slate-500 truncate">
+                    ${UI.escapeHTML(m.student_code || '')} · ${UI.escapeHTML(m.school || '')}
+                </p>
+            </div>
+        </li>`).join('');
 }
 
 function renderHistoryDocuments(documents) {

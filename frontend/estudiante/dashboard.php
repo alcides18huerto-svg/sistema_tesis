@@ -17,49 +17,82 @@ include '../includes/sidebar.php';
                 <div class="min-w-0">
                     <p class="eyebrow">Portal del tesista</p>
                     <h1 class="page-title" id="studentGreeting">Hola, estudiante</h1>
-                    <p class="page-subtitle">Bienvenido a tu panel de control de tesis UNHEVAL.</p>
+                    <p class="page-subtitle">Sigue el avance de tu tesis etapa por etapa.</p>
                 </div>
-                <span class="badge badge-success shrink-0">
-                    <span class="status-dot"></span> Matrícula activa 2026-I
-                </span>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <span class="badge badge-neutral" id="studentModalityBadge">Tesista</span>
+                    <span class="badge badge-success">
+                        <span class="status-dot"></span> Matrícula activa 2026-I
+                    </span>
+                </div>
             </div>
 
-            <!-- Estado actual -->
+            <!-- Estado actual + ruta de las 6 etapas -->
             <section class="card relative overflow-hidden">
                 <div class="absolute inset-y-0 left-0 w-1.5 bg-amber-500" id="statusAccent"></div>
-                <div class="card-body flex flex-col md:flex-row md:items-center justify-between gap-6 pl-6">
-                    <div class="space-y-2 min-w-0">
-                        <div class="flex items-center gap-2 flex-wrap">
+                <div class="card-body pl-6 space-y-5">
+
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div class="space-y-1 min-w-0">
                             <span class="eyebrow">Estado actual</span>
                             <h2 class="text-base sm:text-lg font-bold text-slate-900" id="studentStatusBannerTitle">
                                 Cargando…
                             </h2>
+                            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-3xl"
+                               id="studentStatusBannerDesc">
+                                Consultando el estado de tu expediente…
+                            </p>
                         </div>
-                        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-3xl"
-                           id="studentStatusBannerDesc">
-                            Consultando el estado de tu expediente…
-                        </p>
+
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+                            <a href="seguimiento.php" class="btn btn-primary">
+                                <i data-lucide="clock" class="w-4 h-4"></i>
+                                <span>Ver línea de tiempo</span>
+                            </a>
+                            <a href="historial.php" class="btn btn-outline">
+                                <i data-lucide="history" class="w-4 h-4"></i>
+                                <span>Historial</span>
+                            </a>
+                            <a href="expediente.php" class="btn btn-outline">
+                                <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+                                <span>Nueva solicitud</span>
+                            </a>
+                        </div>
                     </div>
 
-                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-                        <a href="seguimiento.php" class="btn btn-primary">
-                            <i data-lucide="clock" class="w-4 h-4"></i>
-                            <span>Ver línea de tiempo</span>
-                        </a>
-                        <a href="historial.php" class="btn btn-outline">
-                            <i data-lucide="history" class="w-4 h-4"></i>
-                            <span>Historial</span>
-                        </a>
-                        <a href="expediente.php" class="btn btn-outline">
-                            <i data-lucide="file-plus-2" class="w-4 h-4"></i>
-                            <span>Nueva solicitud</span>
-                        </a>
+                    <!-- Stepper de las 6 etapas -->
+                    <div class="border-t border-slate-100 mt-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mt-4 mb-3">
+                            <span class="eyebrow">Ruta de las 6 etapas</span>
+                            <span id="stageSummary" class="badge badge-primary">Etapa 1 de 6</span>
+                        </div>
+                        <div id="stageStepper" class="flex items-start gap-1"></div>
                     </div>
+
+                </div>
+            </section>
+
+            <!-- Tarjetas por etapa -->
+            <section class="space-y-3">
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="eyebrow">Proceso de tesis</p>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900">Tus etapas</h2>
+                    </div>
+                    <span class="text-[11px] text-slate-400">
+                        Cada etapa se habilita cuando la anterior finaliza.
+                    </span>
+                </div>
+
+                <div id="studentStages" class="card-grid">
+                    <p class="text-xs text-slate-400 text-center py-4">
+                        <span class="spinner"></span> Cargando etapas…
+                    </p>
                 </div>
             </section>
 
             <!-- Documentos y jurados -->
-            <div class="grid-2">
+            <div class="grid grid-2">
 
                 <section class="card">
                     <div class="card-header">

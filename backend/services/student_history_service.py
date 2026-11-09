@@ -39,8 +39,11 @@ STAGE_LABELS = {
 THESIS_PDF_TYPES = ("PDF_TESIS", "WORD_TESIS")
 
 DOCUMENT_LABELS = {
-    "PDF_TESIS": "PDF de Tesis",
-    "CARTA_APROBACION": "Carta de Aprobación",
+    "PDF_TESIS": "Documento de tesis (PDF)",
+    "WORD_TESIS": "Documento de tesis (Word)",
+    "CARTA_APROBACION": "Carta de aceptación del proyecto",
+    "BOLETA_PAGO": "Boleta de pago",
+    "FUT": "Formulario Único de Trámite (FUT)",
     "INFORME_SIMILITUD": "Informe de Similitud",
     "FICHA_INSCRIPCION": "Ficha de Inscripción",
     "CERTIFICADO": "Certificado",
@@ -129,6 +132,33 @@ class StudentHistoryService:
         }
         reviews.sort(key=lambda r: (role_order.get(r["role"], 9), r["teacher_name"]))
         return reviews
+
+    @staticmethod
+    def _members(thesis) -> list:
+        """Tesistas del expediente: principal (posición 1) + coprotagonista (2)."""
+        members = []
+        if thesis.author and thesis.author.user:
+            u = thesis.author.user
+            members.append({
+                "position": 1,
+                "student_code": thesis.author.student_code,
+                "name": f"{u.first_name} {u.last_name}".strip(),
+                "email": u.email,
+                "faculty": thesis.author.faculty,
+                "school": thesis.author.school,
+            })
+        for m in (thesis.extra_members or []):
+            s = m.student
+            if s and s.user:
+                members.append({
+                    "position": 2,
+                    "student_code": s.student_code,
+                    "name": f"{s.user.first_name} {s.user.last_name}".strip(),
+                    "email": s.user.email,
+                    "faculty": s.faculty,
+                    "school": s.school,
+                })
+        return members
 
     @staticmethod
     def _submission(thesis, reviews, has_thesis_file):
@@ -282,7 +312,10 @@ class StudentHistoryService:
             "title": thesis.title,
             "status": thesis.status,
             "expediente_code": thesis.expediente_code,
+            "letter_number": thesis.letter_number,
             "advisor_name": thesis.advisor_name,
+            "members": StudentHistoryService._members(thesis),
+            "modality": "GRUPAL" if (thesis.extra_members or []) else "INDIVIDUAL",
             "submission": StudentHistoryService._submission(
                 thesis, reviews, has_submitted_file
             ),

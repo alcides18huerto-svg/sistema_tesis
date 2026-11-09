@@ -1,0 +1,179 @@
+"""Endpoints del Flujo de Etapas Dinámico (/api/stages).
+
+Roles (validados contra BD en cada petición):
+- ESTUDIANTE (tesista): ver su flujo, subir PDF, enviar a revisión.
+- DOCENTE (asesor/jurado): bandeja de asignadas, observar/aprobar.
+- SECRETARIA/ADMINISTRADOR: expedientes, visto bueno, asignar asesor/jurado.
+"""
+from flask import Blueprint, request, jsonify
+from backend.models.thesis import Thesis
+from backend.models.teacher import Teacher
+from backend.models.student import Student
+from backend.services.stage_flow_service import StageFlowService, StageFlowError
+from backend.services.document_service import DocumentService
+from backend.services.audit_service import AuditService
+from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
+from backend.utils.access_control import can_access_thesis, get_teacher_by_user, get_student_by_user
+from backend.utils.validators import sanitize_string
+
+stage_bp = Blueprint("stage_bp", __name__)
+
+
+def _thesis_or_404(thesis_id):
+    t = Thesis.query.get(thesis_id)
+    if not t:
+        return None, (jsonify({"error": "Expediente no encontrado"}), 404)
+    if not can_access_thesis(get_request_user(), get_request_role(), t):
+        return None, (jsonify({"error": "No tiene permiso para ver este expediente"}), 403)
+    return t, None
+
+
+def _run(fn):
+    try:
+        return fn()
+    except StageFlowError as e:
+        return jsonify({"error": e.message}), e.status
+
+
+@stage_bp.route("/thesis/<int:thesis_id>/flow", methods=["GET"])
+@token_required
+def get_flow(thesis_id):
+    t, err = _thesis_or_404(thesis_id)
+    if err:
+        return err
+    return jsonify(StageFlowService.get_flow(t)), 200
+
+
+@stage_bp.route("/my/flow", methods=["GET"])
+@role_required("ESTUDIANTE")
+def my_flow():
+    student = get_student_by_user(get_request_user().id)
+    if not student:
+        return jsonify({"error": "Sin perfil de estudiante"}), 403
+    t = Thesis.query.filter_by(student_id=student.id).order_by(Thesis.submission_date.desc()).first()
+    if not t:
+        return jsonify({"error": "Aún no tiene un expediente registrado"}), 404
+    return jsonify(StageFlowService.get_flow(t)), 200
+
+
+@stage_bp.route("/thesis/<int:thesis_id>/stages/<int:stage_id>/submit", methods=["POST"])
+@role_required("ESTUDIANTE")
+def submit_stage(thesis_id, stage_id):
+    t, err = _thesis_or_404(thesis_id)
+    if err:
+        return err
+    def work():
+        stage = StageFlowService._get_stage(thesis_id, stage_id)
+        StageFlowService.submit(t, stage, get_request_user(), get_request_role())
+        return jsonify({"message": f"'{stage.name}' enviado a revisión", "stage": stage.to_dict()}), 200
+    return _run(work)
+
+
+@stage_bp.route("/thesis/<int:thesis_id>/stages/<int:stage_id>/documents", methods=["POST"])
+@role_required("ESTUDIANTE")
+def upload_stage_document(thesis_id, stage_id):
+    t, err = _thesis_or_404(thesis_id)
+    if err:
+        return err
+    if "file" not in request.files:
+        return jsonify({"error": "No se envió ningún archivo"}), 400
+    def work():
+        stage = StageFlowService._get_stage(thesis_id, stage_id)
+        if stage.status in ("completado", "en_revision"):
+            raise StageFlowError("No puede subir documentos en este estado de la etapa", 409)
+        doc, error = DocumentService.upload(thesis_id, request.files["file"],
+                                            sanitize_string(request.form.get("name", "")), "PDF_TESIS")
+        if error:
+            raise StageFlowError(error, 400)
+        doc.thesis_stage_id = stage.id
+        from backend.extensions import db
+        db.session.commit()
+        AuditService.log(f"PDF subido a etapa '{stage.name}' (tesis {thesis_id})",
+                         entity_type="DOCUMENT", entity_id=doc.id)
+        return jsonify({"message": "PDF subido", "document": {"id": doc.id, "name": doc.name}}), 201
+    return _run(work)
+
+
+@stage_bp.route("/thesis/<int:thesis_id>/stages/<int:stage_id>/review", methods=["POST"])
+@role_required("DOCENTE")
+def review_stage(thesis_id, stage_id):
+    t, err = _thesis_or_404(thesis_id)
+    if err:
+        return err
+    data = request.get_json() or {}
+    def work():
+        stage = StageFlowService._get_stage(thesis_id, stage_id)
+        StageFlowService.review(t, stage, get_request_user(), get_request_role(),
+                                data.get("decision"), sanitize_string(data.get("observacion", "")),
+                                data.get("category", "general"))
+        return jsonify({"message": "Revisión registrada", "stage": stage.to_dict()}), 200
+    return _run(work)
+
+
+@stage_bp.route("/thesis/<int:thesis_id>/stages/<int:stage_id>/observations", methods=["POST"])
+@role_required("DOCENTE", "SECRETARIA", "ADMINISTRADOR")
+def add_observation(thesis_id, stage_id):
+    t, err = _thesis_or_404(thesis_id)
+    if err:
+        return err
+    data = request.get_json() or {}
+    def work():
+        stage = StageFlowService._get_stage(thesis_id, stage_id)
+        obs = StageFlowService.add_observation(t, stage, get_request_user(), get_request_role(),
+                                               sanitize_string(data.get("content", "")),
+                                               data.get("category", "general"))
+        return jsonify({"message": "Observación registrada", "observation": obs.to_dict()}), 201
+    return _run(work)
+
+
+@stage_bp.route("/thesis/<int:thesis_id>/stages/<int:stage_id>/secretaria-validate", methods=["POST"])
+@role_required("SECRETARIA", "ADMINISTRADOR")
+def secretaria_validate(thesis_id, stage_id):
+    t, err = _thesis_or_404(thesis_id)
+    if err:
+        return err
+    def work():
+        stage = StageFlowService._get_stage(thesis_id, stage_id)
+        StageFlowService.secretaria_validate(t, stage, get_request_user(), get_request_role())
+        return jsonify({"message": f"Visto bueno: '{stage.name}' completada",
+                        "stage": stage.to_dict()}), 200
+    return _run(work)
+
+
+@stage_bp.route("/secretaria/expedientes", methods=["GET"])
+@role_required("SECRETARIA", "ADMINISTRADOR")
+def secretaria_expedientes():
+    rows = []
+    for t in Thesis.query.order_by(Thesis.submission_date.desc()).all():
+        flow = StageFlowService.get_flow(t)
+        rows.append({"thesis": flow["thesis"], "progress_percent": flow["progress_percent"],
+                     "current_stage": flow["current_stage"]})
+    return jsonify(rows), 200
+
+
+@stage_bp.route("/docente/mis-tesis", methods=["GET"])
+@role_required("DOCENTE")
+def docente_mis_tesis():
+    teacher = get_teacher_by_user(get_request_user().id)
+    if not teacher:
+        return jsonify([]), 200
+    from sqlalchemy import or_
+    from backend.models.jury import Jury
+    theses = (Thesis.query.outerjoin(Jury, Jury.thesis_id == Thesis.id)
+              .filter(or_(Jury.teacher_id == teacher.id, Thesis.advisor_teacher_id == teacher.id))
+              .distinct().order_by(Thesis.submission_date.desc()).all())
+    rows = []
+    for t in theses:
+        flow = StageFlowService.get_flow(t)
+        rows.append({"thesis": flow["thesis"], "progress_percent": flow["progress_percent"],
+                     "current_stage": flow["current_stage"]})
+    return jsonify(rows), 200
+
+
+@stage_bp.route("/thesis/<int:thesis_id>/timeline", methods=["GET"])
+@token_required
+def timeline(thesis_id):
+    t, err = _thesis_or_404(thesis_id)
+    if err:
+        return err
+    return jsonify(StageFlowService.get_flow(t)["events"]), 200

@@ -29,6 +29,7 @@ def get_observations_by_evaluation(evaluation_id):
             "evaluation_id": o.evaluation_id,
             "description": o.description,
             "page_number": o.page_number,
+            "line_number": getattr(o, 'line_number', None),
             "status": o.status,
             "created_at": o.created_at.strftime("%Y-%m-%d %H:%M") if o.created_at else None
         })
@@ -51,6 +52,7 @@ def get_observations_by_thesis(thesis_id):
                 "evaluation_id": o.evaluation_id,
                 "description": o.description,
                 "page_number": o.page_number,
+                "line_number": getattr(o, 'line_number', None),
                 "status": o.status,
                 "created_at": o.created_at.strftime("%Y-%m-%d %H:%M") if o.created_at else None
             })

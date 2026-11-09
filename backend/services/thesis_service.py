@@ -5,6 +5,8 @@ from backend.models.evaluation import Evaluation
 from backend.models.teacher import Teacher
 from backend.services.business_days_service import BusinessDaysService
 from backend.services.notification_service import NotificationService
+from backend.services.thesis_state_machine import ThesisStateError, ThesisStateMachine
+from backend.utils.constants import THESIS_STATUS_EN_REVISION
 from backend.extensions import db
 
 class ThesisService:
@@ -24,6 +26,14 @@ class ThesisService:
         """
         thesis = Thesis.query.get_or_404(thesis_id)
         
+        # La terna solo puede crearse en un expediente apto para revisión.
+        if not ThesisStateMachine.can_transition(thesis, THESIS_STATUS_EN_REVISION):
+            raise ThesisStateError(
+                "El expediente no admite la designación de terna en su estado actual",
+                current=ThesisStateMachine.current_status(thesis),
+                target=THESIS_STATUS_EN_REVISION,
+            )
+
         # Calcular fecha de vencimiento (15 días hábiles a partir de hoy)
         due_date = BusinessDaysService.calculate_due_date(date.today(), 15)
         due_datetime = datetime.combine(due_date, datetime.max.time())
@@ -75,7 +85,7 @@ class ThesisService:
                     f"Ha sido designado como {role_name} para evaluar la tesis '{thesis.title}'. Plazo: 15 días hábiles."
                 )
 
-        thesis.status = "EN_REVISION"
+        ThesisStateMachine.transition(thesis, THESIS_STATUS_EN_REVISION)
         db.session.commit()
         return created_juries
 

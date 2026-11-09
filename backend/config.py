@@ -52,7 +52,9 @@ class Config:
     # JWT: solo por header Authorization (nunca query string / cookies)
     JWT_TOKEN_LOCATION = ['headers']
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=8)
-    JWT_DECODE_LEEWAY = timedelta(hours=2)
+    # Sin tolerancia de reloj: el leeway anterior (2 h) extendía de facto la
+    # vigencia del token a 10 h y permitía aceptar tokens ya caducados.
+    JWT_DECODE_LEEWAY = timedelta(seconds=int(os.environ.get('JWT_LEEWAY_SECONDS', '30')))
     JWT_QUERY_STRING_NAME = 'token'
 
     # CORS: allowlist explícita (separada por comas)
@@ -61,7 +63,9 @@ class Config:
         'CORS_ORIGINS',
         'http://localhost,http://127.0.0.1,http://localhost:5000,http://127.0.0.1:5000'
     )
-    CORS_ORIGINS = [o.strip() for o in _cors_raw.split(',') if o.strip()]
+    # Se descarta '*' incluso si llega por .env: con JWT en cabeceras un
+    # wildcard expone la API a cualquier origen.
+    CORS_ORIGINS = [o.strip() for o in _cors_raw.split(',') if o.strip() and o.strip() != '*']
 
     # Límites
     MAX_CONTENT_LENGTH = int(os.environ.get('MAX_CONTENT_LENGTH', str(20 * 1024 * 1024)))

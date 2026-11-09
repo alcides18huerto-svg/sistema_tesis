@@ -28,22 +28,26 @@ $menus = [
     ],
     'ESTUDIANTE' => [
         ['estudiante/dashboard.php',         'bar-chart-3',      'Mi Estado'],
+        ['estudiante/flujo-etapas.php',      'git-branch',       'Flujo de Etapas'],
         ['estudiante/seguimiento.php',       'search',           'Seguimiento'],
         ['estudiante/historial.php',         'history',          'Historial'],
         ['estudiante/expediente.php',        'file-plus-2',      'Solicitar Trámite'],
     ],
     'JURADO' => [
+        ['jurado/flujo-etapas.php',          'git-branch',       'Flujo de Etapas'],
         ['jurado/listado.php',               'book-open',        'Tesis Asignadas'],
         ['jurado/detalle.php',               'file-text',        'Detalle de Tesis'],
         ['jurado/evaluacion.php',            'clipboard-check',  'Evaluaciones'],
     ],
     'DOCENTE' => [
+        ['jurado/flujo-etapas.php',          'git-branch',       'Flujo de Etapas'],
         ['jurado/listado.php',               'book-open',        'Tesis Asignadas'],
         ['jurado/detalle.php',               'file-text',        'Detalle de Tesis'],
         ['jurado/evaluacion.php',            'clipboard-check',  'Evaluaciones'],
     ],
     'SECRETARIA' => [
         ['secretaria/dashboard.php',         'layout-grid',      'Panel de Control'],
+        ['secretaria/flujo-etapas.php',      'git-branch',       'Flujo de Etapas'],
         ['secretaria/expedientes.php',       'folder',           'Expedientes'],
         ['secretaria/asignacion-jurado.php', 'scale',            'Asignar Jurados'],
         ['secretaria/subir-tesis.php',       'upload-cloud',     'Cargar Tesis'],
