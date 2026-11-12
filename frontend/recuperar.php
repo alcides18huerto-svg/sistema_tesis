@@ -91,10 +91,11 @@ $year = date('Y');
     <title>Recuperar contraseña | UNHEVAL - Sistema de Tesis</title>
     <link rel="icon" type="image/png" href="assets/fonts/logo.png">
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/lucide@0.454.0/dist/umd/lucide.min.js" defer></script>
+    <!-- Tipografía institucional local -->
+    <link rel="stylesheet" href="assets/vendor/inter/inter.css?v=<?php echo @filemtime(__DIR__ . '/assets/vendor/inter/inter.css') ?: 1; ?>">
+
+    <!-- Iconografía local -->
+    <script src="assets/vendor/lucide/lucide.min.js?v=<?php echo @filemtime(__DIR__ . '/assets/vendor/lucide/lucide.min.js') ?: 1; ?>" defer></script>
 
     <style>
         :root {

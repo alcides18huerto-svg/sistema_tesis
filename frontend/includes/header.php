@@ -123,15 +123,13 @@ $tab_title = $tab_segments
     ])); ?>">
     <?php endif; ?>
 
-    <!-- Tipografía institucional -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tipografía institucional local -->
+    <link rel="stylesheet" href="<?php echo $asset_prefix; ?>assets/vendor/inter/inter.css?v=<?php echo @filemtime(__DIR__ . '/../assets/vendor/inter/inter.css') ?: 1; ?>">
 
     <!-- Tailwind compilado (no CDN) -->
     <link rel="stylesheet" href="<?php echo $asset_prefix; ?>assets/css/app.css?v=<?php echo $css_version; ?>">
 
-    <!-- Iconografía -->
-    <script src="https://unpkg.com/lucide@0.454.0/dist/umd/lucide.min.js" defer></script>
+    <!-- Iconografía local -->
+    <script src="<?php echo $asset_prefix; ?>assets/vendor/lucide/lucide.min.js?v=<?php echo @filemtime(__DIR__ . '/../assets/vendor/lucide/lucide.min.js') ?: 1; ?>" defer></script>
 </head>
 <body class="h-full text-slate-800 font-sans antialiased">

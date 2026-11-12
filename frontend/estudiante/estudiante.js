@@ -40,10 +40,35 @@ document.addEventListener('DOMContentLoaded', () => {
 /* ===================================================================== */
 
 /**
- * Etapas normativas del procedimiento de tesis (manual de posgrado, 1 a 6).
- * `soft` y `color` se aplican con estilo en línea para no depender de clases
- * dinámicas que Tailwind no compila.
+ * Tres módulos (etapas) del procedimiento de tesis para el módulo Tesista.
+ * Se corresponden con las tres etapas del flujo de la base de datos:
+ * PROYECTO, BORRADOR y SUSTENTACION.
  */
+const THESIS_MODULES = [
+    {
+        n: 1, code: 'PROYECTO',
+        title: 'Elaboración y Aprobación del Proyecto de Tesis',
+        desc: 'Registro del proyecto, tesistas, asesor, jurados y resolución de aprobación.',
+        icon: 'file-text', color: '#2563eb', soft: '#eff6ff',
+        link: 'etapa1-proyecto.php'
+    },
+    {
+        n: 2, code: 'BORRADOR',
+        title: 'Presentación y Aprobación del Borrador y Sustentación',
+        desc: 'Borrador, evaluación del jurado, programación de sustentación y acta.',
+        icon: 'copy', color: '#4f46e5', soft: '#eef2ff',
+        link: 'etapa2-borrador.php'
+    },
+    {
+        n: 3, code: 'SUSTENTACION',
+        title: 'Sustentación de Tesis',
+        desc: 'Constancia de similitud, programación, sustentación, calificación y acta.',
+        icon: 'award', color: '#059669', soft: '#ecfdf5',
+        link: 'etapa3-sustentacion.php'
+    }
+];
+
+/** Etapas normativas internas (1 a 6) usadas por resolveCurrentStage y el stepper detallado. */
 const THESIS_STAGES = [
     {
         n: 1, short: 'Registro',
@@ -158,7 +183,7 @@ function nextStepHint(stageNumber) {
     }[stageNumber] || '';
 }
 
-/** Barra superior con las 6 etapas y el punto en que se encuentra el tesista. */
+/** Barra superior con las 6 etapas normativas del procedimiento (Manual de Posgrado Psicología). */
 function renderStageStepper(container, currentStage) {
     if (!container) return;
 
@@ -175,68 +200,105 @@ function renderStageStepper(container, currentStage) {
         const inner = state === 'done'
             ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>'
             : String(stage.n);
+        const link = stageLink(stage.n);
 
         return `
-        <div class="flex-1 min-w-0 flex flex-col items-center gap-1.5 text-center">
+        <div class="flex-1 min-w-0 flex flex-col items-center gap-1.5 text-center"
+             ${link ? `onclick="window.location.href='${link}'" style="cursor:pointer;"` : ''} title="${UI.escapeHTML(stage.desc)}">
             <span class="flex items-center justify-center rounded-full w-8 h-8 text-[11px] font-bold shrink-0"
                   style="${circleStyle}">${inner}</span>
-            <span class="text-[10px] font-semibold leading-none ${labelClass}">
+            <span class="text-[10px] font-semibold leading-none ${labelClass} truncate">
                 ${UI.escapeHTML(stage.short)}
             </span>
         </div>`;
     }).join('');
 }
 
-/** Tarjetas de las 6 etapas con su estado y avance concreto. */
-function renderStageCards(container, currentStage, thesis) {
+/** URL de destino por etapa normativa (las 4-6 se gestionan desde Seguimiento). */
+function stageLink(stageNumber) {
+    return {
+        1: 'etapa1-proyecto.php',
+        2: 'etapa2-borrador.php',
+        3: 'etapa3-sustentacion.php',
+    }[stageNumber] || 'seguimiento.php';
+}
+
+/** Tarjetas principales de las 6 etapas normativas con enlace y restricción de continuidad. */
+function renderSixStageCards(container, currentStage, thesis) {
     if (!container) return;
 
     container.innerHTML = THESIS_STAGES.map(stage => {
         const state = stage.n < currentStage ? 'done'
             : stage.n === currentStage ? 'current' : 'pending';
-        const detail = stageDetail(stage.n, thesis);
-        const accent = state === 'pending' ? '#cbd5e1' : stage.color;
-        const cardStyle = state === 'current'
-            ? `box-shadow:0 0 0 2px ${stage.color}33, 0 8px 20px -12px rgba(15,23,42,.18);`
-            : '';
+        const blocked = state === 'pending' && stage.n > 1;
+        const accent = blocked ? '#cbd5e1' : stage.color;
 
         const badge = state === 'done'
             ? '<span class="badge badge-success"><i data-lucide="check" class="w-3 h-3"></i>Completada</span>'
             : state === 'current'
                 ? '<span class="badge badge-primary"><span class="status-dot"></span>En curso</span>'
-                : '<span class="badge badge-neutral">Pendiente</span>';
+                : blocked
+                    ? '<span class="badge badge-neutral">Bloqueada</span>'
+                    : '<span class="badge badge-primary">Disponible</span>';
 
-        const iconBg = state === 'pending' ? '#f1f5f9' : stage.soft;
-        const iconColor = state === 'pending' ? '#94a3b8' : stage.color;
-        const detailColor = state === 'pending' ? '#94a3b8' : '#475569';
+        const iconBg = blocked ? '#f1f5f9' : stage.soft;
+        const iconColor = blocked ? '#94a3b8' : stage.color;
+        const link = stageLink(stage.n);
+        const detail = stageDetail(stage.n, thesis);
 
         return `
-        <article class="card relative overflow-hidden p-4" style="${cardStyle}">
-            <span class="absolute inset-y-0 left-0 w-1.5" style="background:${accent}"></span>
-            <div class="flex items-start gap-3">
-                <div class="metric-icon" style="background:${iconBg};color:${iconColor}">
-                    <i data-lucide="${stage.icon}" class="w-5 h-5"></i>
-                </div>
+        <article class="card relative overflow-hidden p-6 stage-card"
+             ${link && !blocked ? `onclick="window.location.href='${link}'" style="cursor:pointer;"` : ''}>
+            <span class="absolute inset-0 left-0 top-0 bottom-0 w-1.5" style="background:${accent}"></span>
+            <div class="flex items-start justify-between gap-4">
                 <div class="min-w-0 flex-1">
-                    <div class="flex items-center justify-between gap-2">
-                        <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                            Etapa ${stage.n}
-                        </p>
-                        ${badge}
+                    <div class="flex items-center gap-2 mb-3">
+                        <div class="flex items-center justify-center rounded-full w-9 h-9 text-[12px] font-bold shrink-0"
+                             style="background:${iconBg};color:${iconColor};">
+                            ${stage.n}
+                        </div>
+                        <span class="badge ${state === 'done' ? 'badge-success' : state === 'current' ? 'badge-primary' : 'badge-neutral'} shrink-0">
+                            ${state === 'done' ? 'Completada' : state === 'current' ? 'En curso' : (blocked ? 'Bloqueada' : 'Disponible')}
+                        </span>
                     </div>
-                    <h3 class="text-sm font-bold text-slate-900 mt-1">
+                    <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug">
                         ${UI.escapeHTML(stage.title)}
                     </h3>
-                    <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
-                        ${UI.escapeHTML(stage.desc)}
+                    <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+                        ${UI.escapeHTML(detail || stage.desc)}
                     </p>
-                    <p class="text-[11px] font-semibold mt-2" style="color:${detailColor}">
-                        ${UI.escapeHTML(detail)}
-                    </p>
+                    ${blocked ? `
+                    <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+                        <div class="flex items-start gap-3">
+                            <div class="shrink-0 mt-0.5"><i data-lucide="lock" class="w-4 h-4 text-amber-600"></i></div>
+                            <div class="min-w-0">
+                                <p class="text-[10px] font-semibold text-amber-800">
+                                    Bloqueada: completa la etapa anterior
+                                </p>
+                                <p class="text-[10px] text-amber-700 mt-1">
+                                    ${blockedMsg(stage.n)}
+                                </p>
+                            </div>
+                        </div>
+                    </div>` : ''}
                 </div>
+            </div>
+            <div class="mt-6 border-t border-slate-100 pt-6 flex items-center justify-between gap-3">
+                <span class="text-[10px] font-medium text-slate-500 uppercase tracking-wider">
+                    ${UI.escapeHTML(stage.short)}
+                </span>
+                <span class="text-[10px] font-medium text-slate-500">
+                    ${UI.escapeHTML(thesis && thesis.expediente_code ? thesis.expediente_code : '—')}
+                </span>
             </div>
         </article>`;
     }).join('');
+    UI.refreshIcons();
+}
+
+function blockedMsg(n) {
+    const prev = n === 2 ? 'la Etapa 1 (Registro y Mesa de Partes)' : 'la Etapa ' + (n - 1);
+    return 'Debes completar ' + prev + ' con visto bueno de Secretaría.';
 }
 
 async function loadStudentDashboard() {
@@ -320,7 +382,7 @@ async function loadStudentDashboard() {
     }
 
     renderStageStepper(stepper, currentStage);
-    renderStageCards(stagesGrid, currentStage, thesis);
+    renderSixStageCards(stagesGrid, currentStage, thesis);
     renderStudentDocuments(docsList, thesis.documents || []);
     renderStudentJuries(juriesList, thesis.juries || []);
 

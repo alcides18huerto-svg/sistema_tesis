@@ -27,7 +27,7 @@ include '../includes/sidebar.php';
                 </div>
             </div>
 
-            <!-- Estado actual + ruta de las 6 etapas -->
+            <!-- Estado actual + ruta de las 3 etapas -->
             <section class="card relative overflow-hidden">
                 <div class="absolute inset-y-0 left-0 w-1.5 bg-amber-500" id="statusAccent"></div>
                 <div class="card-body pl-6 space-y-5">
@@ -60,11 +60,11 @@ include '../includes/sidebar.php';
                         </div>
                     </div>
 
-                    <!-- Stepper de las 6 etapas -->
+                    <!-- Stepper de las 3 etapas -->
                     <div class="border-t border-slate-100 mt-4">
                         <div class="flex flex-wrap items-center justify-between gap-2 mt-4 mb-3">
-                            <span class="eyebrow">Ruta de las 6 etapas</span>
-                            <span id="stageSummary" class="badge badge-primary">Etapa 1 de 6</span>
+                            <span class="eyebrow">Ruta de las 3 etapas</span>
+                            <span id="stageSummary" class="badge badge-primary">Etapa 1 de 3</span>
                         </div>
                         <div id="stageStepper" class="flex items-start gap-1"></div>
                     </div>
@@ -72,15 +72,15 @@ include '../includes/sidebar.php';
                 </div>
             </section>
 
-            <!-- Tarjetas por etapa -->
+            <!-- Tarjetas principales: las 3 etapas del módulo Tesista -->
             <section class="space-y-3">
                 <div class="flex flex-wrap items-end justify-between gap-3">
                     <div class="min-w-0">
-                        <p class="eyebrow">Proceso de tesis</p>
-                        <h2 class="text-base sm:text-lg font-bold text-slate-900">Tus etapas</h2>
+                        <p class="eyebrow">Proceso de tesis — Módulo Tesista</p>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900">Etapas del expediente</h2>
                     </div>
                     <span class="text-[11px] text-slate-400">
-                        Cada etapa se habilita cuando la anterior finaliza.
+                        Las etapas se habilitan en orden: completa la anterior para avanzar.
                     </span>
                 </div>
 
@@ -128,9 +128,8 @@ include '../includes/sidebar.php';
 
         </div>
     </main>
-</div>
 
 <?php include '../includes/footer.php'; ?>
-<script src="../js/api.js?v=<?php echo time(); ?>"></script>
-<script src="../js/auth.js?v=<?php echo time(); ?>"></script>
-<script src="estudiante.js?v=<?php echo time(); ?>"></script>
+<script src="../js/api.js?v=2026111001"></script>
+<script src="../js/auth.js?v=2026111001"></script>
+<script src="../estudiante.js?v=2026111001"></script>

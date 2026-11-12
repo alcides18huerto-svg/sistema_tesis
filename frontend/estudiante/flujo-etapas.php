@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 $page_title = "Flujo de Etapas"; $module_name = "Portal Estudiante";
 include '../includes/header.php'; include '../includes/sidebar.php';
 ?>
@@ -8,9 +8,9 @@ include '../includes/header.php'; include '../includes/sidebar.php';
 <div class="max-w-7xl mx-auto space-y-6 animate-fade-in"><div id="stageFlowRoot"></div></div>
 </main></div>
 <?php include '../includes/footer.php'; ?>
-<script src="../js/api.js?v=<?php echo time(); ?>"></script>
-<script src="../js/ui.js?v=<?php echo time(); ?>"></script>
-<script src="../js/stage-flow.js?v=<?php echo time(); ?>"></script>
+<script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
+<script src="../js/ui.js?v=<?php echo @filemtime(__DIR__ . '/../js/ui.js') ?: 1; ?>"></script>
+<script src="../js/stage-flow.js?v=<?php echo @filemtime(__DIR__ . '/../js/stage-flow.js') ?: 1; ?>"></script>
 <script>
 (function(){
   const root=document.getElementById('stageFlowRoot'); let thesisId=null;

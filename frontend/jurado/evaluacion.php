@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 $page_title  = "Dictamen de Evaluación";
 $module_name = "Formulario de Evaluación";
 
@@ -154,6 +154,6 @@ include '../includes/sidebar.php';
 </div>
 
 <?php include '../includes/footer.php'; ?>
-<script src="../js/api.js?v=<?php echo time(); ?>"></script>
-<script src="../js/auth.js?v=<?php echo time(); ?>"></script>
-<script src="jurado.js?v=<?php echo time(); ?>"></script>
+<script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
+<script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
+<script src="jurado.js?v=<?php echo @filemtime(__DIR__ . '/jurado.js') ?: 1; ?>"></script>

@@ -1,82 +1,109 @@
-<?php 
+<?php
 $page_title = "Detalle de Tesis";
 $module_name = "Detalle de Expediente";
 
-include '../includes/header.php'; 
+include '../includes/header.php';
+include '../includes/sidebar.php';
 ?>
 
-<?php include '../includes/navbar.php'; ?>
-            <div class="content-wrapper animate-fade-in">
-                <button class="btn btn-outline" onclick="window.location.href='listado.php'" style="margin-bottom:var(--space-4);">
-                    ← Volver al listado
-                </button>
-                
-                <div id="loadingState" style="text-align:center; padding:var(--space-8); color:var(--color-text-muted);">
-                    <p style="font-size:1.2rem;">⏳ Cargando información del expediente...</p>
+<div class="lg:pl-64 flex h-screen flex-col pt-16 overflow-hidden">
+    <?php include '../includes/navbar.php'; ?>
+
+    <main class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8">
+        <div class="max-w-7xl mx-auto space-y-6 animate-fade-in">
+
+            <div class="flex items-center justify-between gap-3 mb-2">
+                <div class="min-w-0">
+                    <p class="eyebrow">Repositorio institucional</p>
+                    <h1 class="page-title">Detalle de Expediente</h1>
+                </div>
+                <a href="listado.php" class="btn btn-outline">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    <span>Volver al listado</span>
+                </a>
+            </div>
+
+            <div id="loadingState" class="text-center py-8 text-slate-400">
+                <p class="text-lg">⏳ Cargando información del expediente…</p>
+            </div>
+
+            <div id="detailContainer" style="display:none;">
+                <div class="flex flex-col md:flex-row items-start justify-between gap-3 mb-2">
+                    <h1 id="thesisTitle" class="text-xl sm:text-2xl font-bold text-slate-900 leading-snug max-w-[70%]">
+                        Cargando título…
+                    </h1>
+                    <span id="thesisStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                        Estado
+                    </span>
                 </div>
 
-                <div id="detailContainer" style="display:none;">
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:var(--space-2); flex-wrap:wrap; gap:var(--space-2);">
-                        <h1 id="thesisTitle" style="margin-bottom:var(--space-2); max-width:80%; font-size:1.6rem; line-height:1.3;">
-                            Cargando título...
-                        </h1>
-                        <span id="thesisStatusBadge" style="background:var(--color-surface-hover); padding:4px 14px; border-radius:16px; font-size:0.88rem; font-weight:600;">
-                            Estado
-                        </span>
-                    </div>
+                <p id="thesisMeta" class="text-sm text-slate-500 mb-4">
+                    Cargando metadatos del expediente…
+                </p>
 
-                    <p id="thesisMeta" style="color:var(--color-text-muted); margin-bottom:var(--space-6); font-size:0.95rem;">
-                        Cargando metadatos del expediente...
-                    </p>
-
-                    <div style="display:grid; grid-template-columns:2fr 1fr; gap:var(--space-6);">
-                        <div>
-                            <div class="card" style="padding:var(--space-6); margin-bottom:var(--space-4);">
-                                <h3 style="margin-bottom:var(--space-3);">📋 Información General</h3>
-                                <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-3); font-size:0.9rem;">
-                                    <p><b>Estado Actual:</b> <span id="infoStatus">Cargando...</span></p>
-                                    <p><b>Fecha de Registro:</b> <span id="infoDate">—</span></p>
-                                    <p><b>Asesor:</b> <span id="infoAdvisor">—</span></p>
-                                    <p><b>Número de Expediente:</b> <span id="infoExpediente">—</span></p>
-                                </div>
-                            </div>
-
-                            <div class="card" style="padding:var(--space-6); margin-bottom:var(--space-4);">
-                                <h3 style="margin-bottom:var(--space-3);">📄 Documentos Adjuntos</h3>
-                                <ul id="docsList" style="list-style:none;">
-                                    <li style="padding:var(--space-2) 0; color:var(--color-text-muted); font-size:0.85rem;">Cargando documentos...</li>
-                                </ul>
-                            </div>
-
-                            <div class="card" style="padding:var(--space-6);">
-                                <h3 style="margin-bottom:var(--space-3);">👁️ Contenido del Documento</h3>
-                                <div id="docViewerContainer" style="min-height:220px; display:flex; align-items:center; justify-content:center; background:var(--color-surface-hover); border:1px solid var(--glass-border); border-radius:12px; padding:var(--space-4);">
-                                    <p style="color:var(--color-text-muted); font-size:0.85rem;">Seleccione un documento para ver su contenido.</p>
-                                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="space-y-4">
+                        <div class="card card-pad">
+                            <h3 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+                                <i data-lucide="info" class="w-4 h-4 text-slate-400"></i>
+                                Información General
+                            </h3>
+                            <div class="grid grid-cols-2 gap-3 text-sm">
+                                <p><b>Estado Actual:</b> <span id="infoStatus">Cargando…</span></p>
+                                <p><b>Fecha de Registro:</b> <span id="infoDate">—</span></p>
+                                <p><b>Asesor:</b> <span id="infoAdvisor">—</span></p>
+                                <p><b>Número de Expediente:</b> <span id="infoExpediente">—</span></p>
                             </div>
                         </div>
 
-                        <div>
-                            <div class="card" style="padding:var(--space-6); margin-bottom:var(--space-4);">
-                                <h3 style="margin-bottom:var(--space-3);">👥 Jurado Evaluador</h3>
-                                <ul id="juryList" style="list-style:none; font-size:0.9rem;">
-                                    <li style="padding:var(--space-2) 0; color:var(--color-text-muted);">Cargando jurados...</li>
-                                </ul>
-                            </div>
+                        <div class="card card-pad">
+                            <h3 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+                                <i data-lucide="file-text" class="w-4 h-4 text-slate-400"></i>
+                                Documentos Adjuntos
+                            </h3>
+                            <ul id="docsList" class="stack-sm">
+                                <li class="text-xs text-slate-400 text-center py-3">Cargando documentos…</li>
+                            </ul>
+                        </div>
 
-                            <div class="card" style="padding:var(--space-6); text-align:center;">
-                                <p style="color:var(--color-text-muted); font-size:0.85rem;">Plazo normativo de evaluación</p>
-                                <h2 id="remainingDays" style="font-size:3.2rem; color:var(--color-warning); margin:var(--space-2) 0;">—</h2>
-                                <p style="color:var(--color-text-muted); font-size:0.85rem;">días hábiles restantes (Reglamento UNHEVAL)</p>
+                        <div class="card card-pad text-center">
+                            <p class="text-xs text-slate-500 mb-1">Plazo normativo de evaluación</p>
+                            <h2 id="remainingDays" class="text-4xl font-black text-slate-500 mb-1">—</h2>
+                            <p class="text-xs text-slate-500">días hábiles restantes (Reglamento UNHEVAL)</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="card card-pad">
+                            <h3 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+                                <i data-lucide="users-2" class="w-4 h-4 text-slate-400"></i>
+                                Jurado Evaluador
+                            </h3>
+                            <ul id="juryList" class="stack-sm">
+                                <li class="text-xs text-slate-400 text-center py-3">Cargando jurados…</li>
+                            </ul>
+                        </div>
+
+                        <div class="card card-pad">
+                            <h3 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+                                <i data-lucide="eye" class="w-4 h-4 text-slate-400"></i>
+                                Contenido del Documento
+                            </h3>
+                            <div id="docViewerContainer" class="min-h-[220px] flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-4">
+                                <p class="text-xs text-slate-400">Seleccione un documento para ver su contenido.</p>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
+        </div>
+    </main>
+</div>
+
 <?php include '../includes/footer.php'; ?>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="../js/api.js"></script>
-<script src="../js/auth.js"></script>
-<script src="../js/document-viewer.js"></script>
-<script src="tesis.js"></script>
+<script src="../assets/vendor/jszip/jszip.min.js?v=<?php echo @filemtime(__DIR__ . '/../assets/vendor/jszip/jszip.min.js') ?: 1; ?>"></script>
+<script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
+<script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
+<script src="../js/document-viewer.js?v=<?php echo @filemtime(__DIR__ . '/../js/document-viewer.js') ?: 1; ?>"></script>
+<script src="tesis.js?v=<?php echo @filemtime(__DIR__ . '/tesis.js') ?: 1; ?>"></script>

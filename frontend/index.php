@@ -103,16 +103,14 @@ $year        = date('Y');
     <meta name="description"
         content="Portal de inicio de sesión del Sistema de Tesis de la Universidad Nacional Hermilio Valdizán.">
 
-    <!-- Tipografía institucional -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tipografía institucional local -->
+    <link rel="stylesheet" href="assets/vendor/inter/inter.css?v=<?php echo @filemtime(__DIR__ . '/assets/vendor/inter/inter.css') ?: 1; ?>">
 
     <!-- Tailwind compilado (no CDN) -->
     <link rel="stylesheet" href="assets/css/app.css?v=<?php echo $css_version; ?>">
 
-    <!-- Iconografía -->
-    <script src="https://unpkg.com/lucide@0.454.0/dist/umd/lucide.min.js" defer></script>
+    <!-- Iconografía local -->
+    <script src="assets/vendor/lucide/lucide.min.js?v=<?php echo @filemtime(__DIR__ . '/assets/vendor/lucide/lucide.min.js') ?: 1; ?>" defer></script>
 
     <style>
         /* Estilos autocontenidos: no dependen de que Tailwind haya compilado estas clases */

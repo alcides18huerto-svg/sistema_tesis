@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 $page_title  = "Modelos de IA y Estructuras de Tesis";
 $module_name = "Administración de Inteligencia Artificial";
 
@@ -418,7 +418,7 @@ include '../includes/sidebar.php';
 </div>
 
 <?php include '../includes/footer.php'; ?>
-<script src="../js/api.js?v=<?php echo time(); ?>"></script>
-<script src="../js/ui.js?v=<?php echo time(); ?>"></script>
-<script src="../js/auth.js?v=<?php echo time(); ?>"></script>
-<script src="modelos-ia.js?v=<?php echo time(); ?>"></script>
+<script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
+<script src="../js/ui.js?v=<?php echo @filemtime(__DIR__ . '/../js/ui.js') ?: 1; ?>"></script>
+<script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
+<script src="modelos-ia.js?v=<?php echo @filemtime(__DIR__ . '/modelos-ia.js') ?: 1; ?>"></script>
