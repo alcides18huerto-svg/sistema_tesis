@@ -218,6 +218,19 @@ include '../includes/sidebar.php';
                 </div>
             </section>
 
+            <!-- Línea de tiempo / trazabilidad del expediente -->
+            <section class="card card-pad mt-4">
+                <div class="card-header">
+                    <div class="section-title">
+                        <i data-lucide="activity" class="w-4 h-4 text-slate-500"></i>
+                        Trazabilidad del expediente
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="e3Timeline" class="stack border-l border-slate-200 pl-4"></div>
+                </div>
+            </section>
+
         </div>
     </main>
 
