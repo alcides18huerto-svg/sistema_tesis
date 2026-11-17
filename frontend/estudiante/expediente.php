@@ -48,7 +48,7 @@ include '../includes/sidebar.php';
                         <div class="field">
                             <label for="schoolInput" class="label">Escuela profesional</label>
                             <input type="text" id="schoolInput" class="input bg-slate-100 text-slate-500"
-                                   value="Ingeniería de Sistemas" readonly>
+                                   value="Psicología" readonly>
                         </div>
                     </div>
 

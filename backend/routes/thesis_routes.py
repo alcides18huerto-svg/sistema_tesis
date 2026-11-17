@@ -382,8 +382,6 @@ def assign_jury(thesis_id):
         "count": len(assigned)
     }), 200
 
-THESIS_DOCUMENT_TYPES = ("PDF_TESIS", "WORD_TESIS")
-
 # Documentos obligatorios que el tesista adjunta a la solicitud.
 REQUEST_REQUIRED_DOC_TYPES = ("CARTA_APROBACION", "BOLETA_PAGO", "FUT")
 

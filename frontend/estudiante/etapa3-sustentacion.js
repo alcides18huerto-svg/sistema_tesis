@@ -87,7 +87,7 @@ const Etapa3Sustentacion = (() => {
         if (!box) return;
 
         const stage2Completed = stage3 && stage3.order > 2
-            ? (thesis && (thesis.status === 'APROBADO' || thesis.status === 'SUSTENTADO' || stage3.status === 'en_proceso' || stage3.status === 'en_revision' || stage3.status === 'observado' || stage3.status === 'completado'))
+            ? (stage2 && stage2.status === 'completado')
             : false;
 
         if (!stage2Completed) {
@@ -436,7 +436,7 @@ const Etapa3Sustentacion = (() => {
                     <div class="shrink-0"><i data-lucide="clock" class="w-5 h-5 text-blue-600"></i></div>
                     <div class="min-w-0">
                         <p class="text-xs font-bold text-slate-500 uppercase">Hora</p>
-                        <p class="text-lg font-bold text-slate-800" id="e3s9Hora">${esc(thesis.defense_date ? thesis.defense_date : '—')}</p>
+                        <p class="text-lg font-bold text-slate-800" id="e3s9Hora">${extractHour(thesis.defense_date)}</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-3">
@@ -455,6 +455,14 @@ const Etapa3Sustentacion = (() => {
                 </div>
             </div>
         </div>`;
+    }
+
+    function extractHour(dateTimeStr) {
+        if (!dateTimeStr) return '—';
+        // Extraer solo la hora de "YYYY-MM-DD HH:MM"
+        const match = dateTimeStr.match(/(\d{2}):(\d{2})$/);
+        if (match) return `${match[1]}:${match[2]}`;
+        return String(dateTimeStr);
     }
 
     function renderStep10Query() {
@@ -516,7 +524,7 @@ const Etapa3Sustentacion = (() => {
                     <span class="text-xs text-slate-500">Resultado de sustentación</span>
                     <span class="font-bold text-lg ${resultClass}">${esc(resultLabel)}</span>
                 </div>
-                ${thesis.defense_score !== null ? `
+                ${thesis.defense_score !== null && thesis.defense_score !== undefined ? `
                 <div class="flex items-center justify-between">
                     <span class="text-xs text-slate-500">Nota obtenida</span>
                     <span class="font-bold text-lg text-slate-800">${esc(thesis.defense_score)}</span>
@@ -561,7 +569,7 @@ const Etapa3Sustentacion = (() => {
         if (hasDate) {
             section.classList.remove('hidden');
             document.getElementById('e3Fecha').textContent = thesis.defense_date || '—';
-            document.getElementById('e3Hora').textContent = thesis.defense_date || '—';
+            document.getElementById('e3Hora').textContent = extractHour(thesis.defense_date);
             document.getElementById('e3Lugar').textContent = thesis.defense_location || 'Auditorio de Posgrado - Facultad de Psicología';
             document.getElementById('e3Modalidad').textContent = thesis.defense_modality || 'PRESENCIAL';
             document.getElementById('e3Resolucion').textContent = thesis.defense_act_number || '—';
@@ -578,7 +586,7 @@ const Etapa3Sustentacion = (() => {
         const juries = Array.isArray(thesis ? thesis.juries : []);
         if (juries.length) {
             section.classList.remove('hidden');
-            list.innerHTML = thesis.juries.map(j => `
+            list.innerHTML = juries.map(j => `
             <li class="list-item border-b border-slate-100 last:border-0 pb-3">
                 <div class="flex items-center justify-between gap-3 min-w-0">
                     <div class="flex items-center gap-3 min-w-0">
@@ -611,7 +619,7 @@ const Etapa3Sustentacion = (() => {
                 'MAYORIA': 'Aprobado por mayoría',
                 'DESAPROBADO': 'Desaprobado'
             }[thesis.defense_result] || thesis.defense_result : 'Pendiente';
-            document.getElementById('e3Calificacion').textContent = thesis.defense_score !== null ? thesis.defense_score : '—';
+            document.getElementById('e3Calificacion').textContent = thesis.defense_score !== null && thesis.defense_score !== undefined ? thesis.defense_score : '—';
             document.getElementById('e3Resultado').textContent = resultLabel;
             document.getElementById('e3ActaNumero').textContent = thesis.defense_act_number || '—';
             document.getElementById('e3ActaFecha').textContent = thesis.defense_date || '—';
@@ -628,7 +636,7 @@ const Etapa3Sustentacion = (() => {
         const docs = getThesisDocs();
         return docs.find(d => {
             const name = (d.name || '').toUpperCase();
-            const type = (d.type || '').toUpperCase();
+            const type = (d.type || '').toUpperCASE();
             if (key === 'CONSTANCIA_SIMILITUD') return name.includes('CONSTANCIA') || name.includes('SIMILITUD');
             if (key === 'REPORTE_SIMILITUD') return name.includes('REPORTE') || name.includes('SIMILITUD');
             if (key === 'SOLICITUD_SUSTENTACION') return name.includes('SOLICITUD') || name.includes('SUSTENTACION');

@@ -46,75 +46,40 @@ document.addEventListener('DOMContentLoaded', () => {
  */
 const THESIS_MODULES = [
     {
-        n: 1, code: 'PROYECTO',
+        n: 1, code: 'PROYECTO', short: 'Proyecto',
         title: 'Elaboración y Aprobación del Proyecto de Tesis',
         desc: 'Registro del proyecto, tesistas, asesor, jurados y resolución de aprobación.',
         icon: 'file-text', color: '#2563eb', soft: '#eff6ff',
         link: 'etapa1-proyecto.php'
     },
     {
-        n: 2, code: 'BORRADOR',
-        title: 'Presentación y Aprobación del Borrador y Sustentación',
-        desc: 'Borrador, evaluación del jurado, programación de sustentación y acta.',
+        n: 2, code: 'BORRADOR', short: 'Borrador',
+        title: 'Presentación y Aprobación del Borrador',
+        desc: 'Borrador, evaluación del jurado, control de similitud y validación ética.',
         icon: 'copy', color: '#4f46e5', soft: '#eef2ff',
         link: 'etapa2-borrador.php'
     },
     {
-        n: 3, code: 'SUSTENTACION',
+        n: 3, code: 'SUSTENTACION', short: 'Sustentación',
         title: 'Sustentación de Tesis',
-        desc: 'Constancia de similitud, programación, sustentación, calificación y acta.',
+        desc: 'Programación de la defensa pública, calificación, acta y trámite de grado.',
         icon: 'award', color: '#059669', soft: '#ecfdf5',
         link: 'etapa3-sustentacion.php'
     }
 ];
 
-/** Etapas normativas internas (1 a 6) usadas por resolveCurrentStage y el stepper detallado. */
-const THESIS_STAGES = [
-    {
-        n: 1, short: 'Registro',
-        title: 'Registro y Mesa de Partes',
-        desc: 'Presenta tu proyecto y los requisitos administrativos.',
-        icon: 'file-plus-2', color: '#2563eb', soft: '#eff6ff'
-    },
-    {
-        n: 2, short: 'Resolución',
-        title: 'Resolución y jurado',
-        desc: 'Se designa al asesor y a la terna evaluadora.',
-        icon: 'scale', color: '#4f46e5', soft: '#eef2ff'
-    },
-    {
-        n: 3, short: 'Dictamen',
-        title: 'Dictamen del proyecto',
-        desc: 'El jurado evalúa el proyecto y emite observaciones.',
-        icon: 'clipboard-check', color: '#7c3aed', soft: '#f5f3ff'
-    },
-    {
-        n: 4, short: 'Ética y plagio',
-        title: 'Ética y antiplagio',
-        desc: 'Control de similitud (Turnitin) y validación ética.',
-        icon: 'shield-check', color: '#d97706', soft: '#fffbeb'
-    },
-    {
-        n: 5, short: 'Sustentación',
-        title: 'Sustentación pública',
-        desc: 'Defensa oral de la tesis ante el jurado calificador.',
-        icon: 'presentation', color: '#059669', soft: '#ecfdf5'
-    },
-    {
-        n: 6, short: 'Grado',
-        title: 'Grado y repositorio',
-        desc: 'Depósito institucional y emisión del grado académico.',
-        icon: 'award', color: '#0d9488', soft: '#f0fdfa'
-    }
-];
-
-/** Etapa efectiva: usa `stage` y lo refuerza con hitos ya registrados. */
-function resolveCurrentStage(thesis) {
-    let stage = parseInt(thesis && thesis.stage, 10);
+/**
+ * Etapa del módulo (1-3) a partir del `stage` normativo (1-6) del expediente.
+ * Los módulos del tesista agrupan las etapas normativas:
+ *   1-2 → Proyecto, 3-4 → Borrador, 5-6 → Sustentación.
+ * Se refuerza con los hitos ya registrados para no retroceder la vista.
+ */
+function resolveModuleStage(thesis) {
+    const t = thesis || {};
+    let stage = parseInt(t.stage, 10);
     if (!stage || stage < 1) stage = 1;
 
-    const status = String((thesis && thesis.status) || '').toUpperCase();
-    const t = thesis || {};
+    const status = String(t.status || '').toUpperCase();
 
     if (status === 'SUSTENTADO') stage = Math.max(stage, 6);
     if (t.repository_status === 'DEPOSITADO') stage = Math.max(stage, 6);
@@ -124,72 +89,82 @@ function resolveCurrentStage(thesis) {
     if (t.defense_date) stage = Math.max(stage, 5);
     if (t.turnitin_status === 'APROBADO' || t.ethics_approved) stage = Math.max(stage, 4);
     if (status === 'APROBADO') stage = Math.max(stage, 4);
-    if (status === 'EN_REVISION' || status === 'OBSERVADO') stage = Math.max(stage, 3);
 
-    return Math.min(Math.max(stage, 1), THESIS_STAGES.length);
+    stage = Math.min(Math.max(stage, 1), 6);
+    return Math.min(Math.ceil(stage / 2), THESIS_MODULES.length);
 }
 
-/** Texto breve del avance concreto de una etapa. */
-function stageDetail(stageNumber, thesis) {
+/** ¿La tesis ya culminó el proceso (sustentada y/o depositada)? */
+function isThesisCompleted(thesis) {
+    const t = thesis || {};
+    const status = String(t.status || '').toUpperCase();
+    return status === 'SUSTENTADO' || t.repository_status === 'DEPOSITADO';
+}
+
+/** Texto breve del avance concreto de un módulo. */
+function stageDetail(moduleNumber, thesis) {
     const t = thesis || {};
 
-    switch (stageNumber) {
-        case 1:
-            return t.submission_date
-                ? `Solicitud enviada el ${UI.formatDate(t.submission_date)}`
-                : 'Aún no registras tu solicitud.';
-        case 2:
-            if (t.resolution_number) return `Resolución ${t.resolution_number}`;
-            if (t.advisor_name) return `Asesor: ${t.advisor_name}`;
-            return 'Pendiente de resolución y designación.';
-        case 3: {
+    switch (moduleNumber) {
+        case 1: {
+            const parts = [];
+            if (t.submission_date) parts.push(`Solicitud enviada el ${UI.formatDate(t.submission_date)}`);
+            if (t.resolution_number) parts.push(`Resolución ${t.resolution_number}`);
+            if (t.advisor_name) parts.push(`Asesor: ${t.advisor_name}`);
+            return parts.length
+                ? parts.join(' · ')
+                : 'Pendiente de registro y aprobación del proyecto.';
+        }
+        case 2: {
             const juries = Array.isArray(t.juries) ? t.juries : [];
-            if (!juries.length) return 'Pendiente de asignación de la terna.';
             const approved = juries.filter(
                 j => String(j.evaluation_status || '').toUpperCase() === 'APROBADO'
             ).length;
-            return `${approved} de ${juries.length} jurados aprobaron.`;
-        }
-        case 4: {
             const parts = [];
+            if (juries.length) parts.push(`${approved} de ${juries.length} jurados aprobaron`);
             if (t.turnitin_percentage !== null && t.turnitin_percentage !== undefined) {
                 parts.push(`Similitud: ${t.turnitin_percentage}%`);
             }
-            parts.push(t.ethics_approved ? 'Ética aprobada' : 'Ética pendiente');
-            return parts.join(' · ');
+            if (t.ethics_approved) parts.push('Ética aprobada');
+            return parts.length
+                ? parts.join(' · ')
+                : 'Pendiente de presentación y revisión del borrador.';
         }
-        case 5:
-            return t.defense_date
-                ? `Programada: ${UI.formatDateTime(t.defense_date)}`
-                : 'Pendiente de programación de la sustentación.';
-        case 6:
-            return t.repository_status === 'DEPOSITADO'
-                ? 'Depositada en el repositorio institucional.'
-                : 'Pendiente de depósito en el repositorio.';
+        case 3:
+            if (String(t.status || '').toUpperCase() === 'SUSTENTADO') {
+                return t.defense_result
+                    ? `Tesis sustentada · resultado: ${t.defense_result}.`
+                    : 'Tesis sustentada y aprobada.';
+            }
+            if (t.defense_date) return `Sustentación programada: ${UI.formatDateTime(t.defense_date)}`;
+            if (t.repository_status === 'DEPOSITADO') {
+                return 'Tesis depositada en el repositorio institucional.';
+            }
+            return 'Pendiente de programación de la sustentación.';
         default:
             return '';
     }
 }
 
-/** Frase de "qué sigue" según la etapa actual. */
-function nextStepHint(stageNumber) {
+/** Frase de "qué sigue" según el módulo actual. */
+function nextStepHint(moduleNumber) {
     return {
-        1: 'Secretaría validará tu solicitud y designará a tu asesor y jurado.',
-        2: 'Se está emitiendo la resolución de designación de asesor y jurado.',
-        3: 'El jurado evalúa tu proyecto y registrará sus observaciones.',
-        4: 'Se realiza el control de similitud y la validación ética.',
-        5: 'Se programa y realiza la defensa pública de tu tesis.',
-        6: 'Se deposita la tesis en el repositorio y se tramita tu grado.'
-    }[stageNumber] || '';
+        1: 'Secretaría validará tu proyecto y designará a tu asesor y jurado.',
+        2: 'El jurado revisará tu borrador, se controlará la similitud y se validará la ética.',
+        3: 'Se programará la defensa pública y se registrará la calificación en acta.'
+    }[moduleNumber] || '';
 }
 
-/** Barra superior con las 6 etapas normativas del procedimiento (Manual de Posgrado Psicología). */
-function renderStageStepper(container, currentStage) {
+/** Barra superior con los 3 módulos del procedimiento del tesista. */
+function renderStageStepper(container, currentModule, completed) {
     if (!container) return;
 
-    container.innerHTML = THESIS_STAGES.map(stage => {
-        const state = stage.n < currentStage ? 'done'
-            : stage.n === currentStage ? 'current' : 'pending';
+    container.innerHTML = THESIS_MODULES.map(stage => {
+        const state = completed ? 'done'
+            : currentModule > 0
+                ? (stage.n < currentModule ? 'done'
+                    : stage.n === currentModule ? 'current' : 'pending')
+                : 'pending';
         const circleStyle = state === 'done'
             ? 'background:#059669;color:#fff;'
             : state === 'current'
@@ -200,11 +175,11 @@ function renderStageStepper(container, currentStage) {
         const inner = state === 'done'
             ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>'
             : String(stage.n);
-        const link = stageLink(stage.n);
 
         return `
         <div class="flex-1 min-w-0 flex flex-col items-center gap-1.5 text-center"
-             ${link ? `onclick="window.location.href='${link}'" style="cursor:pointer;"` : ''} title="${UI.escapeHTML(stage.desc)}">
+             onclick="window.location.href='${stage.link}'" style="cursor:pointer;"
+             title="${UI.escapeHTML(stage.desc)}">
             <span class="flex items-center justify-center rounded-full w-8 h-8 text-[11px] font-bold shrink-0"
                   style="${circleStyle}">${inner}</span>
             <span class="text-[10px] font-semibold leading-none ${labelClass} truncate">
@@ -214,41 +189,25 @@ function renderStageStepper(container, currentStage) {
     }).join('');
 }
 
-/** URL de destino por etapa normativa (las 4-6 se gestionan desde Seguimiento). */
-function stageLink(stageNumber) {
-    return {
-        1: 'etapa1-proyecto.php',
-        2: 'etapa2-borrador.php',
-        3: 'etapa3-sustentacion.php',
-    }[stageNumber] || 'seguimiento.php';
-}
-
-/** Tarjetas principales de las 6 etapas normativas con enlace y restricción de continuidad. */
-function renderSixStageCards(container, currentStage, thesis) {
+/** Tarjetas de los 3 módulos del tesista con enlace y restricción de continuidad. */
+function renderModuleCards(container, currentModule, thesis, completed) {
     if (!container) return;
 
-    container.innerHTML = THESIS_STAGES.map(stage => {
-        const state = stage.n < currentStage ? 'done'
-            : stage.n === currentStage ? 'current' : 'pending';
-        const blocked = state === 'pending' && stage.n > 1;
+    container.innerHTML = THESIS_MODULES.map(stage => {
+        const state = completed ? 'done'
+            : stage.n < currentModule ? 'done'
+                : stage.n === currentModule ? 'current' : 'pending';
+        const blocked = state === 'pending';
         const accent = blocked ? '#cbd5e1' : stage.color;
-
-        const badge = state === 'done'
-            ? '<span class="badge badge-success"><i data-lucide="check" class="w-3 h-3"></i>Completada</span>'
-            : state === 'current'
-                ? '<span class="badge badge-primary"><span class="status-dot"></span>En curso</span>'
-                : blocked
-                    ? '<span class="badge badge-neutral">Bloqueada</span>'
-                    : '<span class="badge badge-primary">Disponible</span>';
 
         const iconBg = blocked ? '#f1f5f9' : stage.soft;
         const iconColor = blocked ? '#94a3b8' : stage.color;
-        const link = stageLink(stage.n);
         const detail = stageDetail(stage.n, thesis);
+        const expCode = thesis && thesis.expediente_code ? thesis.expediente_code : '—';
 
         return `
         <article class="card relative overflow-hidden p-6 stage-card"
-             ${link && !blocked ? `onclick="window.location.href='${link}'" style="cursor:pointer;"` : ''}>
+             ${!blocked ? `onclick="window.location.href='${stage.link}'" style="cursor:pointer;"` : ''}>
             <span class="absolute inset-0 left-0 top-0 bottom-0 w-1.5" style="background:${accent}"></span>
             <div class="flex items-start justify-between gap-4">
                 <div class="min-w-0 flex-1">
@@ -258,7 +217,7 @@ function renderSixStageCards(container, currentStage, thesis) {
                             ${stage.n}
                         </div>
                         <span class="badge ${state === 'done' ? 'badge-success' : state === 'current' ? 'badge-primary' : 'badge-neutral'} shrink-0">
-                            ${state === 'done' ? 'Completada' : state === 'current' ? 'En curso' : (blocked ? 'Bloqueada' : 'Disponible')}
+                            ${state === 'done' ? 'Completada' : state === 'current' ? 'En curso' : 'Bloqueada'}
                         </span>
                     </div>
                     <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug">
@@ -288,7 +247,7 @@ function renderSixStageCards(container, currentStage, thesis) {
                     ${UI.escapeHTML(stage.short)}
                 </span>
                 <span class="text-[10px] font-medium text-slate-500">
-                    ${UI.escapeHTML(thesis && thesis.expediente_code ? thesis.expediente_code : '—')}
+                    ${UI.escapeHTML(expCode)}
                 </span>
             </div>
         </article>`;
@@ -297,8 +256,10 @@ function renderSixStageCards(container, currentStage, thesis) {
 }
 
 function blockedMsg(n) {
-    const prev = n === 2 ? 'la Etapa 1 (Registro y Mesa de Partes)' : 'la Etapa ' + (n - 1);
-    return 'Debes completar ' + prev + ' con visto bueno de Secretaría.';
+    const prev = n === 3
+        ? 'el Borrador de Tesis (Etapa 2)'
+        : 'el Proyecto de Tesis (Etapa 1)';
+    return 'Debes completar ' + prev + ' y obtener el visto bueno de Secretaría.';
 }
 
 async function loadStudentDashboard() {
@@ -354,23 +315,31 @@ async function loadStudentDashboard() {
 
     const statusText = (thesis.status || 'EN_REVISION').replace(/_/g, ' ');
     const expCode = UI.expedientCode(thesis.id);
-    const currentStage = resolveCurrentStage(thesis);
-    const stageInfo = THESIS_STAGES[currentStage - 1];
+    const currentStage = resolveModuleStage(thesis);
+    const stageInfo = THESIS_MODULES[currentStage - 1];
+    const completed = isThesisCompleted(thesis);
 
     if (bannerTitle) {
-        bannerTitle.textContent = `Etapa ${currentStage}: ${stageInfo.title}`;
+        bannerTitle.textContent = completed
+            ? `Tesis concluida: ${stageInfo.title}`
+            : `Etapa ${currentStage}: ${stageInfo.title}`;
     }
     if (bannerDesc) {
+        const hint = completed
+            ? 'Tu tesis ya fue sustentada; revisa el acta y la constancia en Seguimiento.'
+            : nextStepHint(currentStage);
         bannerDesc.innerHTML = `Tu expediente <strong class="text-slate-800 font-semibold">`
             + `${UI.escapeHTML(expCode)}</strong> está en estado `
             + `<strong class="text-slate-800 font-semibold">${UI.escapeHTML(statusText)}</strong>. `
-            + `${UI.escapeHTML(nextStepHint(currentStage))}`;
+            + `${UI.escapeHTML(hint)}`;
     }
     if (accent) accent.className = `absolute inset-y-0 left-0 w-1.5 ${accentForStatus(thesis.status)}`;
 
     if (stageSummary) {
-        stageSummary.textContent = `Etapa ${currentStage} de ${THESIS_STAGES.length}`;
-        stageSummary.className = 'badge badge-primary';
+        stageSummary.textContent = completed
+            ? 'Tesis concluida'
+            : `Etapa ${currentStage} de ${THESIS_MODULES.length}`;
+        stageSummary.className = completed ? 'badge badge-success' : 'badge badge-primary';
     }
 
     if (modalityBadge) {
@@ -381,8 +350,8 @@ async function loadStudentDashboard() {
             : 'Tesista individual';
     }
 
-    renderStageStepper(stepper, currentStage);
-    renderSixStageCards(stagesGrid, currentStage, thesis);
+    renderStageStepper(stepper, currentStage, completed);
+    renderModuleCards(stagesGrid, currentStage, thesis, completed);
     renderStudentDocuments(docsList, thesis.documents || []);
     renderStudentJuries(juriesList, thesis.juries || []);
 
@@ -515,7 +484,7 @@ async function loadStudentSeguimiento() {
     const approvedCount = juries.filter(
         j => String(j.evaluation_status || '').toUpperCase() === 'APROBADO'
     ).length;
-    const totalJuries = juries.length || 3;
+    const totalJuries = juries.length || 5;
 
     let progressPct = 0;
     if (thesis.status === 'APROBADO') progressPct = 100;

@@ -56,7 +56,7 @@ const Etapa1Proyecto = (() => {
         renderMeta(thesis);
         renderProgress(flow.progress_percent, flow.current_stage);
         renderSteps();
-        renderActionPanel();
+        await renderActionPanel();
         renderDocuments();
         renderObservations();
         renderTimeline(flow.events || []);
@@ -75,7 +75,7 @@ const Etapa1Proyecto = (() => {
         renderMeta(thesis);
         renderProgress(flow.progress_percent, flow.current_stage);
         renderSteps();
-        renderActionPanel();
+        await renderActionPanel();
         renderDocuments();
         renderObservations();
         renderTimeline(flow.events || []);
@@ -344,7 +344,7 @@ const Etapa1Proyecto = (() => {
 
         const currentAdvisor = thesis ? thesis.advisor_name : '';
         const optionsHtml = teachers.map(t => `
-            <option value="${t.teacher_id}">${esc(t.name)} (${esc(t.teacher_code)}) - ${esc(t.research_line)}</option>
+            <option value="${t.teacher_id}">${esc(t.name)} (${esc(t.teacher_code)}) - ${esc(t.research_line)}
         `).join('');
 
         return `
@@ -557,7 +557,7 @@ const Etapa1Proyecto = (() => {
         return `
         <div class="bg-amber-50 rounded-xl p-5 border border-amber-100">
             <p class="text-sm text-amber-800 mb-4">
-                Si el jurado emitió observaciones, descargue el informe, realice las
+                Si el jurado emitió observaciones, descarge el informe, realice las
                 correcciones y vuelva a presentar el proyecto corregido.
             </p>
             ${obs.length ? `
@@ -567,8 +567,7 @@ const Etapa1Proyecto = (() => {
                     ${obs.map(o => `<li class="list-item bg-amber-50/50 p-2 rounded">
                         <p class="text-xs font-semibold text-amber-800">${esc(o.category)}</p>
                         <p class="text-xs text-amber-700">${esc(o.content)}</p>
-                        <p class="text-[10px] text-amber-500 mt-1">${esc(o.created_at || '')}</p>
-                    </li>`).join('')}
+                        <p class="text-[10px] text-amber-500 mt-1">${esc(o.created_at || '')}</li>`).join('')}
                 </ul>
             </div>` : `<p class="text-[10px] text-slate-400 mb-3">No hay observaciones activas en este momento.</p>`}
             <div class="field">
@@ -641,7 +640,7 @@ const Etapa1Proyecto = (() => {
                     <i data-lucide="file-text" class="w-4 h-4 shrink-0 text-blue-600"></i>
                     <div class="min-w-0">
                         <p class="truncate text-xs font-semibold text-slate-700" title="${esc(doc.name)}">${esc(doc.name)}</p>
-                        <span class="text-[10px] text-slate-400">${esc(doc.type || 'PDF')} · ${esc(doc.uploaded_at || '')}</span>
+                        <span class="text-[10px] text-slate-40">${esc(doc.type || 'PDF')} · ${esc(doc.uploaded_at || '')}</span>
                     </div>
                 </div>
                 <a href="../proxy.php?path=/api/documents/file/${doc.id}&download=1" class="btn btn-outline btn-sm" download>

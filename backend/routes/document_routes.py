@@ -86,8 +86,9 @@ def list_documents(thesis_id):
 @document_bp.route('/upload', methods=['POST'])
 @role_required('ESTUDIANTE', 'SECRETARIA', 'ADMINISTRADOR')
 def upload_document():
-    # El estudiante solo puede adjuntar el PDF de su propia tesis; el personal
-    # (Secretaría/Admin) puede subir documentos a cualquier expediente.
+    # El personal (Secretaría/Admin) puede subir documentos a cualquier expediente.
+    # El estudiante puede subir documentos a su propia tesis con los tipos
+    # permitidos en ALLOWED_TYPES del DocumentService.
     if 'file' not in request.files:
         return jsonify({"error": "No se envió ningún archivo"}), 400
 
@@ -102,8 +103,8 @@ def upload_document():
     role = get_request_role()
     if not can_access_thesis_id(user, role, thesis_id):
         return jsonify({"error": "No tiene permiso para subir documentos a esta tesis"}), 403
-    if not user_is_staff(role) and (doc_type or 'PDF_TESIS') != 'PDF_TESIS':
-        return jsonify({"error": "El estudiante solo puede adjuntar el PDF de su tesis"}), 403
+    if not user_is_staff(role) and (doc_type or '') not in ALLOWED_TYPES:
+        return jsonify({"error": "Tipo de documento no permitido para el estudiante"}), 403
 
     doc, error = DocumentService.upload(thesis_id, file, name, doc_type)
     if error:

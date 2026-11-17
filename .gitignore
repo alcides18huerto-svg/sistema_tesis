@@ -34,3 +34,10 @@ node_modules/
 # Tailwind: app.css se GENERA desde tailwind.css con `npm run build`.
 # No se versiona para evitar conflictos y ruido en los diffs.
 frontend/assets/css/app.css
+
+# Logs del servidor Flask
+flask_err.log
+flask_out.log
+
+# Logs generales
+*.log

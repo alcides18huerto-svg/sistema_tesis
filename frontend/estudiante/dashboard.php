@@ -130,6 +130,6 @@ include '../includes/sidebar.php';
     </main>
 
 <?php include '../includes/footer.php'; ?>
-<script src="../js/api.js?v=2026111001"></script>
-<script src="../js/auth.js?v=2026111001"></script>
-<script src="../estudiante.js?v=2026111001"></script>
+<script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
+<script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
+<script src="estudiante.js?v=<?php echo @filemtime(__DIR__ . '/estudiante.js') ?: 1; ?>"></script>

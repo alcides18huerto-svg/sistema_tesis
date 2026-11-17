@@ -11,6 +11,7 @@ const Etapa2Borrador = (() => {
     let role = 'ESTUDIANTE';
     let thesis = null;
     let stage2 = null;
+    let flow = null; // Almacenar flujo para uso en renderContinuidad
 
     const STEPS = [
         { n: 1,  title: 'Ingresar a su expediente aprobado',                 type: 'info',  done: false },
@@ -42,7 +43,7 @@ const Etapa2Borrador = (() => {
         const session = UI.session();
         role = (session && session.role) ? session.role : 'ESTUDIANTE';
 
-        const flow = await api.get('/stages/my/flow');
+        flow = await api.get('/stages/my/flow');
         if (flow.error) {
             showNoThesis(flow.error);
             return;
@@ -68,7 +69,7 @@ const Etapa2Borrador = (() => {
     }
 
     async function reload() {
-        const flow = await api.get('/stages/my/flow');
+        flow = await api.get('/stages/my/flow');
         if (flow.error) return;
         thesisId = flow.thesis.id;
         thesis = flow.thesis;
@@ -89,8 +90,10 @@ const Etapa2Borrador = (() => {
         const msg = document.getElementById('e2ContinuidadMsg');
         if (!box) return;
 
+        // Etapa 2 requiere que la Etapa 1 (Proyecto) esté completada
+        const stage1 = flow.stages.find(s => s.order === 1);
         const stage1Completed = stage2 && stage2.order > 1
-            ? (thesis && (thesis.status === 'APROBADO' || thesis.status === 'EN_REVISION' || thesis.status === 'OBSERVADO'))
+            ? (stage1 && stage1.status === 'completado')
             : false;
 
         // Si la etapa 1 no está completada, bloquear todo el contenido de la etapa 2
@@ -504,8 +507,7 @@ const Etapa2Borrador = (() => {
                     ${obs.map(o => `<li class="list-item bg-amber-50/50 p-2 rounded">
                         <p class="text-xs font-semibold text-amber-800">${esc(o.category)}</p>
                         <p class="text-xs text-amber-700">${esc(o.content)}</p>
-                        <p class="text-[10px] text-amber-500 mt-1">${esc(o.created_at || '')}</p>
-                    </li>`).join('')}
+                        <p class="text-[10px] text-amber-500 mt-1">${esc(o.created_at || '')}</li>`).join('')}
                 </ul>
             </div>` : `<p class="text-[10px] text-slate-400 mb-3 text-center">No hay observaciones registradas en este momento.</p>`}
         </div>`;
@@ -563,6 +565,7 @@ const Etapa2Borrador = (() => {
 
     function renderStep15Query() {
         const stageStatus = stage2 ? stage2.status : 'pendiente';
+        // "SUFICIENTE" (corregido de "suf por el jurado")
         const suficiencia = stageStatus === 'completado' ? 'SUFICIENTE' : 'PENDIENTE';
         return `
         <div class="bg-emerald-50 rounded-xl p-5 border border-emerald-100">
@@ -583,7 +586,7 @@ const Etapa2Borrador = (() => {
             </div>
             ${stageStatus === 'completado' ? `
             <p class="text-[10px] text-emerald-700 mt-3">
-                El borrador ha sido declarado suf por el jurado. Puede continuar a la sustentación.
+                El borrador ha sido declarado SUFICIENTE. Puede continuar a la sustentación.
             </p>
             <button type="button" class="btn btn-outline w-auto mt-4" id="e2s15LoadBtn">
                 <i data-lucide="refresh-cw" class="w-4 h-4"></i><span>Actualizar estado del dictamen</span>
@@ -598,7 +601,7 @@ const Etapa2Borrador = (() => {
     function findDoc(key) {
         const docs = getThesisDocs();
         return docs.find(d => {
-            const name = (d.name || '').toUpperCase();
+            const name = (d.name || '').toUpperCASE();
             const type = (d.type || '').toUpperCase();
             if (key === 'RESOLUCION_APROBACION') return type === 'CARTA_APROBACION' || name.includes('RESOLUCION') || name.includes('APROBACION');
             if (key === 'SOLICITUD_REVISION') return name.includes('SOLICITUD') || name.includes('REVISION');

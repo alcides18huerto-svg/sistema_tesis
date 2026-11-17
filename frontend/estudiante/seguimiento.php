@@ -55,7 +55,7 @@ include '../includes/sidebar.php';
                     <div class="metric flex-col items-center text-center">
                         <p class="eyebrow">Jurados que aprobaron</p>
                         <div id="approvedJuriesVal" class="text-5xl font-black text-emerald-600 my-2">
-                            0<span class="text-2xl font-bold text-slate-300">/3</span>
+                            0<span class="text-2xl font-bold text-slate-300">/5</span>
                         </div>
                         <div class="progress w-full mt-2">
                             <span id="approvedJuriesBar" class="is-success" style="width:0%"></span>
