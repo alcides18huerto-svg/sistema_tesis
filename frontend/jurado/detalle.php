@@ -6,6 +6,27 @@ include '../includes/header.php';
 include '../includes/sidebar.php';
 ?>
 
+<style>
+    .stage-tabs { display: flex; gap: .5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .stage-tab {
+        display: inline-flex; align-items: center; gap: .375rem;
+        padding: .5rem 1rem; border-radius: .5rem; font-size: .8125rem; font-weight: 600;
+        border: 1px solid var(--border-soft); color: var(--c-slate-600);
+        text-decoration: none; transition: all .15s;
+    }
+    .stage-tab:hover:not(.disabled) { background: var(--c-slate-50); }
+    .stage-tab.active { background: var(--c-primary-light); color: var(--c-primary-dark); border-color: var(--c-primary); }
+    .stage-tab.disabled { opacity: .4; cursor: not-allowed; pointer-events: none; }
+    .detail-summary-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; }
+    .detail-jury-summary { border-left: 1px solid var(--border-soft); padding-left: 1.5rem; }
+    .detail-content-panel { overflow: hidden; border: 1px solid var(--border-soft); border-radius: .875rem; background: #fff; }
+    .detail-viewer { border: 0; border-radius: 0; box-shadow: none; }
+    @media (max-width: 640px) {
+        .detail-summary-grid { grid-template-columns: 1fr; gap: 1.25rem; }
+        .detail-jury-summary { border-left: 0; border-top: 1px solid var(--border-soft); padding: 1.25rem 0 0; }
+    }
+</style>
+
 <div class="lg:pl-64 flex h-screen flex-col pt-16 overflow-hidden">
     <?php include '../includes/navbar.php'; ?>
 
@@ -29,6 +50,7 @@ include '../includes/sidebar.php';
                 </div>
 
                 <div class="row gap-2 shrink-0">
+                    <span id="thesisCurrentStage"></span>
                     <button type="button" id="aiReviewBtn" class="btn btn-outline shrink-0 !text-indigo-600 !border-indigo-200 hover:!bg-indigo-50 font-semibold"
                             title="Revisar el expediente con inteligencia artificial">
                         <i data-lucide="sparkles" width="16" height="16" class="text-indigo-600"></i>
@@ -40,6 +62,11 @@ include '../includes/sidebar.php';
                     </a>
                 </div>
             </div>
+
+            <!-- Pestañas de Etapa -->
+            <nav class="stage-tabs" id="stageTabs">
+                <!-- Renderizado dinámico por jurado.js -->
+            </nav>
 
             <!-- Visor + panel de datos -->
             <div class="split-review" style="grid-template-columns:1fr">
@@ -80,8 +107,10 @@ include '../includes/sidebar.php';
                 </section>
             </div>
 
+            <!-- Análisis y resumen en un único bloque visual -->
+            <div class="detail-content-panel">
             <!-- Revisión con IA (sugerencia, no bloquea la evaluación) -->
-            <section id="aiReviewPanel" class="panel hidden">
+            <section id="aiReviewPanel" class="panel hidden detail-viewer">
                 <div class="card-header">
                     <div class="section-title">
                         <i data-lucide="sparkles" width="17" height="17" style="color:var(--c-primary)"></i>
@@ -93,17 +122,17 @@ include '../includes/sidebar.php';
                 <div class="card-body" id="aiReviewResults"></div>
             </section>
 
-            <!-- Panel inferior: información + jurado -->
-            <div class="grid grid-2">
-
-                <section class="panel">
-                    <div class="card-header">
-                        <div class="section-title">
-                            <i data-lucide="info" width="17" height="17" style="color:var(--c-slate-500)"></i>
-                            Información del expediente
-                        </div>
+            <!-- Resumen unificado del expediente y su jurado -->
+            <section class="panel detail-viewer">
+                <div class="card-header">
+                    <div class="section-title">
+                        <i data-lucide="layout-dashboard" width="17" height="17" style="color:var(--c-primary)"></i>
+                        Resumen del expediente
                     </div>
-                    <div class="card-body">
+                </div>
+                <div class="card-body detail-summary-grid">
+                    <div>
+                        <h2 class="text-xs font-bold uppercase tracking-wide text-muted" style="margin-bottom:.75rem">Información del expediente</h2>
                         <dl class="stack-sm" style="font-size:.8125rem">
                             <div class="row-between" style="padding-bottom:.5rem;border-bottom:1px solid var(--border-soft)">
                                 <dt class="text-muted">Estado</dt>
@@ -130,23 +159,16 @@ include '../includes/sidebar.php';
                             </div>
                         </dl>
                     </div>
-                </section>
-
-                <section class="panel">
-                    <div class="card-header">
-                        <div class="section-title">
-                            <i data-lucide="users-2" width="17" height="17" style="color:var(--c-slate-500)"></i>
-                            Jurado evaluador asignado
-                        </div>
-                    </div>
-                    <div class="card-body">
+                    <div class="detail-jury-summary">
+                        <h2 class="text-xs font-bold uppercase tracking-wide text-muted" style="margin-bottom:.75rem">Jurado evaluador asignado</h2>
                         <ul id="juriesList" class="stack-sm">
                             <li class="text-muted text-center" style="font-size:.75rem;padding:.5rem">
                                 <span class="spinner"></span> Cargando jurado…
                             </li>
                         </ul>
                     </div>
-                </section>
+                </div>
+            </section>
             </div>
 
             <a id="evalLinkBtn" href="evaluacion.php" class="btn btn-primary btn-block">

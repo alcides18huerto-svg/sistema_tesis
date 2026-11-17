@@ -1,10 +1,19 @@
-﻿<?php
+<?php
 $page_title  = "Dictamen de Evaluación";
 $module_name = "Formulario de Evaluación";
 
 include '../includes/header.php';
 include '../includes/sidebar.php';
 ?>
+
+<style>
+    .jury-eval-grid { gap: 0; overflow: hidden; border: 1px solid var(--border-soft); border-radius: .875rem; background: #fff; }
+    .jury-eval-grid > .panel { min-width: 0; border: 0; border-radius: 0; box-shadow: none; }
+    .jury-eval-grid > .panel + .panel { border-left: 1px solid var(--border-soft); }
+    @media (max-width: 900px) {
+        .jury-eval-grid > .panel + .panel { border-left: 0; border-top: 1px solid var(--border-soft); }
+    }
+</style>
 
 <div class="lg:pl-64 flex h-screen flex-col pt-16 overflow-hidden">
     <?php include '../includes/navbar.php'; ?>
@@ -19,8 +28,11 @@ include '../includes/sidebar.php';
                         <i data-lucide="arrow-left" width="17" height="17"></i>
                     </a>
                     <div class="min-w-0">
-                        <p class="eyebrow" id="evalExpId">Expediente</p>
-                        <h1 class="page-title">Dictamen de evaluación</h1>
+                        <div class="row gap-2 items-center" style="margin-bottom:.25rem">
+                            <p class="eyebrow" id="evalExpId">Expediente</p>
+                            <span id="evalStageLabel"></span>
+                        </div>
+                        <h1 class="page-title" id="evalStageTitle">Dictamen de evaluación</h1>
                         <p class="page-subtitle">
                             Tesista: <strong id="evalAuthorName">—</strong>
                         </p>
@@ -40,11 +52,11 @@ include '../includes/sidebar.php';
                 </div>
             </div>
 
-            <!-- Dos columnas: observaciones | dictamen -->
-            <div class="split-review">
+            <!-- Observaciones/rúbrica y dictamen agrupados en un solo panel -->
+            <div class="split-review jury-eval-grid">
 
-                <!-- Observaciones -->
-                <section class="panel" style="min-height:34rem">
+                <!-- Panel izquierdo: Observaciones (PROYECTO / BORRADOR) -->
+                <section id="observationsPanel" class="panel" style="min-height:34rem">
                     <div class="card-header">
                         <div>
                             <div class="section-title">
@@ -75,6 +87,51 @@ include '../includes/sidebar.php';
                             <div class="empty-icon"><i data-lucide="clipboard-list" width="24" height="24"></i></div>
                             <p class="empty-title">Aún no hay observaciones</p>
                             <p class="empty-hint">Agregue las correcciones que encuentre para notificar al tesista.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Panel izquierdo: Rúbrica de Sustentación (solo SUSTENTACION) -->
+                <section id="rubricPanel" class="panel hidden" style="min-height:34rem">
+                    <div class="card-header">
+                        <div>
+                            <div class="section-title">
+                                <i data-lucide="clipboard-check" width="17" height="17" style="color:var(--c-primary)"></i>
+                                Rúbrica de Evaluación
+                            </div>
+                            <p class="page-subtitle">Califique cada criterio de la sustentación (escala 0-20).</p>
+                        </div>
+                    </div>
+
+                    <div class="card-body stack">
+                        <div class="field">
+                            <label class="label" for="rubric_dominio">Dominio del tema</label>
+                            <p class="text-muted" style="font-size:.75rem;margin-bottom:.25rem">
+                                Conocimiento profundo del marco teórico, antecedentes y problemática.
+                            </p>
+                            <input type="number" id="rubric_dominio" class="input rubric-input"
+                                   min="0" max="20" step="1" placeholder="0 - 20">
+                        </div>
+                        <div class="field">
+                            <label class="label" for="rubric_metodologia">Metodología</label>
+                            <p class="text-muted" style="font-size:.75rem;margin-bottom:.25rem">
+                                Adecuación del diseño, instrumentos, procedimiento y análisis de datos.
+                            </p>
+                            <input type="number" id="rubric_metodologia" class="input rubric-input"
+                                   min="0" max="20" step="1" placeholder="0 - 20">
+                        </div>
+                        <div class="field">
+                            <label class="label" for="rubric_defensa">Defensa y respuestas</label>
+                            <p class="text-muted" style="font-size:.75rem;margin-bottom:.25rem">
+                                Capacidad de exposición, claridad argumentativa y respuestas a preguntas del jurado.
+                            </p>
+                            <input type="number" id="rubric_defensa" class="input rubric-input"
+                                   min="0" max="20" step="1" placeholder="0 - 20">
+                        </div>
+
+                        <div class="row-between" style="padding:.75rem;background:var(--c-slate-50);border-radius:.5rem;margin-top:.5rem">
+                            <span class="font-semibold" style="font-size:.8125rem">Promedio</span>
+                            <span class="page-title" style="font-size:1.25rem" id="rubric_total">—</span>
                         </div>
                     </div>
                 </section>
@@ -119,6 +176,13 @@ include '../includes/sidebar.php';
                                 placeholder="Escriba sus comentarios y recomendaciones generales para el tesista…"></textarea>
                         </div>
 
+                        <div class="field">
+                            <label class="label" for="signedReportFile">Informe de esta etapa firmado (PDF)</label>
+                            <input type="file" id="signedReportFile" class="input" accept=".pdf,application/pdf">
+                            <p class="text-xs text-slate-400 mt-1">Adjunte el informe firmado para remitirlo a Secretaría. Se exige para dictámenes finales.</p>
+                            <p id="signedReportStatus" class="text-xs text-slate-500 mt-1">No hay informe PDF adjunto.</p>
+                        </div>
+
                         <div class="alert alert-warning">
                             <i data-lucide="alert-circle" width="16" height="16"></i>
                             <p>
@@ -157,3 +221,17 @@ include '../includes/sidebar.php';
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
 <script src="jurado.js?v=<?php echo @filemtime(__DIR__ . '/jurado.js') ?: 1; ?>"></script>
+
+<script>
+// Auto-calculate rubric average
+document.querySelectorAll('.rubric-input').forEach(input => {
+    input.addEventListener('input', () => {
+        const d = Number(document.getElementById('rubric_dominio')?.value || 0);
+        const m = Number(document.getElementById('rubric_metodologia')?.value || 0);
+        const f = Number(document.getElementById('rubric_defensa')?.value || 0);
+        const count = [d, m, f].filter(v => v > 0).length;
+        const total = document.getElementById('rubric_total');
+        if (total) total.textContent = count > 0 ? ((d + m + f) / count).toFixed(1) : '—';
+    });
+});
+</script>

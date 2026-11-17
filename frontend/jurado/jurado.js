@@ -1,12 +1,34 @@
 /**
- * Módulo Jurado — Bandeja, detalle y dictamen de evaluación.
- * ----------------------------------------------------------
+ * Módulo Jurado — Bandeja, detalle y dictamen de evaluación (3 etapas).
+ * ---------------------------------------------------------------------
+ * Soporta 3 etapas secuenciales: PROYECTO, BORRADOR, SUSTENTACION.
  * Cada página comparte el mismo módulo; la vista se detecta por la presencia
  * de sus elementos raíz. Toda la presentación delegada en UI (js/ui.js).
  *
  * Depende de: js/api.js, js/ui.js, js/auth.js, js/document-viewer.js (detalle).
  */
 'use strict';
+
+/* ===================================================================== */
+/* Configuración centralizada de etapas                                  */
+/* ===================================================================== */
+
+const STAGES = {
+    PROYECTO: { order: 0, label: '1. Proyecto', fullLabel: 'Proyecto de Trabajo', days: 15, mode: 'observations', icon: 'file-edit' },
+    BORRADOR: { order: 1, label: '2. Borrador', fullLabel: 'Borrador de Tesis', days: 15, mode: 'observations', icon: 'book-open' },
+    SUSTENTACION: { order: 2, label: '3. Sustentación', fullLabel: 'Sustentación', days: 5, mode: 'rubric', icon: 'presentation' },
+};
+const STAGE_KEYS = Object.keys(STAGES);
+
+/** Lee la etapa activa de la URL o data-stage del body. */
+function getActiveStage() {
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = (params.get('stage') || '').trim().toUpperCase();
+    if (STAGES[fromUrl]) return fromUrl;
+    const fromAttr = (document.body.dataset.stage || '').trim().toUpperCase();
+    if (STAGES[fromAttr]) return fromAttr;
+    return null; // null = no stage filter (bandeja)
+}
 
 /** Estado local de la bandeja (usado por el buscador y el filtro). */
 const JuryState = { theses: [], filtered: [] };
@@ -16,9 +38,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Detección de vista
     if (document.getElementById('juradoThesesList')) initJuryList();
-    if (document.getElementById('thesisTitle'))       loadThesisDetail();
-    if (document.getElementById('evalExpId'))         initEvaluationView();
-    if (document.getElementById('aiReviewBtn'))       initAiReview();
+    if (document.getElementById('thesisTitle')) loadThesisDetail();
+    if (document.getElementById('evalExpId')) initEvaluationView();
+    if (document.getElementById('aiReviewBtn')) initAiReview();
 });
 
 /* ===================================================================== */
@@ -30,8 +52,10 @@ function initJuryList() {
 
     const search = document.getElementById('searchInput');
     const filter = document.getElementById('statusFilter');
+    const stageFilter = document.getElementById('stageFilter');
     if (search) search.addEventListener('input', applyJuryFilters);
     if (filter) filter.addEventListener('change', applyJuryFilters);
+    if (stageFilter) stageFilter.addEventListener('change', applyJuryFilters);
 }
 
 async function loadAssignedTheses() {
@@ -51,17 +75,19 @@ async function loadAssignedTheses() {
     applyJuryFilters();
 }
 
-/** Aplica el texto de búsqueda y el filtro de estado sobre la lista. */
+/** Aplica el texto de búsqueda, filtro de estado y filtro de etapa. */
 function applyJuryFilters() {
-    const term   = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+    const term = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
     const status = document.getElementById('statusFilter')?.value || '';
+    const stageF = (document.getElementById('stageFilter')?.value || '').toUpperCase();
 
     JuryState.filtered = JuryState.theses.filter(t => {
         const matchesTerm = !term
             || String(t.author || '').toLowerCase().includes(term)
-            || String(t.title  || '').toLowerCase().includes(term);
+            || String(t.title || '').toLowerCase().includes(term);
         const matchesStatus = !status || (t.status || 'EN_REVISION') === status;
-        return matchesTerm && matchesStatus;
+        const matchesStage = !stageF || (t.current_stage || 'PROYECTO') === stageF;
+        return matchesTerm && matchesStatus && matchesStage;
     });
 
     renderThesesTable(JuryState.filtered);
@@ -78,16 +104,18 @@ function renderThesesTable(list) {
         const hasFilters = JuryState.theses.length > 0;
         tbody.innerHTML = renderRowMessage(
             hasFilters ? 'Ningún expediente coincide con los filtros aplicados.'
-                       : 'No tiene expedientes pendientes de evaluación.'
+                : 'No tiene expedientes pendientes de evaluación.'
         );
         return;
     }
 
     tbody.innerHTML = list.map(t => {
-        const light  = UI.normalizeTrafficLight(t.traffic_light);
-        const dl     = UI.deadlineState(light.remaining_days, 15);
-        const code   = UI.expedientCode(t.id);
+        const light = UI.normalizeTrafficLight(t.traffic_light);
+        const stageCfg = STAGES[t.current_stage] || STAGES.PROYECTO;
+        const dl = UI.deadlineState(light.remaining_days, stageCfg.days);
+        const code = UI.expedientCode(t.id);
         const evalDone = ['APROBADO', 'OBSERVADO', 'RECHAZADO'].includes(t.my_evaluation_status);
+        const stageBadge = renderStageBadge(t.current_stage);
 
         return `
         <tr>
@@ -108,7 +136,8 @@ function renderThesesTable(list) {
                     ${UI.escapeHTML(t.title || 'Sin título registrado')}
                 </span>
             </td>
-            <td>${evalDone ? UI.statusBadge('REVISADO') : UI.statusBadge(t.status)}</td>
+            <td>${stageBadge}</td>
+            <td>${evalDone ? UI.statusBadge('REVISADO') : UI.statusBadge(t.stage_status || t.status)}</td>
             <td>
                 <div class="deadline-cell">
                     <span class="badge ${dl.badge}">
@@ -118,22 +147,22 @@ function renderThesesTable(list) {
                 </div>
             </td>
             <td class="col-actions">
-                <button type="button" onclick="openAiModalForThesis('${encodeURIComponent(t.id)}', '${UI.escapeAttr(t.title || '')}', '${UI.escapeAttr(t.author || '')}')"
+                <button type="button" onclick="openAiModalForThesis('${encodeURIComponent(t.id)}', '${UI.escapeAttr(t.title || '')}', '${UI.escapeAttr(t.author || '')}', '${UI.escapeAttr(t.current_stage || 'PROYECTO')}')"
                         class="btn btn-outline btn-sm !text-indigo-600 !border-indigo-200 hover:!bg-indigo-50 font-medium"
                         title="Revisar estructura y predicción con IA">
                     <i data-lucide="sparkles" width="14" height="14"></i>
-                    <span>Revisar con IA</span>
+                    <span>IA</span>
                 </button>
-                <a href="detalle.php?id=${encodeURIComponent(t.id)}" class="btn btn-outline btn-sm">
+                <a href="detalle.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(t.current_stage || 'PROYECTO')}" class="btn btn-outline btn-sm">
                     <i data-lucide="eye" width="14" height="14"></i>
                     <span>Detalle</span>
                 </a>
                 ${evalDone
-                    ? `<a href="evaluacion.php?id=${encodeURIComponent(t.id)}" class="btn btn-outline btn-sm">
+                ? `<a href="evaluacion.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(t.current_stage || 'PROYECTO')}" class="btn btn-outline btn-sm">
                          <i data-lucide="file-text" width="14" height="14"></i>
                          <span>Detalles</span>
                        </a>`
-                    : `<a href="evaluacion.php?id=${encodeURIComponent(t.id)}" class="btn btn-primary btn-sm">
+                : `<a href="evaluacion.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(t.current_stage || 'PROYECTO')}" class="btn btn-primary btn-sm">
                          <i data-lucide="edit-3" width="14" height="14"></i>
                          <span>Evaluar</span>
                        </a>`}
@@ -142,6 +171,14 @@ function renderThesesTable(list) {
     }).join('');
 
     UI.refreshIcons();
+}
+
+/** Badge visual para la etapa actual. */
+function renderStageBadge(stage) {
+    const cfg = STAGES[stage] || STAGES.PROYECTO;
+    const tones = { PROYECTO: 'badge-primary', BORRADOR: 'badge-warning', SUSTENTACION: 'badge-success' };
+    const tone = tones[stage] || 'badge-neutral';
+    return `<span class="badge ${tone}"><i data-lucide="${cfg.icon}" width="12" height="12"></i> ${UI.escapeHTML(cfg.label)}</span>`;
 }
 
 function updateJuryKpis() {
@@ -163,13 +200,13 @@ function updateJuryKpis() {
 /** Fila de tabla con un único mensaje centrado. */
 function renderRowMessage(message, tone) {
     const color = tone === 'danger' ? 'var(--c-red-600)' : 'var(--c-slate-400)';
-    return `<tr><td colspan="5" class="text-center" style="padding:2.5rem;color:${color}">
+    return `<tr><td colspan="6" class="text-center" style="padding:2.5rem;color:${color}">
                 ${UI.escapeHTML(message)}
             </td></tr>`;
 }
 
 /* ===================================================================== */
-/* Detalle del expediente                                                */
+/* Detalle del expediente (con pestañas de etapa)                        */
 /* ===================================================================== */
 
 async function loadThesisDetail() {
@@ -183,7 +220,8 @@ async function loadThesisDetail() {
         return;
     }
 
-    const thesis = await api.get(`/theses/${id}`);
+    const activeStage = getActiveStage() || 'PROYECTO';
+    const thesis = await api.get(`/theses/${id}?stage=${activeStage}`);
 
     if (!thesis || thesis.error || !thesis.title) {
         setText('thesisTitle', 'No se pudo cargar el expediente');
@@ -193,10 +231,36 @@ async function loadThesisDetail() {
 
     renderThesisHeader(thesis);
     renderThesisMeta(thesis);
+    renderStageTabs(thesis, activeStage);
     renderJuries(thesis.juries || []);
     await renderThesisDocument(thesis);
 
     UI.refreshIcons();
+}
+
+
+
+function renderStageTabs(thesis, activeStage) {
+    const container = document.getElementById('stageTabs');
+    if (!container) return;
+    const currentStage = thesis.current_stage || 'PROYECTO';
+    const currentOrder = STAGES[currentStage]?.order ?? 0;
+
+    container.innerHTML = STAGE_KEYS.map(key => {
+        const cfg = STAGES[key];
+        const isActive = key === activeStage;
+        const isFuture = cfg.order > currentOrder;
+        const isCompleted = cfg.order < currentOrder;
+        const cls = isActive ? 'stage-tab active' : isFuture ? 'stage-tab disabled' : 'stage-tab';
+        const icon = isCompleted ? 'check-circle-2' : cfg.icon;
+        const href = isFuture ? '#' : `detalle.php?id=${thesis.id}&stage=${key}`;
+
+        return `<a href="${href}" class="${cls}" ${isFuture ? 'onclick="return false" aria-disabled="true"' : ''}>
+                    <i data-lucide="${icon}" width="16" height="16"></i>
+                    <span>${UI.escapeHTML(cfg.fullLabel)}</span>
+                    ${isCompleted ? '<span class="badge badge-success" style="font-size:.6rem">✓</span>' : ''}
+                </a>`;
+    }).join('');
 }
 
 function renderThesisHeader(t) {
@@ -205,21 +269,25 @@ function renderThesisHeader(t) {
     setText('thesisAuthorName', t.author || 'No disponible');
     setText('thesisStudentCode', t.student_code || 'No disponible');
 
+    const stage = getActiveStage() || t.current_stage || 'PROYECTO';
     ['evalLinkHeader', 'evalLinkBtn'].forEach(elId => {
         const el = document.getElementById(elId);
-        if (el) el.href = `evaluacion.php?id=${encodeURIComponent(t.id)}`;
+        if (el) el.href = `evaluacion.php?id=${encodeURIComponent(t.id)}&stage=${stage}`;
     });
 }
 
 function renderThesisMeta(t) {
     const badge = document.getElementById('thesisStatusBadge');
-    if (badge) badge.innerHTML = UI.statusBadge(t.status);
+    if (badge) badge.innerHTML = UI.statusBadge(t.stage_status || t.status);
 
     setText('thesisSubmissionDate', UI.formatDateTime(t.submission_date));
 
-    // Plazo restante (15 días hábiles normativos)
+    const stage = getActiveStage() || t.current_stage || 'PROYECTO';
+    const stageCfg = STAGES[stage] || STAGES.PROYECTO;
+
+    // Plazo restante (dinámico por etapa)
     const light = UI.normalizeTrafficLight(t.traffic_light);
-    const dl = UI.deadlineState(light.remaining_days, 15);
+    const dl = UI.deadlineState(light.remaining_days, stageCfg.days);
 
     setText('thesisDeadlineText', dl.label);
 
@@ -229,6 +297,10 @@ function renderThesisMeta(t) {
         const fill = bar.querySelector('span');
         if (fill) fill.style.width = `${dl.progress}%`;
     }
+
+    // Mostrar etapa actual
+    const stageInfo = document.getElementById('thesisCurrentStage');
+    if (stageInfo) stageInfo.innerHTML = renderStageBadge(t.current_stage || 'PROYECTO');
 }
 
 function renderJuries(juries) {
@@ -249,18 +321,27 @@ function renderJuries(juries) {
             OBSERVADO: 'badge-warning'
         }[status] || 'badge-neutral';
 
+        const juryStatusBadge = j.status === 'ACEPTADO'
+            ? '<span class="badge badge-success shrink-0" title="Aceptación de participación registrada"><i data-lucide="check" width="10" height="10"></i> Aceptado</span>'
+            : (j.status === 'RECHAZADO'
+                ? '<span class="badge badge-danger shrink-0">Rechazado</span>'
+                : '<span class="badge badge-warning shrink-0" title="Pendiente de confirmar participación">Asignado</span>');
+
         return `
         <li class="list-item">
             <div class="row gap-2 min-w-0">
                 <i data-lucide="user-check" width="16" height="16" style="color:var(--c-slate-500);flex-shrink:0"></i>
                 <div class="min-w-0">
                     <p class="truncate text-xs font-bold" style="color:var(--c-slate-800)">
-                        ${UI.escapeHTML(j.teacher_name || 'Docente')}
+                        ${UI.escapeHTML(j.teacher_name || j.jury_name || 'Jurado no disponible')}
                     </p>
                     <span class="text-muted" style="font-size:.6875rem">${UI.escapeHTML(j.role || 'Jurado')}</span>
                 </div>
             </div>
-            <span class="badge ${tone} shrink-0">${UI.escapeHTML(status)}</span>
+            <div class="row gap-1.5 shrink-0 items-center">
+                ${juryStatusBadge}
+                <span class="badge ${tone}">${UI.escapeHTML(status)}</span>
+            </div>
         </li>`;
     }).join('');
 }
@@ -270,7 +351,7 @@ async function renderThesisDocument(t) {
     const doc = (t.documents && t.documents.length) ? t.documents[0] : null;
 
     const placeholder = document.getElementById('docPlaceholder');
-    const viewer      = document.getElementById('docViewer');
+    const viewer = document.getElementById('docViewer');
 
     if (!doc) {
         setText('docFileNameHeader', 'Sin documento registrado');
@@ -303,10 +384,10 @@ async function prepareDocumentLink(elementId, documentId, asDownload) {
     const el = document.getElementById(elementId);
     if (!el) return;
 
-let token = (typeof getCachedToken === 'function') ? getCachedToken() : null;
+    let token = (typeof getCachedToken === 'function') ? getCachedToken() : null;
     if (!token && typeof getApiToken === 'function') token = await getApiToken();
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    const suffix  = asDownload ? '?download=1' : '';
+    const suffix = asDownload ? '?download=1' : '';
 
     try {
         const res = await fetch(`${API_BASE_URL}/documents/file/${documentId}${suffix}`, { headers });
@@ -321,49 +402,93 @@ let token = (typeof getCachedToken === 'function') ? getCachedToken() : null;
 }
 
 /* ===================================================================== */
-/* Evaluación: datos + observaciones                                     */
+/* Evaluación: datos + observaciones / rúbrica                           */
 /* ===================================================================== */
 
 /** Estado de la vista de evaluación. */
-const EvaluationState = { thesisId: null, evaluation: null };
+const EvaluationState = { thesisId: null, evaluation: null, stage: null, signedReportId: null };
 
 async function initEvaluationView() {
-    const id = new URLSearchParams(window.location.search).get('id');
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('id');
+    const stage = (params.get('stage') || '').toUpperCase();
 
     if (!id) {
         UI.notify('Seleccione un expediente para evaluar.', 'error');
         return;
     }
     EvaluationState.thesisId = id;
+    EvaluationState.stage = STAGES[stage] ? stage : null;
 
     const thesis = await api.get(`/theses/${id}`);
     if (thesis && !thesis.error) {
         setText('evalExpId', UI.expedientCode(thesis.id));
         setText('evalAuthorName', thesis.author || 'No disponible');
 
+        // Mostrar la etapa en el encabezado
+        const resolvedStage = EvaluationState.stage || thesis.current_stage || 'PROYECTO';
+        EvaluationState.stage = resolvedStage;
+        const stageCfg = STAGES[resolvedStage] || STAGES.PROYECTO;
+
+        const stageLabel = document.getElementById('evalStageLabel');
+        if (stageLabel) stageLabel.innerHTML = renderStageBadge(resolvedStage);
+
+        const stageTitle = document.getElementById('evalStageTitle');
+        if (stageTitle) stageTitle.textContent = `Dictamen — ${stageCfg.fullLabel}`;
+
         const docLink = document.getElementById('evalDocLink');
-        if (docLink) docLink.href = `detalle.php?id=${encodeURIComponent(thesis.id)}`;
+        if (docLink) docLink.href = `detalle.php?id=${encodeURIComponent(thesis.id)}&stage=${resolvedStage}`;
+
+        // Adaptar interfaz según etapa
+        adaptEvaluationUI(resolvedStage, thesis);
     }
 
-    await resolvePendingEvaluation(id);
+    const resolvedStage = EvaluationState.stage || 'PROYECTO';
+    await resolvePendingEvaluation(id, resolvedStage);
+    await loadExistingSignedReport(resolvedStage);
 
     document.getElementById('addObsBtn')?.addEventListener('click', addObservation);
     document.getElementById('obsInput')?.addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); addObservation(); }
     });
     document.getElementById('btnSubmitEval')?.addEventListener('click', submitDictamen);
+    document.getElementById('signedReportFile')?.addEventListener('change', uploadSignedStageReport);
 
     UI.refreshIcons();
 }
 
+/** Adapta la interfaz según la etapa: observaciones vs rúbrica para SUSTENTACION. */
+function adaptEvaluationUI(stage, thesis) {
+    const obsPanel = document.getElementById('observationsPanel');
+    const rubricPanel = document.getElementById('rubricPanel');
+    const stageCfg = STAGES[stage] || STAGES.PROYECTO;
+
+    if (stageCfg.mode === 'rubric') {
+        // Sustentación: mostrar rúbrica, ocultar observaciones
+        if (obsPanel) obsPanel.classList.add('hidden');
+        if (rubricPanel) rubricPanel.classList.remove('hidden');
+    } else {
+        // Proyecto/Borrador: mostrar observaciones, ocultar rúbrica
+        if (obsPanel) obsPanel.classList.remove('hidden');
+        if (rubricPanel) rubricPanel.classList.add('hidden');
+    }
+
+    // Modo lectura si la etapa ya fue superada
+    const currentStage = thesis?.current_stage || 'PROYECTO';
+    const currentOrder = STAGES[currentStage]?.order ?? 0;
+    const evalOrder = STAGES[stage]?.order ?? 0;
+    if (evalOrder < currentOrder) {
+        UI.notify('Esta etapa ya fue completada. Visualización en modo lectura.', 'info');
+        disableEvaluationForm(true);
+    }
+}
+
 /**
- * Obtiene la evaluación DEL DOCENTE AUTENTICADO para este expediente.
- * Se consulta el endpoint propio (/evaluations/my/...) en lugar de tomar
- * cualquier evaluación pendiente de la tesis: varios jurados pueden tener
- * evaluaciones simultáneas y sólo una pertenece al usuario en sesión.
+ * Obtiene la evaluación del jurado autenticado para la etapa indicada.
  */
-async function resolvePendingEvaluation(thesisId) {
-    const evaluation = await api.get(`/evaluations/my/thesis/${thesisId}`);
+async function resolvePendingEvaluation(thesisId, stage) {
+    const stageParam = stage ? `?stage=${stage}` : '';
+    const evaluation = await api.get(`/evaluations/my/thesis/${thesisId}${stageParam}`);
 
     if (!evaluation || evaluation.error || !evaluation.id) {
         const message = (evaluation && evaluation.error)
@@ -374,9 +499,6 @@ async function resolvePendingEvaluation(thesisId) {
         return;
     }
 
-    // Criterio de cierre: la evaluación tiene fecha de finalización.
-    // OJO: 'OBSERVADO' es también el estado intermedio que adopta la evaluación
-    // al registrar una observación, por lo que NO indica dictamen finalizado.
     const isClosed = !!evaluation.completed_date
         || evaluation.status === 'APROBADO'
         || evaluation.status === 'RECHAZADO';
@@ -384,6 +506,17 @@ async function resolvePendingEvaluation(thesisId) {
     EvaluationState.evaluation = evaluation;
     await loadObservations(evaluation.id);
     rotateObservationInput(evaluation.status);
+
+    // Cargar rúbrica si existe
+    if (evaluation.rubric_dominio != null || evaluation.rubric_metodologia != null || evaluation.rubric_defensa != null) {
+        loadRubricValues(evaluation);
+    }
+
+    // Cargar comentarios
+    const commentsEl = document.getElementById('comments');
+    if (commentsEl && evaluation.comments) {
+        commentsEl.value = evaluation.comments;
+    }
 
     if (isClosed) {
         UI.notify('Esta evaluación ya fue dictaminada y no admite cambios.', 'info');
@@ -395,6 +528,19 @@ async function resolvePendingEvaluation(thesisId) {
     markCurrentDictamen(evaluation.status);
 }
 
+/** Carga valores de rúbrica en los inputs. */
+function loadRubricValues(evaluation) {
+    const fields = ['rubric_dominio', 'rubric_metodologia', 'rubric_defensa'];
+    fields.forEach(f => {
+        const el = document.getElementById(f);
+        if (el && evaluation[f] != null) el.value = evaluation[f];
+    });
+    const total = document.getElementById('rubric_total');
+    if (total && evaluation.rubric_total != null) {
+        total.textContent = evaluation.rubric_total.toFixed(1);
+    }
+}
+
 /** Preselecciona el radio que corresponde al estado actual de la evaluación. */
 function markCurrentDictamen(status) {
     if (status == null) return;
@@ -403,10 +549,6 @@ function markCurrentDictamen(status) {
     if (radio) radio.checked = true;
 }
 
-/**
- * Ajusta la preselección del dictamen según haya o no observaciones:
- * con observaciones registradas lo coherente es partir de "OBSERVADO".
- */
 function rotateObservationInput(status) {
     const list = document.getElementById('obsList');
     const hasObservations = !!list && list.children.length > 0;
@@ -420,6 +562,10 @@ function disableEvaluationForm(disabled) {
     if (button) button.disabled = disabled;
     const add = document.getElementById('addObsBtn');
     if (add) add.disabled = disabled;
+    // Disable rubric inputs too
+    document.querySelectorAll('.rubric-input').forEach(el => { el.disabled = disabled; });
+    const comments = document.getElementById('comments');
+    if (comments) comments.disabled = disabled;
 }
 
 /** Carga las observaciones ya registradas en el backend. */
@@ -533,6 +679,55 @@ function refreshObservationsState() {
 /* Envío del dictamen                                                    */
 /* ===================================================================== */
 
+async function loadExistingSignedReport(stage) {
+    const docs = await api.get(`/documents/thesis/${encodeURIComponent(EvaluationState.thesisId)}`);
+    if (!Array.isArray(docs)) return;
+    const tag = `jurado ${EvaluationState.evaluation?.jury_id} ${stage}`.toLowerCase();
+    const report = docs.find(d => String(d.type || '').toUpperCase() === 'INFORME_JURADO'
+        && String(d.file_name || d.name || '').toLowerCase().includes(tag));
+    if (report) {
+        EvaluationState.signedReportId = report.id;
+        const status = document.getElementById('signedReportStatus');
+        if (status) status.textContent = `PDF firmado adjunto: ${report.file_name || report.name}`;
+    }
+}
+
+async function uploadSignedStageReport() {
+    const fileInput = document.getElementById('signedReportFile');
+    const status = document.getElementById('signedReportStatus');
+    const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+    if (!file) return;
+    if (!/\.pdf$/i.test(file.name) || file.type && file.type !== 'application/pdf') {
+        UI.notify('El informe firmado debe ser un archivo PDF.', 'error');
+        fileInput.value = '';
+        return;
+    }
+    if (!EvaluationState.evaluation || !EvaluationState.stage) {
+        UI.notify('No se pudo determinar la evaluación o la etapa actual.', 'error');
+        fileInput.value = '';
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('thesis_id', EvaluationState.thesisId);
+    formData.append('name', file.name);
+    formData.append('type', 'INFORME_JURADO');
+    formData.append('stage', EvaluationState.stage);
+
+    const button = fileInput;
+    UI.setLoading(button, true, 'Subiendo PDF…');
+    const response = await api.request('/documents/upload', { method: 'POST', body: formData });
+    UI.setLoading(button, false);
+    if (!response || response.error || !response.document) {
+        UI.notify((response && response.error) || 'No se pudo subir el informe firmado.', 'error');
+        return;
+    }
+    EvaluationState.signedReportId = response.document.id;
+    if (status) status.textContent = `PDF firmado adjunto: ${response.document.name}`;
+    UI.notify('Informe PDF firmado enviado a Secretaría.', 'success');
+}
+
 async function submitDictamen() {
     const selected = document.querySelector('input[name="result"]:checked');
     if (!selected) {
@@ -546,17 +741,47 @@ async function submitDictamen() {
     }
 
     const result = selected.value;
+    const stage = EvaluationState.stage || 'PROYECTO';
+    const stageCfg = STAGES[stage] || STAGES.PROYECTO;
     const confirmed = window.confirm(
-        `¿Confirma registrar el dictamen como "${result}"?\nEsta acción no se puede deshacer.`
+        `¿Confirma registrar el dictamen como "${result}" para la etapa "${stageCfg.fullLabel}"?\nEsta acción no se puede deshacer.`
     );
     if (!confirmed) return;
 
     const button = document.getElementById('btnSubmitEval');
+    if (result !== 'OBSERVADO' && !EvaluationState.signedReportId) {
+        UI.notify('Adjunte el informe PDF firmado antes de aprobar o rechazar la etapa.', 'error');
+        document.getElementById('signedReportFile')?.focus();
+        return;
+    }
     UI.setLoading(button, true, 'Enviando dictamen…');
+
+    const payload = {
+        result,
+        ...(EvaluationState.signedReportId ? { signed_report_id: EvaluationState.signedReportId } : {})
+    };
+
+    // Comentarios
+    const commentsEl = document.getElementById('comments');
+    if (commentsEl && commentsEl.value.trim()) {
+        payload.comments = commentsEl.value.trim();
+    }
+
+    // Rúbrica para SUSTENTACION
+    if (stage === 'SUSTENTACION') {
+        const rubric = {};
+        const dominio = document.getElementById('rubric_dominio');
+        const metodo = document.getElementById('rubric_metodologia');
+        const defensa = document.getElementById('rubric_defensa');
+        if (dominio && dominio.value) rubric.dominio = Number(dominio.value);
+        if (metodo && metodo.value) rubric.metodologia = Number(metodo.value);
+        if (defensa && defensa.value) rubric.defensa = Number(defensa.value);
+        if (Object.keys(rubric).length > 0) payload.rubric = rubric;
+    }
 
     const response = await api.post(
         `/evaluations/${EvaluationState.evaluation.id}/complete`,
-        { result }
+        payload
     );
 
     UI.setLoading(button, false);
@@ -566,15 +791,14 @@ async function submitDictamen() {
         return;
     }
 
-    UI.notify(`Dictamen "${result}" registrado exitosamente.`, 'success');
+    UI.notify(`Dictamen "${result}" registrado exitosamente para ${stageCfg.fullLabel}.`, 'success');
 
-    // Vuelve a la bandeja mostrando el resultado antes de redirigir.
     disableEvaluationForm(true);
     setTimeout(() => { window.location.href = 'listado.php'; }, 1200);
 }
 
 /* ===================================================================== */
-/* Revisión con IA (sugerencia para el jurado / docente)                 */
+/* Revisión con IA (sugerencia para el jurado)                            */
 /* ===================================================================== */
 
 function initAiReview() {
@@ -588,7 +812,8 @@ function initAiReview() {
     }
 }
 
-window.openAiModalForThesis = async function(thesisId, thesisTitle, authorName) {
+window.openAiModalForThesis = async function (thesisId, thesisTitle, authorName, stage) {
+    stage = stage || 'BORRADOR';
     const modal = document.getElementById('aiReviewModal');
     const modalTitle = document.getElementById('aiModalTitle');
     const modalSubtitle = document.getElementById('aiModalSubtitle');
@@ -596,17 +821,18 @@ window.openAiModalForThesis = async function(thesisId, thesisTitle, authorName) 
     const footerActions = document.getElementById('aiModalFooterActions');
 
     if (!modal || !modalBody) {
-        window.location.href = `detalle.php?id=${encodeURIComponent(thesisId)}&review_ia=1`;
+        window.location.href = `detalle.php?id=${encodeURIComponent(thesisId)}&review_ia=1&stage=${stage}`;
         return;
     }
 
     modal.classList.remove('hidden');
+    const stageCfg = STAGES[stage] || STAGES.BORRADOR;
     if (modalTitle) {
         const cleanTitle = thesisTitle ? `"${thesisTitle.length > 50 ? thesisTitle.slice(0, 50) + '…' : thesisTitle}"` : 'Expediente';
         modalTitle.textContent = `Revisión con IA: ${cleanTitle}`;
     }
     if (modalSubtitle) {
-        modalSubtitle.textContent = `Tesista: ${authorName || 'No especificado'} · Análisis de estructura, similitud y predicción`;
+        modalSubtitle.textContent = `Tesista: ${authorName || 'No especificado'} · Etapa: ${stageCfg.fullLabel} · Análisis de estructura, similitud y predicción`;
     }
 
     modalBody.innerHTML = `
@@ -618,11 +844,11 @@ window.openAiModalForThesis = async function(thesisId, thesisTitle, authorName) 
 
     if (footerActions) {
         footerActions.innerHTML = `
-            <a href="detalle.php?id=${encodeURIComponent(thesisId)}" class="btn btn-outline btn-sm">
+            <a href="detalle.php?id=${encodeURIComponent(thesisId)}&stage=${stage}" class="btn btn-outline btn-sm">
                 <i data-lucide="eye" width="14" height="14"></i>
                 <span>Ver expediente</span>
             </a>
-            <a href="evaluacion.php?id=${encodeURIComponent(thesisId)}" class="btn btn-primary btn-sm">
+            <a href="evaluacion.php?id=${encodeURIComponent(thesisId)}&stage=${stage}" class="btn btn-primary btn-sm">
                 <i data-lucide="edit-3" width="14" height="14"></i>
                 <span>Evaluar</span>
             </a>
@@ -631,7 +857,7 @@ window.openAiModalForThesis = async function(thesisId, thesisTitle, authorName) 
     UI.refreshIcons();
 
     try {
-        const report = await api.post(`/ai/review/${encodeURIComponent(thesisId)}`, {});
+        const report = await api.post(`/ai/review/${encodeURIComponent(thesisId)}?stage=${stage}`, {});
         if (!report || report.error) {
             modalBody.innerHTML = `
                 <div class="alert alert-danger">
@@ -658,20 +884,22 @@ window.openAiModalForThesis = async function(thesisId, thesisTitle, authorName) 
     }
 };
 
-window.closeAiModal = function() {
+window.closeAiModal = function () {
     const modal = document.getElementById('aiReviewModal');
     if (modal) modal.classList.add('hidden');
 };
 
 async function runAiReview() {
-    const id = new URLSearchParams(window.location.search).get('id');
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('id');
+    const stage = (params.get('stage') || getActiveStage() || 'BORRADOR').toUpperCase();
     if (!id) {
         UI.notify('Seleccione un expediente para revisar con IA.', 'error');
         return;
     }
 
-    const btn     = document.getElementById('aiReviewBtn');
-    const panel   = document.getElementById('aiReviewPanel');
+    const btn = document.getElementById('aiReviewBtn');
+    const panel = document.getElementById('aiReviewPanel');
     const results = document.getElementById('aiReviewResults');
     if (!results) return;
 
@@ -684,7 +912,7 @@ async function runAiReview() {
         </div>`;
     if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
-    const report = await api.post(`/ai/review/${encodeURIComponent(id)}`, {});
+    const report = await api.post(`/ai/review/${encodeURIComponent(id)}?stage=${stage}`, {});
 
     if (btn) UI.setLoading(btn, false);
 
@@ -710,6 +938,31 @@ function renderAiReview(r) {
             <i data-lucide="alert-triangle" width="16" height="16"></i>
             <p>${UI.escapeHTML(w)}</p>
         </div>`).join('');
+
+    // Stage-specific analysis
+    let stageBlock = '';
+    if (r.stage_analysis) {
+        const sa = r.stage_analysis;
+        if (sa.suggested_questions && sa.suggested_questions.length > 0) {
+            stageBlock = `
+            <div style="margin-top:1rem">
+                <div class="section-title" style="font-size:.8125rem;margin-bottom:.5rem">
+                    <i data-lucide="message-circle-question" width="15" height="15"></i>
+                    Preguntas sugeridas para la defensa
+                </div>
+                <ol class="stack-xs" style="padding-left:1.25rem">
+                    ${sa.suggested_questions.map(q => `<li style="font-size:.8125rem">${UI.escapeHTML(q)}</li>`).join('')}
+                </ol>
+            </div>`;
+        }
+        if (sa.tip) {
+            stageBlock += `
+            <div class="alert alert-info" style="margin-top:.75rem">
+                <i data-lucide="lightbulb" width="16" height="16"></i>
+                <p>${UI.escapeHTML(sa.tip)}</p>
+            </div>`;
+        }
+    }
 
     // Estructura académica
     let structure = '<p class="text-muted" style="font-size:.8125rem">No se pudo evaluar la estructura.</p>';
@@ -747,7 +1000,7 @@ function renderAiReview(r) {
     // Similitud
     const sim = r.similarity || { matches: [], max_percent: 0, label: 'Baja' };
     const simTone = sim.label === 'Alta' ? 'badge-danger'
-                  : sim.label === 'Media' ? 'badge-warning' : 'badge-success';
+        : sim.label === 'Media' ? 'badge-warning' : 'badge-success';
     const matches = (sim.matches || []).filter(m => m.similarity_percent > 0).map(m => `
         <li class="row-between" style="font-size:.8125rem">
             <span class="truncate" style="max-width:16rem" title="${UI.escapeAttr(m.title)}">
@@ -775,7 +1028,11 @@ function renderAiReview(r) {
         </span>`).join('') ||
         '<span class="text-muted" style="font-size:.75rem">Sin palabras clave.</span>';
 
+    // Stage badge
+    const stageBadge = r.stage ? renderStageBadge(r.stage) : '';
+
     return `
+        ${stageBadge ? `<div style="margin-bottom:.75rem">${stageBadge}</div>` : ''}
         ${warnings}
         <div class="grid grid-2" style="gap:1rem">
             <div>
@@ -816,6 +1073,7 @@ function renderAiReview(r) {
                 </div>
             </div>
         </div>
+        ${stageBlock}
         <div style="margin-top:1rem">
             <div class="section-title" style="font-size:.8125rem;margin-bottom:.5rem">
                 <i data-lucide="tags" width="15" height="15"></i>
@@ -828,6 +1086,8 @@ function renderAiReview(r) {
             es una sugerencia y no reemplaza la revisión del jurado.
         </p>`;
 }
+
+
 
 /* ===================================================================== */
 /* Utilidades locales                                                    */

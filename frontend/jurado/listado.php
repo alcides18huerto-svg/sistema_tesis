@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $page_title  = "Bandeja de Evaluación";
 $module_name = "Portal del Jurado Evaluador";
 
@@ -19,7 +19,7 @@ include '../includes/sidebar.php';
                     <h1 class="page-title">Tesis asignadas para evaluación</h1>
                     <p class="page-subtitle">
                         Revise, analice y dictamine los expedientes que le fueron asignados.
-                        El plazo normativo máximo es de <strong>15 días hábiles</strong>.
+                        Cada expediente pasa por <strong>3 etapas</strong>: Proyecto → Borrador → Sustentación.
                     </p>
                 </div>
                 <div class="row gap-2 shrink-0">
@@ -75,6 +75,12 @@ include '../includes/sidebar.php';
                                    placeholder="Buscar por tesista o título…"
                                    style="min-width:14rem" aria-label="Buscar expedientes">
                         </div>
+                        <select id="stageFilter" class="select" style="width:auto" aria-label="Filtrar por etapa">
+                            <option value="">Todas las etapas</option>
+                            <option value="PROYECTO">1. Proyecto</option>
+                            <option value="BORRADOR">2. Borrador</option>
+                            <option value="SUSTENTACION">3. Sustentación</option>
+                        </select>
                         <select id="statusFilter" class="select" style="width:auto" aria-label="Filtrar por estado">
                             <option value="">Todos los estados</option>
                             <option value="EN_REVISION">En revisión</option>
@@ -91,6 +97,7 @@ include '../includes/sidebar.php';
                             <tr>
                                 <th>Tesista</th>
                                 <th>Expediente / Título</th>
+                                <th>Etapa</th>
                                 <th>Estado</th>
                                 <th>Plazo restante</th>
                                 <th class="col-actions">Acciones</th>
@@ -98,7 +105,7 @@ include '../includes/sidebar.php';
                         </thead>
                         <tbody id="juradoThesesList">
                             <tr>
-                                <td colspan="5" class="text-center text-muted" style="padding:2rem">
+                                <td colspan="6" class="text-center text-muted" style="padding:2rem">
                                     <span class="spinner"></span> Cargando expedientes asignados…
                                 </td>
                             </tr>
@@ -107,7 +114,7 @@ include '../includes/sidebar.php';
                 </div>
             </section>
 
-            <!-- Modal de Revisión Rápida con IA para Jurado/Docente -->
+            <!-- Modal de Revisión Rápida con IA para jurados -->
             <div id="aiReviewModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
                 <div class="modal-panel max-w-3xl w-full max-h-[92vh] flex flex-col bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
                     <div class="modal-header bg-gradient-to-r from-indigo-50 via-white to-slate-50 px-6 py-4 border-b border-slate-200 flex items-center justify-between">
