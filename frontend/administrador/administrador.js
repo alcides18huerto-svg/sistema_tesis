@@ -621,9 +621,8 @@ function roleTone(role) {
     return {
         ADMINISTRADOR: 'badge-danger',
         SECRETARIA: 'badge-success',
-        DOCENTE: 'badge-primary',
         JURADO: 'badge-primary',
-        ESTUDIANTE: 'badge-neutral'
+        TESISTA: 'badge-neutral'
     }[role] || 'badge-neutral';
 }
 

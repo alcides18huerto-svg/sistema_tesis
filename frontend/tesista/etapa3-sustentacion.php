@@ -119,6 +119,20 @@ include '../includes/sidebar.php';
                 <!-- Se renderiza con JS -->
             </div>
 
+            <!-- Checklist de documentos requeridos -->
+            <section id="e3ChecklistSection" class="card card-pad">
+                <div class="card-header">
+                    <div class="section-title">
+                        <i data-lucide="list-checks" class="w-4 h-4 text-slate-500"></i>
+                        Documentos requeridos
+                    </div>
+                    <span id="e3ChecklistCount" class="text-[11px] font-medium text-slate-400"></span>
+                </div>
+                <div class="card-body">
+                    <ul id="e3ChecklistList" class="stack-sm"></ul>
+                </div>
+            </section>
+
             <!-- Documentos presentados -->
             <section id="e3DocsSection" class="hidden card card-pad">
                 <div class="card-header">
@@ -238,6 +252,7 @@ include '../includes/sidebar.php';
     <script src="../js/api.js?v=2026111001"></script>
     <script src="../js/auth.js?v=2026111001"></script>
     <script src="../js/ui.js?v=2026111001"></script>
+    <script src="../js/checklist.js?v=2026111001"></script>
     <script src="etapa3-sustentacion.js?v=2026111001"></script>
     <script>
     document.addEventListener('DOMContentLoaded', () => {

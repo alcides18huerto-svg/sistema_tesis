@@ -14,8 +14,8 @@
 INSERT INTO roles (id, name, description) VALUES
 (1, 'ADMINISTRADOR', 'Administrador general del sistema con acceso total'),
 (2, 'SECRETARIA', 'Secretaría académica responsable de expedientes y jurados'),
-(3, 'DOCENTE', 'Docente ordinario o contratado que actúa como jurado/asesor'),
-(4, 'ESTUDIANTE', 'Tesista o egresado que registra y sustenta su tesis')
+(3, 'JURADO', 'Docente ordinario o contratado que actúa como jurado/asesor'),
+(4, 'TESISTA', 'Tesista o egresado que registra y sustenta su tesis')
 ON CONFLICT (id) DO NOTHING;
 
 -- 2. Única cuenta inicial: Administrador

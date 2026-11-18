@@ -44,9 +44,15 @@ class Config:
     if _sqlite_db:
         SQLALCHEMY_DATABASE_URI = _sqlite_db
     else:
-        SQLALCHEMY_DATABASE_URI = (
-            f"postgresql+psycopg2://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-        )
+        if DB_HOST.startswith('/'):
+            # Socket Unix con peer auth: no se usa contraseña
+            SQLALCHEMY_DATABASE_URI = (
+                f"postgresql+psycopg2://{DB_USER}@/{DB_NAME}?host={DB_HOST}"
+            )
+        else:
+            SQLALCHEMY_DATABASE_URI = (
+                f"postgresql+psycopg2://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+            )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     # JWT: solo por header Authorization (nunca query string / cookies)

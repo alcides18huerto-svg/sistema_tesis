@@ -38,7 +38,7 @@ include '../includes/sidebar.php';
 
                     <div class="row gap-2 row-wrap">
                         <input type="search" id="expSearch" class="input"
-                               placeholder="Buscar por tesista, código o título…"
+                               placeholder="Buscar por ID institucional, nombre, código o título…"
                                style="min-width:15rem" aria-label="Buscar expedientes">
                         <select id="expStatusFilter" class="select" style="width:auto" aria-label="Filtrar por estado">
                             <option value="">Todos los estados</option>

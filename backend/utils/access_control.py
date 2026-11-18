@@ -8,8 +8,8 @@ from backend.models.document import Document
 from backend.utils.constants import (
     ROLE_ADMIN,
     ROLE_SECRETARIA,
-    ROLE_DOCENTE,
-    ROLE_ESTUDIANTE,
+    ROLE_JURADO,
+    ROLE_TESISTA,
 )
 
 STAFF_ROLES = (ROLE_ADMIN, ROLE_SECRETARIA)
@@ -33,10 +33,10 @@ def can_access_thesis(user, role: str | None, thesis: Thesis | None) -> bool:
         return False
     if user_is_staff(role):
         return True
-    if role == ROLE_ESTUDIANTE:
+    if role == ROLE_TESISTA:
         student = get_student_by_user(user.id)
         return bool(student and thesis.student_id == student.id)
-    if role in (ROLE_DOCENTE, 'JURADO'):
+    if role in (ROLE_JURADO, 'JURADO'):
         teacher = get_teacher_by_user(user.id)
         if not teacher:
             return False
@@ -82,10 +82,10 @@ def can_access_evaluation(user, role: str | None, evaluation: Evaluation | None)
         return False
     if user_is_staff(role):
         return True
-    if role == ROLE_DOCENTE:
+    if role == ROLE_JURADO:
         teacher = get_teacher_by_user(user.id)
         return bool(teacher and jury.teacher_id == teacher.id)
-    if role == ROLE_ESTUDIANTE:
+    if role == ROLE_TESISTA:
         thesis = Thesis.query.get(jury.thesis_id)
         return can_access_thesis(user, role, thesis)
     return False
@@ -97,7 +97,7 @@ def can_modify_observation(user, role: str | None, observation) -> bool:
         return False
     if user_is_staff(role):
         return True
-    if role == ROLE_DOCENTE:
+    if role == ROLE_JURADO:
         evaluation = Evaluation.query.get(observation.evaluation_id)
         if not evaluation:
             return False
@@ -113,7 +113,7 @@ def can_manage_jury(user, role: str | None, jury: Jury | None) -> bool:
         return False
     if user_is_staff(role):
         return True
-    if role == ROLE_DOCENTE:
+    if role == ROLE_JURADO:
         teacher = get_teacher_by_user(user.id)
         return bool(teacher and jury.teacher_id == teacher.id)
     return False

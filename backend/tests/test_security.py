@@ -27,7 +27,7 @@ from backend.models.thesis import Thesis  # noqa: E402
 from backend.models.document import Document  # noqa: E402
 from backend.models.jury import Jury  # noqa: E402
 
-BASE_ROLES = ('ADMINISTRADOR', 'SECRETARIA', 'DOCENTE', 'ESTUDIANTE')
+BASE_ROLES = ('ADMINISTRADOR', 'SECRETARIA', 'JURADO', 'TESISTA')
 PASSWORD = 'Passw0rd123'
 
 
@@ -184,7 +184,7 @@ class TestApiSecurity(TestBase):
 
     def test_login_success_returns_token(self):
         student = self.make_student(
-            self.make_user('alumno@unheval.edu.pe', 'ESTUDIANTE'),
+            self.make_user('alumno@unheval.edu.pe', 'TESISTA'),
             '20205555',
         )
         db.session.commit()
@@ -196,28 +196,28 @@ class TestApiSecurity(TestBase):
         body = resp.get_json()
         self.assertIn('token', body)
         self.assertEqual(body['user']['id'], student.user_id)
-        self.assertEqual(body['user']['role'], 'ESTUDIANTE')
+        self.assertEqual(body['user']['role'], 'TESISTA')
 
     def test_disabled_user_token_rejected(self):
         student = self.make_student(
-            self.make_user('inactivo@unheval.edu.pe', 'ESTUDIANTE', active=False),
+            self.make_user('inactivo@unheval.edu.pe', 'TESISTA', active=False),
             '20206666',
         )
         db.session.commit()
-        token = self.token_for(student.user, 'ESTUDIANTE')
+        token = self.token_for(student.user, 'TESISTA')
         resp = self.client.get('/api/auth/me', headers=_auth(token))
         self.assertEqual(resp.status_code, 401)
 
     def test_roles_claim_stale_is_ignored(self):
         """Un JWT con claim role=ADMINISTRADOR no otorga privilegios si en BD es estudiante."""
         student = self.make_student(
-            self.make_user('falso-admin@unheval.edu.pe', 'ESTUDIANTE'),
+            self.make_user('falso-admin@unheval.edu.pe', 'TESISTA'),
             '20207777',
         )
         db.session.commit()
         token = self.token_for(student.user, 'ADMINISTRADOR', {'role': 'ADMINISTRADOR'})
         # Se envía el archivo para que la única barrera posible sea el rol:
-        # ESTUDIANTE solo puede subir documentos a sus propias tesis.
+        # TESISTA solo puede subir documentos a sus propias tesis.
         resp = self.client.post(
             '/api/documents/upload',
             data={
@@ -233,11 +233,11 @@ class TestApiSecurity(TestBase):
 
     def test_not_found_is_generic(self):
         student = self.make_student(
-            self.make_user('owner@unheval.edu.pe', 'ESTUDIANTE'),
+            self.make_user('owner@unheval.edu.pe', 'TESISTA'),
             '20208888',
         )
         db.session.commit()
-        token = self.token_for(student.user, 'ESTUDIANTE')
+        token = self.token_for(student.user, 'TESISTA')
         resp = self.client.get('/api/theses/99999999', headers=_auth(token))
         self.assertEqual(resp.status_code, 404)
 
@@ -247,32 +247,32 @@ class TestAuthorizationMatrix(TestBase):
 
     def setUp(self):
         super().setUp()
-        self.owner_user = self.make_user('owner@unheval.edu.pe', 'ESTUDIANTE')
+        self.owner_user = self.make_user('owner@unheval.edu.pe', 'TESISTA')
         self.owner = self.make_student(self.owner_user, '20201111')
-        self.intruder_user = self.make_user('intruso@unheval.edu.pe', 'ESTUDIANTE')
+        self.intruder_user = self.make_user('intruso@unheval.edu.pe', 'TESISTA')
         self.intruder = self.make_student(self.intruder_user, '20202222')
         self.staff_user = self.make_user('sec@unheval.edu.pe', 'SECRETARIA')
-        self.teacher_user = self.make_user('docente@unheval.edu.pe', 'DOCENTE')
+        self.teacher_user = self.make_user('docente@unheval.edu.pe', 'JURADO')
         self._teacher = self.make_teacher(self.teacher_user)
         # Terna completa segun la regla de categorias: 3 principales + auxiliar + auditor.
         self._principals = [self._teacher] + [
-            self.make_teacher(self.make_user(f'principal{i}@unheval.edu.pe', 'DOCENTE'))
+            self.make_teacher(self.make_user(f'principal{i}@unheval.edu.pe', 'JURADO'))
             for i in (2, 3)
         ]
         self._auxiliar = self.make_teacher(
-            self.make_user('auxiliar@unheval.edu.pe', 'DOCENTE'), category='AUXILIAR'
+            self.make_user('auxiliar@unheval.edu.pe', 'JURADO'), category='AUXILIAR'
         )
         self._auditor = self.make_teacher(
-            self.make_user('auditor@unheval.edu.pe', 'DOCENTE'), category='AUDITOR'
+            self.make_user('auditor@unheval.edu.pe', 'JURADO'), category='AUDITOR'
         )
         self.thesis = self.make_thesis(self.owner)
         self.document = self.make_document(self.thesis)
         db.session.commit()
 
-        self.owner_token = self.token_for(self.owner_user, 'ESTUDIANTE')
-        self.intruder_token = self.token_for(self.intruder_user, 'ESTUDIANTE')
+        self.owner_token = self.token_for(self.owner_user, 'TESISTA')
+        self.intruder_token = self.token_for(self.intruder_user, 'TESISTA')
         self.staff_token = self.token_for(self.staff_user, 'SECRETARIA')
-        self.teacher_token = self.token_for(self.teacher_user, 'DOCENTE')
+        self.teacher_token = self.token_for(self.teacher_user, 'JURADO')
 
     def test_owner_can_read_own_thesis(self):
         resp = self.client.get(f'/api/theses/{self.thesis.id}',
@@ -441,7 +441,7 @@ class TestDocumentValidation(TestBase):
         super().setUp()
         self.staff_user = self.make_user('sec2@unheval.edu.pe', 'SECRETARIA')
         student = self.make_student(
-            self.make_user('ow2@unheval.edu.pe', 'ESTUDIANTE'),
+            self.make_user('ow2@unheval.edu.pe', 'TESISTA'),
             '20203333',
         )
         self.thesis = self.make_thesis(student)
@@ -514,7 +514,7 @@ class TestLoginRateLimit(unittest.TestCase):
         with app.app_context():
             db.drop_all()
             db.create_all()
-            role = Role(name='ESTUDIANTE', description='x')
+            role = Role(name='TESISTA', description='x')
             db.session.add(role)
             db.session.flush()
             user = User(

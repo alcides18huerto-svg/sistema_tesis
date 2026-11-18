@@ -8,7 +8,7 @@
 
 const Etapa3Sustentacion = (() => {
     let thesisId = null;
-    let role = 'ESTUDIANTE';
+    let role = 'TESISTA';
     let thesis = null;
     let stage3 = null;
 
@@ -37,7 +37,7 @@ const Etapa3Sustentacion = (() => {
 
     async function init() {
         const session = UI.session();
-        role = (session && session.role) ? session.role : 'ESTUDIANTE';
+        role = (session && session.role) ? session.role : 'TESISTA';
 
         const flow = await api.get('/stages/my/flow');
         if (flow.error) {
@@ -57,6 +57,7 @@ const Etapa3Sustentacion = (() => {
         renderSteps();
         renderActionPanel();
         renderDocuments();
+        renderChecklist();
         renderProgramacion();
         renderJurado();
         renderCalificacion();
@@ -86,6 +87,7 @@ const Etapa3Sustentacion = (() => {
         renderSteps();
         renderActionPanel();
         renderDocuments();
+        renderChecklist();
         renderProgramacion();
         renderJurado();
         renderCalificacion();
@@ -644,15 +646,9 @@ const Etapa3Sustentacion = (() => {
 
     function findDoc(key) {
         const docs = getThesisDocs();
-        return docs.find(d => {
-            const name = (d.name || '').toUpperCase();
-            const type = (d.type || '').toUpperCASE();
-            if (key === 'CONSTANCIA_SIMILITUD') return name.includes('CONSTANCIA') || name.includes('SIMILITUD');
-            if (key === 'REPORTE_SIMILITUD') return name.includes('REPORTE') || name.includes('SIMILITUD');
-            if (key === 'SOLICITUD_SUSTENTACION') return name.includes('SOLICITUD') || name.includes('SUSTENTACION');
-            if (key === 'ACTA_SUSTENTACION') return name.includes('ACTA') || name.includes('SUSTENTACION');
-            return false;
-        });
+        const k = String(key).toUpperCase();
+        return docs.find(d => (d.type || '').toUpperCase() === k)
+            || docs.find(d => (d.name || '').toUpperCase().includes(k));
     }
 
     function hasDoc(key) {
@@ -675,6 +671,13 @@ const Etapa3Sustentacion = (() => {
                 </a>
             </div>
         </div>`;
+    }
+
+
+    function renderChecklist() {
+        if (window.StageChecklist) {
+            window.StageChecklist.render('e3ChecklistList', 'e3ChecklistCount', stage3);
+        }
     }
 
     function renderDocuments() {

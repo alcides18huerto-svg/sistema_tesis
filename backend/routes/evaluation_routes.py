@@ -4,7 +4,7 @@ from backend.models.evaluation import Evaluation, EVAL_STAGES, EVAL_STAGE_ORDER
 from backend.services.evaluation_service import EvaluationService
 from backend.services.audit_service import AuditService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
-from backend.utils.constants import ROLE_DOCENTE
+from backend.utils.constants import ROLE_JURADO
 from backend.utils.access_control import can_access_evaluation, can_access_thesis_id
 from backend.models.jury import Jury
 from backend.models.teacher import Teacher
@@ -83,7 +83,7 @@ def get_evaluation(evaluation_id):
 
 
 @evaluation_bp.route('/<int:evaluation_id>/start', methods=['POST'])
-@role_required(ROLE_DOCENTE)
+@role_required(ROLE_JURADO)
 def start_evaluation(evaluation_id):
     allowed, error = _assigned_teacher_can_edit(evaluation_id)
     if not allowed:
@@ -97,7 +97,7 @@ def start_evaluation(evaluation_id):
 
 
 @evaluation_bp.route('/<int:evaluation_id>/observations', methods=['POST'])
-@role_required(ROLE_DOCENTE)
+@role_required(ROLE_JURADO)
 def add_observation(evaluation_id):
     allowed, error = _assigned_teacher_can_edit(evaluation_id)
     if not allowed:
@@ -129,7 +129,7 @@ def add_observation(evaluation_id):
 
 
 @evaluation_bp.route('/<int:evaluation_id>/complete', methods=['POST'])
-@role_required(ROLE_DOCENTE)
+@role_required(ROLE_JURADO)
 def complete_evaluation(evaluation_id):
     allowed, error = _assigned_teacher_can_edit(evaluation_id)
     if not allowed:
@@ -182,7 +182,7 @@ def complete_evaluation(evaluation_id):
 
 
 @evaluation_bp.route('/my/thesis/<int:thesis_id>', methods=['GET'])
-@role_required(ROLE_DOCENTE)
+@role_required(ROLE_JURADO)
 def get_my_evaluation(thesis_id):
     """Evaluación del docente autenticado para un expediente y etapa concretos."""
     teacher = Teacher.query.filter_by(user_id=int(get_jwt_identity())).first()

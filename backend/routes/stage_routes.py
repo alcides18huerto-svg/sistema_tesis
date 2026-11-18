@@ -1,8 +1,8 @@
 """Endpoints del Flujo de Etapas Dinámico (/api/stages).
 
 Roles (validados contra BD en cada petición):
-- ESTUDIANTE (tesista): ver su flujo, subir PDF, enviar a revisión.
-- DOCENTE (asesor/jurado): bandeja de asignadas, observar/aprobar.
+- TESISTA: ver su flujo, subir PDF, enviar a revisión.
+- JURADO (asesor/jurado): bandeja de asignadas, observar/aprobar.
 - SECRETARIA/ADMINISTRADOR: expedientes, visto bueno, asignar asesor/jurado.
 """
 from flask import Blueprint, request, jsonify
@@ -45,7 +45,7 @@ def get_flow(thesis_id):
 
 
 @stage_bp.route("/my/flow", methods=["GET"])
-@role_required("ESTUDIANTE")
+@role_required("TESISTA")
 def my_flow():
     student = get_student_by_user(get_request_user().id)
     if not student:
@@ -57,7 +57,7 @@ def my_flow():
 
 
 @stage_bp.route("/thesis/<int:thesis_id>/stages/<int:stage_id>/submit", methods=["POST"])
-@role_required("ESTUDIANTE")
+@role_required("TESISTA")
 def submit_stage(thesis_id, stage_id):
     t, err = _thesis_or_404(thesis_id)
     if err:
@@ -70,7 +70,7 @@ def submit_stage(thesis_id, stage_id):
 
 
 @stage_bp.route("/thesis/<int:thesis_id>/stages/<int:stage_id>/documents", methods=["POST"])
-@role_required("ESTUDIANTE")
+@role_required("TESISTA")
 def upload_stage_document(thesis_id, stage_id):
     t, err = _thesis_or_404(thesis_id)
     if err:
@@ -95,7 +95,7 @@ def upload_stage_document(thesis_id, stage_id):
 
 
 @stage_bp.route("/thesis/<int:thesis_id>/stages/<int:stage_id>/review", methods=["POST"])
-@role_required("DOCENTE")
+@role_required("JURADO")
 def review_stage(thesis_id, stage_id):
     t, err = _thesis_or_404(thesis_id)
     if err:
@@ -111,7 +111,7 @@ def review_stage(thesis_id, stage_id):
 
 
 @stage_bp.route("/thesis/<int:thesis_id>/stages/<int:stage_id>/observations", methods=["POST"])
-@role_required("DOCENTE", "SECRETARIA", "ADMINISTRADOR")
+@role_required("JURADO", "SECRETARIA", "ADMINISTRADOR")
 def add_observation(thesis_id, stage_id):
     t, err = _thesis_or_404(thesis_id)
     if err:
@@ -152,7 +152,7 @@ def secretaria_expedientes():
 
 
 @stage_bp.route("/docente/mis-tesis", methods=["GET"])
-@role_required("DOCENTE")
+@role_required("JURADO")
 def docente_mis_tesis():
     teacher = get_teacher_by_user(get_request_user().id)
     if not teacher:

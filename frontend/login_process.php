@@ -107,16 +107,16 @@ if ($http_code === 401) {
 if ($http_code === 200 && isset($data['token'])) {
     unset($_SESSION['login_email']); // no hace falta conservar el correo
     $user = $data['user'];
-    $role = $user['role'] ?? 'ESTUDIANTE';
+    $role = $user['role'] ?? 'TESISTA';
 
     $redirect_map = [
         'ADMINISTRADOR' => 'administrador/dashboard.php',
         'SECRETARIA'    => 'secretaria/dashboard.php',
-        'DOCENTE'       => 'jurado/listado.php',
+        'JURADO'       => 'jurado/listado.php',
         'JURADO'        => 'jurado/listado.php',
-        'ESTUDIANTE'    => 'estudiante/dashboard.php',
+        'TESISTA'    => 'tesista/dashboard.php',
     ];
-    $redirect = $redirect_map[$role] ?? 'estudiante/dashboard.php';
+    $redirect = $redirect_map[$role] ?? 'tesista/dashboard.php';
 
     // Contra la fijación de sesión: rotar el ID después del privilegio
     session_regenerate_id(true);

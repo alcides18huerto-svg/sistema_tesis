@@ -84,7 +84,7 @@ def list_documents(thesis_id):
 
 
 @document_bp.route('/upload', methods=['POST'])
-@role_required('ESTUDIANTE', 'SECRETARIA', 'ADMINISTRADOR')
+@role_required('TESISTA', 'SECRETARIA', 'ADMINISTRADOR')
 def upload_document():
     # El personal (Secretaría/Admin) puede subir documentos a cualquier expediente.
     # El estudiante puede subir documentos a su propia tesis con los tipos

@@ -28,7 +28,7 @@ SISTEMA-TESIS-UNHEVAL/
 │   ├── uploads/          # Almacenamiento de documentos (no se versiona)
 │   └── tests/            # Pruebas
 ├── frontend/             # Portal PHP (XAMPP/Apache)
-│   ├── administrador/, estudiante/, jurado/, secretaria/, tesis/, ia/, reportes/, dashboard/
+│   ├── administrador/, tesista/, jurado/, secretaria/, tesis/, ia/, reportes/, dashboard/
 │   ├── js/               # Cliente API (api.js, auth.js, validators, etc.)
 │   ├── assets/           # CSS, fuentes, iconos, imágenes, vendor
 │   ├── includes/         # header, footer, navbar, sidebar
@@ -99,8 +99,8 @@ npm run watch:css      # Observa cambios en desarrollo
 |-----|-----------------|
 | `ADMINISTRADOR` | Usuarios, roles, auditoría, modelos IA, reportes, feriados |
 | `SECRETARIA` | Expedientes, asignación de jurados, estudiantes, docentes, reportes |
-| `DOCENTE` (Jurado) | Listado de tesis asignadas, evaluaciones, observaciones, bitácora de reuniones |
-| `ESTUDIANTE` | Registro de tesis, seguimiento, historial, documentos, reuniones |
+| `JURADO` | Listado de tesis asignadas, evaluaciones, observaciones, bitácora de reuniones |
+| `TESISTA` | Registro de tesis, seguimiento, historial, documentos, reuniones |
 
 ## 🔑 Seguridad
 

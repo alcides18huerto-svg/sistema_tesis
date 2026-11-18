@@ -5,7 +5,7 @@
  * El menú se define una sola vez por rol; ambas vistas lo recorren.
  * El sidebar es `fixed`, así que nunca se desplaza con el contenido.
  */
-$role         = $_SESSION['userSession']['role'] ?? 'ESTUDIANTE';
+$role         = $_SESSION['userSession']['role'] ?? 'TESISTA';
 $current_page = basename($_SERVER['SCRIPT_NAME'] ?? '');
 $prefix       = (isset($is_root) && $is_root) ? '' : '../';
 
@@ -13,8 +13,7 @@ $role_subtitle = [
     'ADMINISTRADOR' => 'Panel Administrativo',
     'SECRETARIA'    => 'Portal Secretaría',
     'JURADO'        => 'Portal del Jurado',
-    'DOCENTE'       => 'Portal del Jurado',
-    'ESTUDIANTE'    => 'Portal Estudiante',
+    'TESISTA'       => 'Portal Tesista',
 ][$role] ?? 'Sistema de Tesis';
 
 /** Menú por rol: [ruta, icono, etiqueta]. */
@@ -26,23 +25,17 @@ $menus = [
         ['administrador/modelos-ia.php',     'sparkles',         'Modelos y Estructuras IA'],
         ['administrador/auditoria.php',      'shield-check',     'Logs de Auditoría'],
     ],
-    'ESTUDIANTE' => [
-        ['estudiante/dashboard.php',         'bar-chart-3',      'Mi Estado'],
-        ['estudiante/etapa1-proyecto.php',   'file-text',        'Etapa 1: Proyecto'],
-        ['estudiante/etapa2-borrador.php',   'copy',             'Etapa 2: Borrador'],
-        ['estudiante/etapa3-sustentacion.php','award',           'Etapa 3: Sustentación'],
-        ['estudiante/flujo-etapas.php',      'git-branch',       'Flujo de Etapas'],
-        ['estudiante/seguimiento.php',       'search',           'Seguimiento'],
-        ['estudiante/historial.php',         'history',          'Historial'],
-        ['estudiante/expediente.php',        'file-plus-2',      'Solicitar Trámite'],
+    'TESISTA' => [
+        ['tesista/dashboard.php',         'bar-chart-3',      'Mi Estado'],
+        ['tesista/etapa1-proyecto.php',   'file-text',        'Etapa 1: Proyecto'],
+        ['tesista/etapa2-borrador.php',   'copy',             'Etapa 2: Borrador'],
+        ['tesista/etapa3-sustentacion.php','award',           'Etapa 3: Sustentación'],
+        ['tesista/flujo-etapas.php',      'git-branch',       'Flujo de Etapas'],
+        ['tesista/seguimiento.php',       'search',           'Seguimiento'],
+        ['tesista/historial.php',         'history',          'Historial'],
+        ['tesista/expediente.php',        'file-plus-2',      'Solicitar Trámite'],
     ],
     'JURADO' => [
-        ['jurado/flujo-etapas.php',          'git-branch',       'Flujo de Etapas'],
-        ['jurado/listado.php',               'book-open',        'Tesis Asignadas'],
-        ['jurado/detalle.php',               'file-text',        'Detalle de Tesis'],
-        ['jurado/evaluacion.php',            'clipboard-check',  'Evaluaciones'],
-    ],
-    'DOCENTE' => [
         ['jurado/flujo-etapas.php',          'git-branch',       'Flujo de Etapas'],
         ['jurado/listado.php',               'book-open',        'Tesis Asignadas'],
         ['jurado/detalle.php',               'file-text',        'Detalle de Tesis'],

@@ -103,7 +103,7 @@ def get_jury(jury_id):
 
 
 @jury_bp.route('/<int:jury_id>/accept', methods=['POST'])
-@role_required('DOCENTE')
+@role_required('JURADO')
 def accept_jury(jury_id):
     j = Jury.query.get_or_404(jury_id)
     if not can_manage_jury(get_request_user(), get_request_role(), j):
@@ -144,7 +144,7 @@ def accept_jury(jury_id):
 
 
 @jury_bp.route('/<int:jury_id>/reject', methods=['POST'])
-@role_required('DOCENTE')
+@role_required('JURADO')
 def reject_jury(jury_id):
     j = Jury.query.get_or_404(jury_id)
     if not can_manage_jury(get_request_user(), get_request_role(), j):
@@ -186,7 +186,7 @@ def reject_jury(jury_id):
 
 
 @jury_bp.route('/available-teachers', methods=['GET'])
-@role_required('ADMINISTRADOR', 'SECRETARIA', 'DOCENTE')
+@role_required('ADMINISTRADOR', 'SECRETARIA', 'JURADO')
 def get_available_teachers():
     # La categoria se incluye para que los selects de la terna se agrupen
     # por PRINCIPAL / AUXILIAR / AUDITOR (regla de conformacion de ternas).

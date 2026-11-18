@@ -171,7 +171,7 @@ class ReviewEndpointTest(unittest.TestCase):
 
     def _seed(self):
         roles = [Role(name=n, description='x')
-                 for n in ('ADMINISTRADOR', 'ESTUDIANTE', 'DOCENTE')]
+                 for n in ('ADMINISTRADOR', 'TESISTA', 'JURADO')]
         db.session.add_all(roles)
         db.session.flush()
         by_name = {r.name: r for r in roles}
@@ -182,17 +182,17 @@ class ReviewEndpointTest(unittest.TestCase):
         self.admin.set_password('Passw0rd123')
 
         self.owner_user = User(email='owner@unheval.edu.pe', first_name='Dueno',
-                               last_name='Tesista', role_id=by_name['ESTUDIANTE'].id,
+                               last_name='Tesista', role_id=by_name['TESISTA'].id,
                                is_active=True)
         self.owner_user.set_password('Passw0rd123')
 
         self.other_user = User(email='otro@unheval.edu.pe', first_name='Otro',
-                               last_name='Estudiante', role_id=by_name['ESTUDIANTE'].id,
+                               last_name='Estudiante', role_id=by_name['TESISTA'].id,
                                is_active=True)
         self.other_user.set_password('Passw0rd123')
 
         self.teacher_user = User(email='docente@unheval.edu.pe', first_name='Jury',
-                                 last_name='Evaluador', role_id=by_name['DOCENTE'].id,
+                                 last_name='Evaluador', role_id=by_name['JURADO'].id,
                                  is_active=True)
         self.teacher_user.set_password('Passw0rd123')
         db.session.add_all([self.admin, self.owner_user, self.other_user,
@@ -247,7 +247,7 @@ class ReviewEndpointTest(unittest.TestCase):
 
     def test_forbidden_for_unrelated_student(self):
         res = self.client.post(f'/api/ai/review/{self.thesis.id}',
-                               headers=self._headers(self.other_user, 'ESTUDIANTE'))
+                               headers=self._headers(self.other_user, 'TESISTA'))
         self.assertEqual(res.status_code, 403)
 
     def test_full_review_as_admin(self):
@@ -270,7 +270,7 @@ class ReviewEndpointTest(unittest.TestCase):
 
     def test_review_as_assigned_juror(self):
         res = self.client.post(f'/api/ai/review/{self.thesis.id}',
-                               headers=self._headers(self.teacher_user, 'DOCENTE'))
+                               headers=self._headers(self.teacher_user, 'JURADO'))
         self.assertEqual(res.status_code, 200)
 
     def test_review_without_analyzable_document(self):

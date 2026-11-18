@@ -8,7 +8,7 @@
 
 const Etapa2Borrador = (() => {
     let thesisId = null;
-    let role = 'ESTUDIANTE';
+    let role = 'TESISTA';
     let thesis = null;
     let stage2 = null;
     let flow = null; // Almacenar flujo para uso en renderContinuidad
@@ -41,7 +41,7 @@ const Etapa2Borrador = (() => {
 
     async function init() {
         const session = UI.session();
-        role = (session && session.role) ? session.role : 'ESTUDIANTE';
+        role = (session && session.role) ? session.role : 'TESISTA';
 
         flow = await api.get('/stages/my/flow');
         if (flow.error) {
@@ -61,6 +61,7 @@ const Etapa2Borrador = (() => {
         renderSteps();
         renderActionPanel();
         renderDocuments();
+        renderChecklist();
         renderObservations();
         renderTimeline(flow.events || []);
         renderDictamen();
@@ -80,6 +81,7 @@ const Etapa2Borrador = (() => {
         renderSteps();
         renderActionPanel();
         renderDocuments();
+        renderChecklist();
         renderObservations();
         renderTimeline(flow.events || []);
         renderDictamen();
@@ -600,16 +602,9 @@ const Etapa2Borrador = (() => {
 
     function findDoc(key) {
         const docs = getThesisDocs();
-        return docs.find(d => {
-            const name = (d.name || '').toUpperCASE();
-            const type = (d.type || '').toUpperCase();
-            if (key === 'RESOLUCION_APROBACION') return type === 'CARTA_APROBACION' || name.includes('RESOLUCION') || name.includes('APROBACION');
-            if (key === 'SOLICITUD_REVISION') return name.includes('SOLICITUD') || name.includes('REVISION');
-            if (key === 'CONFORMIDAD_ASESOR') return name.includes('CONFORMIDAD') || name.includes('ASESOR');
-            if (key === 'BORRADOR') return type === 'PDF_TESIS' && (name.includes('BORRADOR') && !name.includes('CORREGID'));
-            if (key === 'BORRADOR_CORREGIDO') return name.includes('CORREGID') || name.includes('CORRECCION');
-            return false;
-        });
+        const k = String(key).toUpperCase();
+        return docs.find(d => (d.type || '').toUpperCase() === k)
+            || docs.find(d => (d.name || '').toUpperCase().includes(k));
     }
 
     function hasDoc(key) {
@@ -632,6 +627,13 @@ const Etapa2Borrador = (() => {
                 </a>
             </div>
         </div>`;
+    }
+
+
+    function renderChecklist() {
+        if (window.StageChecklist) {
+            window.StageChecklist.render('e2ChecklistList', 'e2ChecklistCount', stage2);
+        }
     }
 
     function renderDocuments() {

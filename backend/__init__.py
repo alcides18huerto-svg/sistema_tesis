@@ -19,8 +19,8 @@ from backend.extensions import db, migrate, ma, jwt, cors  # noqa: F401
 from backend.utils.constants import (  # noqa: F401
     ROLE_ADMIN,
     ROLE_SECRETARIA,
-    ROLE_DOCENTE,
-    ROLE_ESTUDIANTE,
+    ROLE_JURADO,
+    ROLE_TESISTA,
     WORKING_DAYS_DEADLINE,
 )
 

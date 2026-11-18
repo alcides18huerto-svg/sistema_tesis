@@ -138,7 +138,7 @@ def get_current_user():
     user = get_request_user()
     role = get_request_role()
     student_code = None
-    if role == 'ESTUDIANTE' and user:
+    if role == 'TESISTA' and user:
         from backend.models.student import Student
         student = Student.query.filter_by(user_id=user.id).first()
         student_code = student.student_code if student else None

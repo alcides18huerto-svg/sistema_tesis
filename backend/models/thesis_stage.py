@@ -7,6 +7,29 @@ STAGE_DEFS = [
     (2, "BORRADOR", "Borrador de Tesis", 3),
     (3, "SUSTENTACION", "Sustentación", 5),
 ]
+# Documentos requeridos por etapa: (tipo, etiqueta, opcional).
+# El tipo debe existir en document_service.ALLOWED_TYPES.
+STAGE_REQUIRED_DOCS = {
+    "PROYECTO": [
+        ("CARTA_APROBACION", "Carta de aceptación del asesor", False),
+        ("CONFORMIDAD_ASESOR", "Informe de conformidad del asesor", False),
+        ("PROYECTO", "Proyecto de tesis en formato digital", False),
+        ("PROYECTO_CORREGIDO", "Proyecto corregido (tras observaciones)", True),
+    ],
+    "BORRADOR": [
+        ("RESOLUCION_APROBACION", "Resolución de aprobación del proyecto", False),
+        ("SOLICITUD_REVISION", "Solicitud de revisión del borrador", False),
+        ("CONFORMIDAD_ASESOR", "Informe de conformidad del asesor", False),
+        ("BORRADOR", "Borrador de tesis en formato digital", False),
+        ("BORRADOR_CORREGIDO", "Borrador corregido (tras observaciones)", True),
+    ],
+    "SUSTENTACION": [
+        ("CONSTANCIA_SIMILITUD", "Constancia de similitud", False),
+        ("REPORTE_SIMILITUD", "Reporte de Similitud (PDF)", False),
+        ("SOLICITUD_SUSTENTACION", "Solicitud de sustentación (fecha, hora, lugar)", False),
+        ("ACTA_SUSTENTACION", "Acta de sustentación", True),
+    ],
+}
 STAGE_STATUSES = ("pendiente", "en_proceso", "en_revision", "completado", "observado")
 
 
@@ -32,8 +55,8 @@ class ThesisStage(db.Model):
                                    order_by="StageObservation.created_at")
     events = db.relationship("StageEvent", backref="thesis_stage", lazy=True)
 
-    def to_dict(self):
-        return {
+    def to_dict(self, checklist=None):
+        data = {
             "id": self.id, "code": self.code, "name": self.name,
             "order": self.order_index, "status": self.status,
             "submitted_at": self.submitted_at.strftime("%Y-%m-%d %H:%M") if self.submitted_at else None,
@@ -45,6 +68,9 @@ class ThesisStage(db.Model):
                           for d in self.documents],
             "observations": [o.to_dict() for o in self.observations],
         }
+        if checklist is not None:
+            data["checklist"] = checklist
+        return data
 
 
 class StageObservation(db.Model):

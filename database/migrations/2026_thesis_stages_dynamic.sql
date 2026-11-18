@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS stage_observations (
     id SERIAL PRIMARY KEY,
     thesis_stage_id INTEGER NOT NULL REFERENCES thesis_stages(id) ON DELETE CASCADE,
     author_user_id INTEGER NOT NULL REFERENCES users(id),
-    author_role VARCHAR(20) NOT NULL CHECK (author_role IN ('ESTUDIANTE','DOCENTE','JURADO','SECRETARIA','ADMINISTRADOR')),
+    author_role VARCHAR(20) NOT NULL CHECK (author_role IN ('TESISTA','JURADO','SECRETARIA','ADMINISTRADOR')),
     category VARCHAR(30) NOT NULL DEFAULT 'general'
         CHECK (category IN ('general','metodologia','apa','formato','etica','contenido')),
     content TEXT NOT NULL,

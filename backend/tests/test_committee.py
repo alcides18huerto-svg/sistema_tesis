@@ -47,7 +47,7 @@ class TestCommitteeRule(unittest.TestCase):
         db.drop_all()
         db.create_all()
 
-        role = Role(name='DOCENTE', description='Docente')
+        role = Role(name='JURADO', description='Docente')
         db.session.add(role)
         db.session.flush()
 

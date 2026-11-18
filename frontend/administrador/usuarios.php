@@ -42,8 +42,8 @@ include '../includes/sidebar.php';
                                style="min-width:15rem" aria-label="Buscar usuarios">
                         <select id="roleFilter" class="select" style="width:auto" aria-label="Filtrar por rol">
                             <option value="">Todos los roles</option>
-                            <option value="ESTUDIANTE">Estudiante</option>
-                            <option value="DOCENTE">Docente</option>
+                            <option value="TESISTA">Tesista</option>
+                            <option value="JURADO">Jurado</option>
                             <option value="SECRETARIA">Secretaría</option>
                             <option value="ADMINISTRADOR">Administrador</option>
                         </select>
@@ -122,7 +122,7 @@ include '../includes/sidebar.php';
                     </div>
                 </div>
 
-                <!-- Campos de ESTUDIANTE -->
+                <!-- Campos de TESISTA -->
                 <div id="uf_student_fields" class="stack-sm" style="border-top:1px solid var(--border-soft);padding-top:.875rem">
                     <div class="form-grid">
                         <div class="field">
@@ -141,7 +141,7 @@ include '../includes/sidebar.php';
                     </div>
                 </div>
 
-                <!-- Campos de DOCENTE -->
+                <!-- Campos de JURADO -->
                 <div id="uf_teacher_fields" class="stack-sm hidden" style="border-top:1px solid var(--border-soft);padding-top:.875rem">
                     <div class="form-grid">
                         <div class="field">

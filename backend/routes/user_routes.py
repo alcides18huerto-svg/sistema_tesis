@@ -7,7 +7,7 @@ from backend.services.audit_service import AuditService
 from backend.services import login_guard
 from backend.services.teacher_service import normalize_category
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
-from backend.utils.constants import ROLE_DOCENTE, ROLE_ESTUDIANTE, ROLES_LIST
+from backend.utils.constants import ROLE_JURADO, ROLE_TESISTA, ROLES_LIST
 from backend.utils.validators import validate_unheval_email
 from backend.extensions import db
 import logging
@@ -78,7 +78,7 @@ def _validate_email(email: str):
 
 def _sync_profile(user, data, role_name):
     # Crea o completa el perfil (Student / Teacher) según el rol del usuario."
-    if role_name == ROLE_ESTUDIANTE:
+    if role_name == ROLE_TESISTA:
         student = Student.query.filter_by(user_id=user.id).first()
         if not student:
             student = Student(user_id=user.id)
@@ -86,7 +86,7 @@ def _sync_profile(user, data, role_name):
         student.student_code = (data.get('student_code') or student.student_code or f"EST-{user.id:06d}").strip()
         student.faculty = (data.get('faculty') or student.faculty or 'Facultad de Ingeniería Industrial y de Sistemas').strip()
         student.school = (data.get('school') or student.school or 'Ingeniería de Sistemas').strip()
-    elif role_name == ROLE_DOCENTE:
+    elif role_name == ROLE_JURADO:
         teacher = Teacher.query.filter_by(user_id=user.id).first()
         if not teacher:
             teacher = Teacher(user_id=user.id)
@@ -140,8 +140,8 @@ def create_user():
         return jsonify({"error": "El rol indicado no existe."}), 400
     if role.name not in ROLES_LIST:
         return jsonify({"error": f"Rol no permitido: {role.name}"}), 400
-    if role.name == ROLE_ESTUDIANTE and not data.get('student_code'):
-        return jsonify({"error": "El código de estudiante es obligatorio para el rol ESTUDIANTE."}), 400
+    if role.name == ROLE_TESISTA and not data.get('student_code'):
+        return jsonify({"error": "El código de estudiante es obligatorio para el rol TESISTA."}), 400
     user = User(
         email=data['email'].strip().lower(),
         first_name=data['first_name'].strip(),
@@ -280,7 +280,7 @@ def list_students():
 
 
 @user_bp.route('/teachers', methods=['GET'])
-@role_required('ADMINISTRADOR', 'SECRETARIA', 'DOCENTE')
+@role_required('ADMINISTRADOR', 'SECRETARIA', 'JURADO')
 def list_teachers():
     # Vista operativa del directorio docente: Secretaría la usa para conformar
     # la terna y el docente para consultar categorías. No expone credenciales

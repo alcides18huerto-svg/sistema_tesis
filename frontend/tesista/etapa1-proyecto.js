@@ -7,7 +7,7 @@
 
 const Etapa1Proyecto = (() => {
     let thesisId = null;
-    let role = 'ESTUDIANTE';
+    let role = 'TESISTA';
     let thesis = null;
     let stage1 = null;
 
@@ -38,7 +38,7 @@ const Etapa1Proyecto = (() => {
 
     async function init() {
         const session = UI.session();
-        role = (session && session.role) ? session.role : 'ESTUDIANTE';
+        role = (session && session.role) ? session.role : 'TESISTA';
 
         const flow = await api.get('/stages/my/flow');
         if (flow.error) {
@@ -58,6 +58,7 @@ const Etapa1Proyecto = (() => {
         renderSteps();
         await renderActionPanel();
         renderDocuments();
+        renderChecklist();
         renderObservations();
         renderTimeline(flow.events || []);
         renderResolution();
@@ -77,6 +78,7 @@ const Etapa1Proyecto = (() => {
         renderSteps();
         await renderActionPanel();
         renderDocuments();
+        renderChecklist();
         renderObservations();
         renderTimeline(flow.events || []);
         renderResolution();
@@ -617,15 +619,9 @@ const Etapa1Proyecto = (() => {
 
     function findDoc(key) {
         const docs = getThesisDocs();
-        return docs.find(d => {
-            const name = (d.name || '').toUpperCase();
-            const type = (d.type || '').toUpperCase();
-            if (key === 'CARTA_APROBACION') return type === 'CARTA_APROBACION' || name.includes('CARTA');
-            if (key === 'CONFORMIDAD_ASESOR') return name.includes('CONFORMIDAD') || name.includes('ASESOR');
-            if (key === 'PROYECTO') return type === 'PDF_TESIS' && name.includes('PROYECTO');
-            if (key === 'PROYECTO_CORREGIDO') return name.includes('CORREGID') || name.includes('CORRECCION');
-            return false;
-        });
+        const k = String(key).toUpperCase();
+        return docs.find(d => (d.type || '').toUpperCase() === k)
+            || docs.find(d => (d.name || '').toUpperCase().includes(k));
     }
 
     function hasDoc(key) {
@@ -648,6 +644,13 @@ const Etapa1Proyecto = (() => {
                 </a>
             </div>
         </div>`;
+    }
+
+
+    function renderChecklist() {
+        if (window.StageChecklist) {
+            window.StageChecklist.render('e1ChecklistList', 'e1ChecklistCount', stage1);
+        }
     }
 
     function renderDocuments() {

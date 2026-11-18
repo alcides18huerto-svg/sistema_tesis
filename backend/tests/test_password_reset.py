@@ -45,7 +45,7 @@ class TestPasswordReset(unittest.TestCase):
         db.drop_all()
         db.create_all()
 
-        self.role = Role(name='ESTUDIANTE', description='estudiante')
+        self.role = Role(name='TESISTA', description='estudiante')
         db.session.add(self.role)
         db.session.flush()
 

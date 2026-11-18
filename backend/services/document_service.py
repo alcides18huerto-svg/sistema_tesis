@@ -26,6 +26,8 @@ ALLOWED_TYPES = {
     'CONFORMIDAD_ASESOR': 'Informe de conformidad del asesor',
     'PROYECTO': 'Proyecto de tesis en formato digital',
     'PROYECTO_CORREGIDO': 'Proyecto corregido (tras observaciones)',
+    'RESOLUCION_APROBACION': 'Resolución de aprobación del proyecto',
+    'ACTA_SUSTENTACION': 'Acta de sustentación',
     'BORRADOR': 'Borrador de tesis en formato digital',
     'BORRADOR_CORREGIDO': 'Borrador corregido (tras observaciones)',
     'INFORME_SIMILITUD': 'Informe de Similitud (PDF)',

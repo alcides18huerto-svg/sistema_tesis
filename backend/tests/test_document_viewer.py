@@ -94,7 +94,7 @@ class DocumentViewerTest(unittest.TestCase):
     # ── Fábricas ─────────────────────────────────────────────────────
     def _seed(self):
         role_admin = Role(name='ADMINISTRADOR', description='x')
-        role_stud = Role(name='ESTUDIANTE', description='x')
+        role_stud = Role(name='TESISTA', description='x')
         db.session.add_all([role_admin, role_stud])
         db.session.flush()
         admin = User(

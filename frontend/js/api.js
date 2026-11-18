@@ -12,7 +12,10 @@
 function getApiEndpointUrl(endpoint) {
     const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
     const proxyBase = (window.API_PROXY_URL || '../proxy.php');
-    return `${proxyBase}?path=${encodeURIComponent(cleanEndpoint)}`;
+    const qIndex = cleanEndpoint.indexOf('?');
+    const path = qIndex === -1 ? cleanEndpoint : cleanEndpoint.slice(0, qIndex);
+    const qs = qIndex === -1 ? '' : cleanEndpoint.slice(qIndex + 1);
+    return `${proxyBase}?path=${encodeURIComponent(path)}${qs ? '&' + qs : ''}`;
 }
 
 // Por compatibilidad con visor de archivos directos
