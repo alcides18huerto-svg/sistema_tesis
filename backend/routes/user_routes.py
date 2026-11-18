@@ -5,6 +5,7 @@ from backend.models.student import Student
 from backend.models.teacher import Teacher
 from backend.services.audit_service import AuditService
 from backend.services import login_guard
+from backend.services.teacher_service import normalize_category
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
 from backend.utils.constants import ROLE_DOCENTE, ROLE_ESTUDIANTE, ROLES_LIST
 from backend.utils.validators import validate_unheval_email
@@ -95,8 +96,7 @@ def _sync_profile(user, data, role_name):
         teacher.academic_degree = (data.get('academic_degree') or teacher.academic_degree or None)
         # Categoría docente (PRINCIPAL / AUXILIAR / AUDITOR): define el rol en la terna.
         if 'category' in data:
-            from backend.services.teacher_service import TeacherService
-            teacher.category = TeacherService.normalize_category(data.get('category'))
+            teacher.category = normalize_category(data.get('category'))
 
 
 @user_bp.route('/', methods=['GET'])

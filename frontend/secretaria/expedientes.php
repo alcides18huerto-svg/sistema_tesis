@@ -83,6 +83,26 @@ include '../includes/sidebar.php';
     </main>
 </div>
 
+<!-- Modal: jurados asignados (al hacer clic en estado "En revisión") -->
+<div id="expJuradosModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="expJuradosModalTitle">
+    <div class="absolute inset-0" onclick="closeExpedienteJuradosModal()" aria-hidden="true"></div>
+    <div class="relative w-full max-w-2xl max-h-[90vh] flex flex-col bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+            <div class="section-title min-w-0">
+                <i data-lucide="users" width="17" height="17" style="color:var(--c-slate-500)"></i>
+                <span id="expJuradosModalTitle">Jurados asignados al expediente</span>
+                <span class="badge badge-neutral" id="expJuradosModalCount">0</span>
+            </div>
+            <button type="button" class="btn btn-outline btn-icon btn-sm shrink-0" onclick="closeExpedienteJuradosModal()" aria-label="Cerrar">
+                <i data-lucide="x" width="16" height="16"></i>
+            </button>
+        </div>
+        <div id="expJuradosModalBody" class="p-5 overflow-y-auto">
+            <p class="text-muted text-center" style="padding:1rem"><span class="spinner"></span> Cargando jurados…</p>
+        </div>
+    </div>
+</div>
+
 <?php include '../includes/footer.php'; ?>
 <?php
 /**

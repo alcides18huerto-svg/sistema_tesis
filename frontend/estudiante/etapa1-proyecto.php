@@ -98,7 +98,7 @@ include '../includes/sidebar.php';
                         <i data-lucide="list-checks" class="w-4 h-4 text-slate-500"></i>
                         Pasos del procedimiento — Proyecto de Tesis
                     </div>
-                    <span class="text-[11px] font-medium text-slate-400" id="e1StepCounter">Paso 1 de 15</span>
+                    <span class="text-[11px] font-medium text-slate-400" id="e1StepCounter">Paso 1 de 14</span>
                 </div>
                 <div class="card-body">
 

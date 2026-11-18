@@ -276,6 +276,14 @@ class TestJuryLifecycle(Phase1Base):
         resp = self.client.post(f'/api/juries/{jury.id}/accept', headers=_auth(token))
         self.assertEqual(resp.status_code, 409)
 
+    def test_accept_jury_does_not_require_acceptance_file(self):
+        jury, _ = self.make_jury()
+        token = self.token_for(self.teacher_user, 'DOCENTE')
+        resp = self.client.post(f'/api/juries/{jury.id}/accept', headers=_auth(token))
+        self.assertEqual(resp.status_code, 200, resp.get_json())
+        self.assertEqual(resp.get_json()['status'], 'ACEPTADO')
+        self.assertIsNone(resp.get_json().get('acceptance_document'))
+
     def test_reject_jury_releases_pending_evaluation(self):
         jury, evaluation = self.make_jury()
         token = self.token_for(self.teacher_user, 'DOCENTE')

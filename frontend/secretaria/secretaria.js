@@ -216,7 +216,9 @@ function renderExpedientes(list) {
                     ${UI.escapeHTML(t.title || 'Sin título registrado')}
                 </span>
             </td>
-            <td>${UI.statusBadge(t.status)}</td>
+            <td>${t.status === 'EN_REVISION'
+                ? `<button type="button" class="badge badge-primary" style="cursor:pointer" onclick="openExpedienteJurados('${encodeURIComponent(t.id)}')" title="Ver jurados asignados">En revisi&oacute;n</button>`
+                : UI.statusBadge(t.status)}</td>
             <td>
                 <div class="deadline-cell">
                     ${dl
@@ -259,7 +261,6 @@ function initVerExpedienteView() {
 
 async function loadVerExpediente() {
     const infoBox = document.getElementById('expedienteInfoBox');
-    const juradosBox = document.getElementById('juradosBox');
     const documentosBox = document.getElementById('documentosBox');
     if (!infoBox) return;
 
@@ -268,7 +269,7 @@ async function loadVerExpediente() {
         infoBox.innerHTML = `
             <div class="alert alert-danger">
                 <i data-lucide="alert-circle" width="16" height="16"></i>
-                <p>No se especificó un expediente. Vuelva al listado e intente de nuevo.</p>
+                <p>No se especific? un expediente. Vuelva al listado e intente de nuevo.</p>
             </div>`;
         UI.refreshIcons();
         return;
@@ -280,16 +281,14 @@ async function loadVerExpediente() {
         infoBox.innerHTML = `
             <div class="alert alert-danger">
                 <i data-lucide="alert-circle" width="16" height="16"></i>
-                <p>No se pudo cargar la información del expediente.</p>
+                <p>No se pudo cargar la informaci?n del expediente.</p>
             </div>`;
-        if (juradosBox) juradosBox.innerHTML = '';
         if (documentosBox) documentosBox.innerHTML = '';
         UI.refreshIcons();
         return;
     }
 
     renderVerExpedienteInfo(thesis);
-    renderVerExpedienteJurados(thesis);
     renderVerExpedienteDocumentos(thesis);
     UI.refreshIcons();
 }
@@ -319,7 +318,7 @@ function renderVerExpedienteInfo(thesis) {
                 <strong>${UI.escapeHTML(thesis.author || 'No disponible')}</strong></div>
             <div class="row-between"><span class="text-muted">Código de estudiante</span>
                 <strong>${UI.escapeHTML(thesis.student_code || 'No disponible')}</strong></div>
-            <div class="row-between"><span class="text-muted">Docente asesor</span>
+            <div class="row-between"><span class="text-muted">Asesor del expediente</span>
                 <strong>${UI.escapeHTML(thesis.advisor_name || 'No asignado')}</strong></div>
             <div class="row-between"><span class="text-muted">Fecha de registro</span>
                 <strong>${UI.escapeHTML(UI.formatDateTime(thesis.submission_date))}</strong></div>
@@ -344,7 +343,7 @@ function renderVerExpedienteInfo(thesis) {
         <div class="alert alert-warning" style="margin-top:.5rem">
             <i data-lucide="alert-triangle" width="16" height="16"></i>
             <div class="stack-xs" style="width:100%">
-                <p><strong>Sin docentes asignados.</strong> Este expediente aún no tiene terna de jurados.</p>
+                <p><strong>Sin jurados asignados.</strong> Este expediente aún no tiene jurado evaluador.</p>
                 <a href="asignacion-jurado.php?id=${encodeURIComponent(thesis.id)}" class="btn btn-primary btn-sm" style="align-self:flex-start">
                     <i data-lucide="scale" width="14" height="14"></i><span>Asignar jurados ahora</span>
                 </a>
@@ -352,22 +351,7 @@ function renderVerExpedienteInfo(thesis) {
         </div>` : ''}`;
 }
 
-function renderVerExpedienteJurados(thesis) {
-    const juradosBox = document.getElementById('juradosBox');
-    const countBadge = document.getElementById('juradosCount');
-    if (!juradosBox) return;
-
-    const juries = Array.isArray(thesis.juries) ? thesis.juries : [];
-    if (countBadge) countBadge.textContent = juries.length;
-
-    if (!juries.length) {
-        juradosBox.innerHTML = `
-            <p class="text-muted text-center" style="padding:2rem;font-size:.8125rem">
-                Aún no se han asignado docentes a este expediente.
-            </p>`;
-        return;
-    }
-
+function buildJuradosAsignadosMarkup(juries) {
     const roleLabels = {
         'PRESIDENTE': 'Presidente',
         'SECRETARIO': 'Secretario',
@@ -375,7 +359,6 @@ function renderVerExpedienteJurados(thesis) {
         'VOCAL_SUPLENTE': 'Vocal suplente',
         'JURADO': 'Jurado'
     };
-
     const evalBadge = (status) => {
         const map = {
             'PENDIENTE': 'badge-warning',
@@ -387,8 +370,10 @@ function renderVerExpedienteJurados(thesis) {
         const cls = map[status] || 'badge-neutral';
         return `<span class="badge ${cls}">${UI.escapeHTML((status || 'PENDIENTE').replace(/_/g, ' '))}</span>`;
     };
-
-    juradosBox.innerHTML = `
+    if (!juries.length) {
+        return `<p class="text-muted text-center" style="padding:2rem;font-size:.8125rem">A?n no se han asignado jurados a este expediente.</p>`;
+    }
+    return `
         <div class="stack-xs" style="width:100%">
             ${juries.map(j => `
             <div class="list-item">
@@ -396,7 +381,7 @@ function renderVerExpedienteJurados(thesis) {
                     <div class="avatar avatar-primary">${UI.escapeHTML(UI.initials(j.teacher_name))}</div>
                     <div class="min-w-0">
                         <p class="truncate text-xs font-bold" style="color:var(--c-slate-800)">
-                            ${UI.escapeHTML(j.teacher_name || 'Docente no disponible')}
+                            ${UI.escapeHTML(j.teacher_name || 'Jurado no disponible')}
                         </p>
                         <span class="text-muted" style="font-size:.6875rem">
                             ${UI.escapeHTML(roleLabels[j.role] || j.role || 'Jurado')}
@@ -409,6 +394,39 @@ function renderVerExpedienteJurados(thesis) {
             </div>`).join('')}
         </div>`;
 }
+
+
+window.openExpedienteJurados = async function (thesisId) {
+    const modal = document.getElementById('expJuradosModal');
+    const body = document.getElementById('expJuradosModalBody');
+    const count = document.getElementById('expJuradosModalCount');
+    if (!modal || !body) return;
+
+    if (count) count.textContent = '0';
+    body.innerHTML = '<p class="text-muted text-center" style="padding:1rem"><span class="spinner"></span> Cargando jurados?</p>';
+    modal.classList.remove('hidden');
+    modal.setAttribute('aria-hidden', 'false');
+    if (window.UI && UI.refreshIcons) UI.refreshIcons();
+
+    const thesis = await api.get(`/theses/${encodeURIComponent(thesisId)}`);
+    if (!thesis || thesis.error) {
+        body.innerHTML = `<div class="alert alert-danger"><i data-lucide="alert-circle" width="16" height="16"></i><p>${UI.escapeHTML(thesis?.error || 'No se pudo cargar la informaci?n de jurados.')}</p></div>`;
+        if (window.UI && UI.refreshIcons) UI.refreshIcons();
+        return;
+    }
+
+    const juries = Array.isArray(thesis.juries) ? thesis.juries : [];
+    if (count) count.textContent = juries.length;
+    body.innerHTML = buildJuradosAsignadosMarkup(juries);
+    if (window.UI && UI.refreshIcons) UI.refreshIcons();
+};
+
+window.closeExpedienteJuradosModal = function () {
+    const modal = document.getElementById('expJuradosModal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.setAttribute('aria-hidden', 'true');
+};
 
 function renderVerExpedienteDocumentos(thesis) {
     const documentosBox = document.getElementById('documentosBox');
@@ -431,7 +449,8 @@ function renderVerExpedienteDocumentos(thesis) {
         'WORD_TESIS': 'Tesis (Word)',
         'CARPETA_ADJUNTOS': 'Carpeta de adjuntos',
         'INFORME_SIMILITUD': 'Informe de similitud',
-        'CARTA_APROBACION': 'Carta de aprobación'
+        'CARTA_APROBACION': 'Carta de aprobación',
+        'INFORME_JURADO': 'Informe firmado del jurado'
     };
 
     documentosBox.innerHTML = `
@@ -512,7 +531,7 @@ async function loadAsignacionJurado() {
 
     if (!Array.isArray(theses) || !Array.isArray(teachers)) {
         const message = 'No se pudieron cargar los datos requeridos.';
-        ['thesisSelect', 'presidentSelect', 'secretarySelect', 'vocalSelect'].forEach((id) => {
+        ['thesisSelect', 'presidentSelect', 'secretarySelect', 'vocalSelect', 'auxiliarSelect', 'auditorSelect'].forEach((id) => {
             const select = document.getElementById(id);
             if (select) select.innerHTML = `<option value="">${message}</option>`;
         });
@@ -536,32 +555,32 @@ async function loadAsignacionJurado() {
     }
 
     // Regla UNHEVAL: los 3 roles obligatorios solo pueden recaer en
-    // docentes PRINCIPAL; el asesor en un AUXILIAR y el auditor en un AUDITOR.
+    // jurados PRINCIPAL; el asesor en un AUXILIAR y el auditor en un AUDITOR.
     const optionFor = (t) => `<option value="${t.id}">${UI.escapeHTML(t.name)}</option>`;
     const byCategory = (category) => teachers.filter(t => (t.category || 'AUXILIAR') === category);
 
-    const principalOptions = '<option value="">— Seleccione docente —</option>' +
+    const principalOptions = '<option value="">— Seleccione jurado —</option>' +
         byCategory('PRINCIPAL').map(optionFor).join('');
     ['presidentSelect', 'secretarySelect', 'vocalSelect'].forEach((id) => {
         const select = document.getElementById(id);
         if (select) select.innerHTML = principalOptions;
     });
 
-    const auxiliarOptions = '<option value="">— Docente auxiliar —</option>' +
+    const auxiliarOptions = '<option value="">— Jurado auxiliar —</option>' +
         byCategory('AUXILIAR').map(optionFor).join('');
     const auxiliarSelect = document.getElementById('auxiliarSelect');
     if (auxiliarSelect) auxiliarSelect.innerHTML = auxiliarOptions;
 
-    const auditorOptions = '<option value="">— Docente auditor —</option>' +
+    const auditorOptions = '<option value="">— Jurado auditor —</option>' +
         byCategory('AUDITOR').map(optionFor).join('');
     const auditorSelect = document.getElementById('auditorSelect');
     if (auditorSelect) auditorSelect.innerHTML = auditorOptions;
 
     // Avisos tempranos si falta alguna categoría (la terna no se podrá armar).
     const missing = [];
-    if (byCategory('PRINCIPAL').length < 3) missing.push('al menos 3 docentes PRINCIPAL');
-    if (!byCategory('AUXILIAR').length) missing.push('un docente AUXILIAR');
-    if (!byCategory('AUDITOR').length) missing.push('un docente AUDITOR');
+    if (byCategory('PRINCIPAL').length < 3) missing.push('al menos 3 jurados PRINCIPAL');
+    if (!byCategory('AUXILIAR').length) missing.push('un jurado AUXILIAR');
+    if (!byCategory('AUDITOR').length) missing.push('un jurado AUDITOR');
     if (missing.length) {
         UI.notify(`Para conformar la terna faltan: ${missing.join(', ')}. `
             + 'Asigne la categoría en Administración → Usuarios.', 'warning');
@@ -575,7 +594,7 @@ async function loadAsignacionJurado() {
     }
 }
 
-/** Deshabilita en cada select los docentes ya elegidos en otro rol de la terna. */
+/** Evita seleccionar el mismo jurado en más de un rol. */
 function syncTeacherOptions(selectIds) {
     const chosen = selectIds
         .map(id => document.getElementById(id))
@@ -689,7 +708,7 @@ async function showThesisDetails(id) {
                 <strong>${UI.escapeHTML(thesis.author || 'No disponible')}</strong></div>
             <div class="row-between"><span class="text-muted">Código</span>
                 <strong>${UI.escapeHTML(thesis.student_code || 'No disponible')}</strong></div>
-            <div class="row-between"><span class="text-muted">Asesor</span>
+            <div class="row-between"><span class="text-muted">Asesor del expediente</span>
                 <strong>${UI.escapeHTML(thesis.advisor_name || 'No asignado')}</strong></div>
             <div class="row-between"><span class="text-muted">Registro</span>
                 <strong>${UI.escapeHTML(UI.formatDateTime(thesis.submission_date))}</strong></div>
@@ -712,14 +731,14 @@ async function assignJury() {
         return;
     }
     if (!auxiliar || !auditor) {
-        UI.notify('Seleccione el docente auxiliar (asesor) y el docente auditor.', 'error');
+        UI.notify('Seleccione el jurado auxiliar (asesor) y el jurado auditor.', 'error');
         return;
     }
 
-    // Los 3 obligatorios deben ser docentes distintos
+    // Los 3 jurados principales deben ser personas distintas
     const required = [president, secretary, vocal];
     if (new Set(required).size !== 3) {
-        UI.notify('Los 3 jurados obligatorios deben ser docentes diferentes.', 'error');
+        UI.notify('Los 3 jurados principales deben ser personas diferentes.', 'error');
         return;
     }
 
@@ -732,10 +751,10 @@ async function assignJury() {
         { teacher_id: parseInt(auditor, 10), role: 'AUDITOR' }
     ];
 
-    // Ningún docente puede repetirse en la terna completa
+    // Ningún jurado puede repetirse en la terna completa
     const allIds = juries.map(j => j.teacher_id);
     if (new Set(allIds).size !== allIds.length) {
-        UI.notify('Ningún docente puede ocupar dos roles en la misma terna.', 'error');
+        UI.notify('Ningún jurado puede ocupar dos roles en la terna.', 'error');
         return;
     }
 
@@ -746,7 +765,12 @@ async function assignJury() {
 
     UI.setLoading(button, true, 'Asignando…');
 
-    const response = await api.post(`/theses/${thesisId}/assign-jury`, { juries });
+    // La solicitud del estudiante lleva carta, boleta y FUT; no requiere subir
+    // un PDF de tesis aparte para que Secretaría pueda designar la terna.
+    const response = await api.post(`/theses/${thesisId}/assign-jury`, {
+        juries,
+        solo_jurados: true
+    });
 
     UI.setLoading(button, false);
 

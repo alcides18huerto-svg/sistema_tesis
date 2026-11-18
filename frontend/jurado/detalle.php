@@ -17,13 +17,11 @@ include '../includes/sidebar.php';
     .stage-tab:hover:not(.disabled) { background: var(--c-slate-50); }
     .stage-tab.active { background: var(--c-primary-light); color: var(--c-primary-dark); border-color: var(--c-primary); }
     .stage-tab.disabled { opacity: .4; cursor: not-allowed; pointer-events: none; }
-    .detail-summary-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; }
-    .detail-jury-summary { border-left: 1px solid var(--border-soft); padding-left: 1.5rem; }
+    .detail-summary-grid { display: grid; grid-template-columns: 1fr; gap: 1.5rem; }
     .detail-content-panel { overflow: hidden; border: 1px solid var(--border-soft); border-radius: .875rem; background: #fff; }
     .detail-viewer { border: 0; border-radius: 0; box-shadow: none; }
     @media (max-width: 640px) {
-        .detail-summary-grid { grid-template-columns: 1fr; gap: 1.25rem; }
-        .detail-jury-summary { border-left: 0; border-top: 1px solid var(--border-soft); padding: 1.25rem 0 0; }
+        .detail-summary-grid { gap: 1.25rem; }
     }
 </style>
 
@@ -158,14 +156,6 @@ include '../includes/sidebar.php';
                                 <div class="progress" id="thesisDeadlineBar"><span style="width:100%"></span></div>
                             </div>
                         </dl>
-                    </div>
-                    <div class="detail-jury-summary">
-                        <h2 class="text-xs font-bold uppercase tracking-wide text-muted" style="margin-bottom:.75rem">Jurado evaluador asignado</h2>
-                        <ul id="juriesList" class="stack-sm">
-                            <li class="text-muted text-center" style="font-size:.75rem;padding:.5rem">
-                                <span class="spinner"></span> Cargando jurado…
-                            </li>
-                        </ul>
                     </div>
                 </div>
             </section>

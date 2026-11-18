@@ -580,11 +580,10 @@ const REQUEST_DOC_MAX_MB = 20;
 /** Extensiones aceptadas para los adjuntos de la solicitud. */
 const REQUEST_DOC_EXTENSIONS = ['.pdf', '.doc', '.docx'];
 
-/** Adjuntos obligatorios de la solicitud (id dropzone -> tipo backend). */
+/** Adjuntos administrativos obligatorios de la solicitud (id dropzone -> tipo backend). */
 const REQUEST_DOC_FIELDS = [
-    { dropzone: 'dropZoneCarta',  input: 'reqCartaInput',  label: 'cartaFileName',  text: 'cartaFileNameText',  type: 'CARTA_APROBACION', title: 'la carta de aceptación' },
-    { dropzone: 'dropZoneBoleta', input: 'reqBoletaInput', label: 'boletaFileName', text: 'boletaFileNameText', type: 'BOLETA_PAGO',      title: 'la boleta de pago' },
-    { dropzone: 'dropZoneFut',    input: 'reqFutInput',    label: 'futFileName',    text: 'futFileNameText',    type: 'FUT',              title: 'el FUT' },
+    { dropzone: 'dropZoneBoleta', input: 'reqBoletaInput', label: 'boletaFileName', text: 'boletaFileNameText', type: 'BOLETA_PAGO', title: 'la boleta de pago' },
+    { dropzone: 'dropZoneFut',    input: 'reqFutInput',    label: 'futFileName',    text: 'futFileNameText',    type: 'FUT',         title: 'el FUT' },
 ];
 
 function isAcceptedRequestDoc(file) {
@@ -659,7 +658,7 @@ function setupCoauthorLookup() {
     });
 }
 
-/** Zonas de arrastre de los tres adjuntos obligatorios. */
+/** Zonas de arrastre de los adjuntos administrativos obligatorios. */
 function setupRequestDropZones() {
     for (const field of REQUEST_DOC_FIELDS) {
         const dropZone = document.getElementById(field.dropzone);
@@ -732,14 +731,12 @@ async function submitRequest(event) {
     const button = document.getElementById('submitRequestBtn');
     const title = document.getElementById('reqTitle')?.value.trim();
     const studentCode = document.getElementById('studentCodeInput')?.value.trim();
-    const letterNumber = document.getElementById('reqLetterNumber')?.value.trim();
     const modality = document.querySelector('input[name="reqModality"]:checked')?.value || 'INDIVIDUAL';
     const coauthorCode = document.getElementById('coauthorCodeInput')?.value.trim() || '';
 
     // ── Validaciones previas al envío ──────────────────────────────────
     if (!title) { UI.notify('Ingrese el título de la tesis.', 'error'); return; }
     if (!studentCode) { UI.notify('No se pudo determinar su código universitario.', 'error'); return; }
-    if (!letterNumber) { UI.notify('Ingrese el número de la carta de aceptación.', 'error'); return; }
     if (modality === 'GRUPAL' && !coauthorCode) {
         UI.notify('Indique el código del segundo tesista o cambie la modalidad a individual.', 'error');
         return;
@@ -770,12 +767,10 @@ async function submitRequest(event) {
 
     UI.setLoading(button, true, 'Enviando…');
 
-    // 1) Registra la solicitud con modalidad y número de carta.
+    // 1) Registra la solicitud con la modalidad indicada.
     const response = await api.post('/theses/', {
         title,
         student_code: studentCode,
-        letter_number: letterNumber,
-        expediente_code: letterNumber,
         coauthor_student_code: modality === 'GRUPAL' ? coauthorCode : '',
     });
 
@@ -785,7 +780,7 @@ async function submitRequest(event) {
         return;
     }
 
-    // 2) Adjunta los tres documentos a la solicitud recién creada.
+    // 2) Adjunta la boleta de pago y el FUT a la solicitud recién creada.
     const failed = [];
     for (const { file, field } of attached) {
         const formData = new FormData();
@@ -809,7 +804,7 @@ async function submitRequest(event) {
     }
 
     UI.notify(
-        `Solicitud ${modality === 'GRUPAL' ? 'grupal (2 tesistas)' : 'individual'} y documentos enviados correctamente.`,
+        `Solicitud ${modality === 'GRUPAL' ? 'grupal (2 tesistas)' : 'individual'} y adjuntos administrativos enviados correctamente.`,
         'success'
     );
     setTimeout(() => { window.location.href = 'dashboard.php'; }, 1400);

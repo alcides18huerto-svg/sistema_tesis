@@ -46,7 +46,7 @@ const Etapa3Sustentacion = (() => {
         }
 
         thesisId = flow.thesis.id;
-        thesis = flow.thesis;
+        thesis = (await loadThesisDetail(thesisId)) || flow.thesis;
         stage3 = flow.stages.find(s => s.order === 3) || flow.stages[2];
 
         // Restricción de continuidad: etapa 3 requiere etapa 2 completada
@@ -64,11 +64,21 @@ const Etapa3Sustentacion = (() => {
         window.UI.refreshIcons();
     }
 
+    /** Detalle completo del expediente (incluye documentos y jurados). */
+    async function loadThesisDetail(id) {
+        try {
+            const detail = await api.get(`/theses/${id}`);
+            return (detail && !detail.error) ? detail : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
     async function reload() {
         const flow = await api.get('/stages/my/flow');
         if (flow.error) return;
         thesisId = flow.thesis.id;
-        thesis = flow.thesis;
+        thesis = (await loadThesisDetail(thesisId)) || flow.thesis;
         stage3 = flow.stages.find(s => s.order === 3) || flow.stages[2];
         renderContinuidad();
         renderMeta(thesis);
@@ -706,6 +716,7 @@ const Etapa3Sustentacion = (() => {
                 fd.append('thesis_id', thesisId);
                 fd.append('name', input.files[0].name);
                 fd.append('type', docType);
+                if (stage3) fd.append('stage_id', stage3.id);
                 const btn = input.closest('.dropzone');
                 UI.setLoading(btn, true, 'Subiendo…');
                 try {

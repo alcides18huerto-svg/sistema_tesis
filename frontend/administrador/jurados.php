@@ -24,7 +24,7 @@ include '../includes/sidebar.php';
                 </div>
                 <a href="usuarios.php" class="btn btn-primary shrink-0">
                     <i data-lucide="user-plus" width="16" height="16"></i>
-                    <span>Registrar docente</span>
+                    <span>Registrar jurado</span>
                 </a>
             </div>
 

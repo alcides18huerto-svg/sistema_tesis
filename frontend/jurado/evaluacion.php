@@ -7,7 +7,7 @@ include '../includes/sidebar.php';
 ?>
 
 <style>
-    .jury-eval-grid { gap: 0; overflow: hidden; border: 1px solid var(--border-soft); border-radius: .875rem; background: #fff; }
+    .jury-eval-grid { display: grid; gap: 0; overflow: hidden; border: 1px solid var(--border-soft); border-radius: .875rem; background: #fff; }
     .jury-eval-grid > .panel { min-width: 0; border: 0; border-radius: 0; box-shadow: none; }
     .jury-eval-grid > .panel + .panel { border-left: 1px solid var(--border-soft); }
     @media (max-width: 900px) {
@@ -52,41 +52,31 @@ include '../includes/sidebar.php';
                 </div>
             </div>
 
-            <!-- Observaciones/rúbrica y dictamen agrupados en un solo panel -->
+            <!-- Informe firmado, rúbrica y dictamen agrupados en un solo panel -->
             <div class="split-review jury-eval-grid">
 
-                <!-- Panel izquierdo: Observaciones (PROYECTO / BORRADOR) -->
-                <section id="observationsPanel" class="panel" style="min-height:34rem">
+                <!-- Informe firmado de la etapa -->
+                <section id="signedReportPanel" class="panel" style="min-height:34rem">
                     <div class="card-header">
                         <div>
                             <div class="section-title">
-                                <i data-lucide="list-checks" width="17" height="17" style="color:var(--c-primary)"></i>
-                                Observaciones de revisión
-                                <span class="badge badge-neutral" id="obsCount">0</span>
+                                <i data-lucide="file-check-2" width="17" height="17" style="color:var(--c-primary)"></i>
+                                Informe de esta etapa firmado (PDF)
                             </div>
-                            <p class="page-subtitle">Registre las correcciones detectadas durante la lectura.</p>
+                            <p class="page-subtitle">Adjunte el informe oficial firmado por el jurado.</p>
                         </div>
                     </div>
 
-                    <div class="card-body stack-sm" style="padding-bottom:.5rem">
-                        <div class="input-group">
-                            <input type="text" id="obsInput" class="input"
-                                   placeholder="Descripción de la observación…" aria-label="Descripción">
-                            <input type="number" id="obsPage" class="input input-sm"
-                                   placeholder="Pág." min="1" aria-label="Número de página">
-                            <button type="button" id="addObsBtn" class="btn btn-primary shrink-0">
-                                <i data-lucide="plus" width="15" height="15"></i>
-                                <span>Agregar</span>
-                            </button>
+                    <div class="card-body stack">
+                        <div class="field">
+                            <label class="label" for="signedReportFile">Archivo PDF firmado</label>
+                            <input type="file" id="signedReportFile" class="input" accept=".pdf,application/pdf">
+                            <p class="text-xs text-slate-400 mt-1">Seleccione únicamente un archivo PDF firmado.</p>
                         </div>
-                    </div>
 
-                    <div class="card-body" style="padding-top:.5rem;flex:1;min-height:0;overflow-y:auto">
-                        <ul id="obsList" class="stack-sm"></ul>
-                        <div id="obsEmptyState" class="empty-state">
-                            <div class="empty-icon"><i data-lucide="clipboard-list" width="24" height="24"></i></div>
-                            <p class="empty-title">Aún no hay observaciones</p>
-                            <p class="empty-hint">Agregue las correcciones que encuentre para notificar al tesista.</p>
+                        <div class="alert alert-info">
+                            <i data-lucide="info" width="16" height="16"></i>
+                            <p id="signedReportStatus">No hay informe PDF adjunto.</p>
                         </div>
                     </div>
                 </section>
@@ -174,13 +164,6 @@ include '../includes/sidebar.php';
                             <label class="label" for="comments">Comentarios generales</label>
                             <textarea id="comments" class="textarea" rows="4"
                                 placeholder="Escriba sus comentarios y recomendaciones generales para el tesista…"></textarea>
-                        </div>
-
-                        <div class="field">
-                            <label class="label" for="signedReportFile">Informe de esta etapa firmado (PDF)</label>
-                            <input type="file" id="signedReportFile" class="input" accept=".pdf,application/pdf">
-                            <p class="text-xs text-slate-400 mt-1">Adjunte el informe firmado para remitirlo a Secretaría. Se exige para dictámenes finales.</p>
-                            <p id="signedReportStatus" class="text-xs text-slate-500 mt-1">No hay informe PDF adjunto.</p>
                         </div>
 
                         <div class="alert alert-warning">

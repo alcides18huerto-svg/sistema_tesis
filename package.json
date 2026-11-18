@@ -8,6 +8,8 @@
     "start": "node backend/server.js",
     "dev": "node backend/server.js",
     "db:init": "node backend/database/init.js",
+    "build": "npm run build:css",
+    "watch": "npm run watch:css",
     "build:css": "tailwindcss -i ./frontend/assets/css/tailwind.css -o ./frontend/assets/css/app.css --minify",
     "watch:css": "tailwindcss -i ./frontend/assets/css/tailwind.css -o ./frontend/assets/css/app.css --watch"
   },

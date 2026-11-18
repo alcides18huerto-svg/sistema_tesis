@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import get_jwt_identity, get_jwt
 from datetime import datetime
+from sqlalchemy.exc import IntegrityError
 from backend.models.thesis import Thesis
 from backend.models.thesis_member import ThesisMember
 from backend.models.student import Student
@@ -9,6 +10,10 @@ from backend.models.teacher import Teacher
 from backend.models.jury import Jury
 from backend.services.thesis_service import ThesisService
 from backend.services.business_days_service import BusinessDaysService
+from backend.services.document_service import (
+    REQUIRED_REQUEST_TYPES,
+    ALLOWED_TYPES as DOCUMENT_TYPE_LABELS,
+)
 from backend.services.thesis_state_machine import ThesisStateError
 from backend.services.audit_service import AuditService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
@@ -61,8 +66,14 @@ def _thesis_traffic_light(thesis):
     """Semáforo del plazo de revisión; None si la tesis ya está dictaminada."""
     if _is_thesis_closed(thesis):
         return None
+    current_stage = getattr(thesis, 'current_stage', 'PROYECTO') or 'PROYECTO'
     for jury in thesis.juries:
-        evaluation = jury.evaluations[0] if jury.evaluations else None
+        # Buscar la evaluación de la etapa activa
+        stage_eval = next(
+            (e for e in jury.evaluations if getattr(e, 'eval_stage', 'PROYECTO') == current_stage),
+            None
+        )
+        evaluation = stage_eval or (jury.evaluations[0] if jury.evaluations else None)
         if evaluation and evaluation.due_date:
             return BusinessDaysService.get_traffic_light_status(evaluation.due_date.date())
     return None
@@ -101,11 +112,23 @@ def list_theses():
 
         my_role = None
         my_eval_status = None
+        my_jury_id = None
+        my_jury_status = None
         if role == 'DOCENTE' and teacher:
+            current_stage = getattr(t, 'current_stage', 'PROYECTO') or 'PROYECTO'
             for j in t.juries:
                 if j.teacher_id == teacher.id:
                     my_role = j.role
-                    if j.evaluations:
+                    my_jury_id = j.id
+                    my_jury_status = j.status
+                    # Buscar la evaluación de la etapa actual
+                    stage_eval = next(
+                        (e for e in j.evaluations if getattr(e, 'eval_stage', 'PROYECTO') == current_stage),
+                        None
+                    )
+                    if stage_eval:
+                        my_eval_status = stage_eval.status
+                    elif j.evaluations:
                         my_eval_status = j.evaluations[0].status
                     break
             if not my_role and t.advisor_teacher_id == teacher.id:
@@ -121,6 +144,8 @@ def list_theses():
             "title": t.title,
             "status": t.status,
             "stage": getattr(t, 'stage', 1) or 1,
+            "current_stage": getattr(t, 'current_stage', 'PROYECTO') or 'PROYECTO',
+            "stage_status": getattr(t, 'stage_status', 'EN_REVISION') or 'EN_REVISION',
             "cut_code": cut,
             "program_type": getattr(t, 'program_type', 'Maestría en Psicología') or 'Maestría en Psicología',
             "research_line": getattr(t, 'research_line', 'Psicología Clínica y de la Salud') or 'Psicología Clínica y de la Salud',
@@ -140,6 +165,8 @@ def list_theses():
             "repository_status": getattr(t, 'repository_status', 'PENDIENTE') or 'PENDIENTE',
             "traffic_light": traffic_light,
             "my_role": my_role,
+            "my_jury_id": my_jury_id,
+            "my_jury_status": my_jury_status,
             "my_evaluation_status": my_eval_status
         })
     return jsonify(result), 200
@@ -157,17 +184,27 @@ def get_thesis(thesis_id):
         return jsonify({"error": "No tiene permiso para ver esta tesis"}), 403
 
     juries_data = []
+    stage_filter = request.args.get('stage', '').strip().upper() or None
     for j in t.juries:
         teacher_name = "N/A"
         teacher = getattr(j, 'teacher', None) or Teacher.query.get(j.teacher_id)
         if teacher and teacher.user:
             teacher_name = f"{teacher.user.first_name} {teacher.user.last_name}"
-        eval_status = j.evaluations[0].status if j.evaluations else "PENDIENTE"
+        # Si se filtra por etapa, buscar la evaluación de esa etapa
+        if stage_filter and stage_filter in ('PROYECTO', 'BORRADOR', 'SUSTENTACION'):
+            from backend.models.evaluation import Evaluation as EvalModel
+            stage_eval = EvalModel.query.filter_by(jury_id=j.id, eval_stage=stage_filter).first()
+            eval_status = stage_eval.status if stage_eval else "PENDIENTE"
+        else:
+            eval_status = j.evaluations[0].status if j.evaluations else "PENDIENTE"
         juries_data.append({
             "jury_id": j.id,
+            "teacher_id": j.teacher_id,
             "role": j.role,
             "teacher_name": teacher_name,
             "status": j.status,
+            "acceptance_date": j.acceptance_date.strftime("%Y-%m-%d %H:%M") if getattr(j, 'acceptance_date', None) else None,
+            "acceptance_document_id": getattr(j, 'acceptance_document_id', None),
             "evaluation_status": eval_status
         })
 
@@ -198,11 +235,25 @@ def get_thesis(thesis_id):
     resolution_num = getattr(t, 'resolution_number', None) or (f"RD-{str(t.id).zfill(3)}-{t.submission_date.year if t.submission_date else 2026}-D-FPSI-UNHEVAL" if t.status in ('EN_REVISION', 'APROBADO', 'SUSTENTADO') else None)
     meetings_data = [m.to_dict() for m in getattr(t, 'meetings', [])]
 
+    # Identificar rol y asignación del docente autenticado si aplica
+    user = get_request_user()
+    role = get_request_role()
+    my_jury_data = None
+    if role == 'DOCENTE' and user:
+        teacher = get_teacher_for(user.id)
+        if teacher:
+            for jd in juries_data:
+                if jd.get('teacher_id') == teacher.id:
+                    my_jury_data = jd
+                    break
+
     return jsonify({
         "id": t.id,
         "title": t.title,
         "status": t.status,
         "stage": getattr(t, 'stage', 1) or 1,
+        "current_stage": getattr(t, 'current_stage', 'PROYECTO') or 'PROYECTO',
+        "stage_status": getattr(t, 'stage_status', 'EN_REVISION') or 'EN_REVISION',
         "cut_code": cut,
         "program_type": getattr(t, 'program_type', 'Maestría en Psicología') or 'Maestría en Psicología',
         "research_line": getattr(t, 'research_line', 'Psicología Clínica y de la Salud') or 'Psicología Clínica y de la Salud',
@@ -232,6 +283,7 @@ def get_thesis(thesis_id):
         "modality": "GRUPAL" if (t.extra_members or []) else "INDIVIDUAL",
         "submission_date": t.submission_date.strftime("%Y-%m-%d %H:%M") if t.submission_date else None,
         "traffic_light": traffic_light,
+        "my_jury": my_jury_data,
         "juries": juries_data,
         "documents": documents_data,
         "meetings": meetings_data,
@@ -350,15 +402,29 @@ def assign_jury(thesis_id):
     if not thesis:
         return jsonify({"error": "Expediente no encontrado"}), 404
 
-    # Modo "solo_jurados": el documento ya lo envió el estudiante en su solicitud,
-    # por lo que Secretaría únicamente designa la terna (no vuelve a subir el PDF).
+    # Modo "solo_jurados": en Mesa de Partes se adjuntan los requisitos
+    # administrativos (boleta y FUT); el PDF del proyecto se presenta después,
+    # cuando el asesor haya revisado el documento.
     if solo_jurados or thesis.status == AUTHORIZED_THESIS_STATUS:
         if requester_role == ROLE_ESTUDIANTE:
             return jsonify({"error": "Solo Secretaría puede asignar la terna de jurados"}), 403
-        if not any(d.type in THESIS_DOCUMENT_TYPES for d in thesis.documents):
+        doc_types = {
+            str(d.type or '').strip().upper()
+            for d in thesis.documents
+            if d.type
+        }
+        has_thesis_document = any(t in THESIS_DOCUMENT_TYPES for t in doc_types)
+        missing_request_docs = [t for t in REQUIRED_REQUEST_TYPES if t not in doc_types]
+        if not has_thesis_document and missing_request_docs:
+            missing = ", ".join(DOCUMENT_TYPE_LABELS.get(t, t) for t in missing_request_docs)
             return jsonify({
-                "error": "El expediente no tiene el documento de tesis enviado por el estudiante."
+                "error": (
+                    "Al expediente le faltan documentos administrativos. "
+                    f"Falta: {missing}. El estudiante debe adjuntarlos desde "
+                    "'Solicitar Trámite'."
+                )
             }), 400
+
 
     if thesis.juries and len(thesis.juries) > 0:
         return jsonify({"error": "La tesis ya tiene jurados asignados"}), 409
@@ -452,6 +518,69 @@ def create_thesis():
     stage = int(data.get('stage', 1)) if data.get('stage') else 1
     cut_code = sanitize_string(data.get('cut_code', ''))
 
+    # Reintento de una solicitud incompleta: si el estudiante ya tiene un
+    # expediente REGISTRADO sin documentos (por ejemplo, porque falló la subida
+    # de los adjuntos), se reutiliza en lugar de acumular solicitudes duplicadas.
+    resume_thesis = None
+    if not request_user_is_secretaria_or_admin() and coauthor is None:
+        pending = (
+            Thesis.query
+            .filter_by(student_id=student.id, status=AUTHORIZED_THESIS_STATUS)
+            .order_by(Thesis.submission_date.desc())
+            .all()
+        )
+        pending = [t for t in pending if not t.documents]
+        if expediente_code:
+            resume_thesis = next(
+                (t for t in pending if t.expediente_code == expediente_code), None
+            )
+        if resume_thesis is None and pending:
+            resume_thesis = pending[0]
+
+    # Evita un 500 por el índice único: si el número de expediente ya existe,
+    # la solicitud pudo haberse enviado antes (doble clic o reintento).
+    if expediente_code:
+        existing = Thesis.query.filter_by(expediente_code=expediente_code).first()
+        if existing and (resume_thesis is None or existing.id != resume_thesis.id):
+            return jsonify({
+                "error": (
+                    f"Ya existe una solicitud registrada con el número de expediente "
+                    f"'{expediente_code}'. Si ya la enviaste, revísala en 'Mis trámites' "
+                    f"en lugar de enviarla de nuevo."
+                )
+            }), 409
+
+    if resume_thesis is not None:
+        resume_thesis.title = title
+        if expediente_code:
+            resume_thesis.expediente_code = expediente_code
+        resume_thesis.letter_number = letter_number or None
+        resume_thesis.program_type = program_type
+        resume_thesis.research_line = research_line
+        resume_thesis.stage = stage
+        resume_thesis.advisor_teacher_id = advisor_teacher.id if advisor_teacher else None
+        resume_thesis.advisor_name = (
+            advisor_name or (_teacher_display_name(advisor_teacher) if advisor_teacher else None)
+        )
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            return jsonify({
+                "error": "Ya existe otra solicitud registrada con ese número de expediente."
+            }), 409
+        AuditService.log(
+            f"Solicitud incompleta reutilizada: {title[:30]}...",
+            entity_type="THESIS", entity_id=resume_thesis.id,
+        )
+        return jsonify({
+            "message": "Solicitud reutilizada para completar los adjuntos",
+            "id": resume_thesis.id,
+            "reused": True,
+            "modality": "INDIVIDUAL",
+            "members": _thesis_members_payload(resume_thesis),
+        }), 200
+
     new_thesis = Thesis(
         title=title,
         student_id=student.id,
@@ -466,20 +595,29 @@ def create_thesis():
         letter_number=letter_number or None,
     )
     db.session.add(new_thesis)
-    db.session.flush()
+    try:
+        db.session.flush()
 
-    if not new_thesis.cut_code:
-        new_thesis.cut_code = f"CUT-{datetime.utcnow().year}-{str(new_thesis.id).zfill(4)}"
-    if not new_thesis.expediente_code:
-        new_thesis.expediente_code = new_thesis.cut_code
+        if not new_thesis.cut_code:
+            new_thesis.cut_code = f"CUT-{datetime.utcnow().year}-{str(new_thesis.id).zfill(4)}"
+        if not new_thesis.expediente_code:
+            new_thesis.expediente_code = new_thesis.cut_code
 
-    if coauthor:
-        db.session.add(ThesisMember(
-            thesis_id=new_thesis.id,
-            student_id=coauthor.id,
-            position=2,
-        ))
-    db.session.commit()
+        if coauthor:
+            db.session.add(ThesisMember(
+                thesis_id=new_thesis.id,
+                student_id=coauthor.id,
+                position=2,
+            ))
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({
+            "error": (
+                "Ya existe una solicitud registrada con ese número de expediente "
+                "o carta de aceptación. Revísala en 'Mis trámites'."
+            )
+        }), 409
 
     AuditService.log(
         f"Tesis registrada: {title[:30]}..."

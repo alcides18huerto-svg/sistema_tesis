@@ -1,10 +1,13 @@
 from flask import Blueprint, request, jsonify
+from datetime import datetime
 from backend.models.jury import Jury
 from backend.models.teacher import Teacher
 from backend.models.user import User
 from backend.models.evaluation import Evaluation
 from backend.models.thesis import Thesis
 from backend.models.role import Role
+from backend.models.document import Document
+from backend.services.document_service import DocumentService
 from backend.services.audit_service import AuditService
 from backend.services.business_days_service import BusinessDaysService
 from backend.services.thesis_state_machine import ThesisStateMachine
@@ -47,6 +50,7 @@ def get_juries_by_thesis(thesis_id):
         teacher = Teacher.query.get(j.teacher_id)
         user = User.query.get(teacher.user_id) if teacher else None
         evaluation = Evaluation.query.filter_by(jury_id=j.id).first()
+        doc = Document.query.get(j.acceptance_document_id) if getattr(j, 'acceptance_document_id', None) else None
         result.append({
             "id": j.id,
             "thesis_id": j.thesis_id,
@@ -55,6 +59,12 @@ def get_juries_by_thesis(thesis_id):
             "role": j.role,
             "status": j.status,
             "assigned_date": j.assigned_date.strftime("%Y-%m-%d %H:%M") if j.assigned_date else None,
+            "acceptance_date": j.acceptance_date.strftime("%Y-%m-%d %H:%M") if getattr(j, 'acceptance_date', None) else None,
+            "acceptance_document": {
+                "id": doc.id,
+                "name": doc.name,
+                "file_path": (doc.file_path or '').replace('\\', '/').split('/')[-1]
+            } if doc else None,
             "evaluation_status": evaluation.status if evaluation else "PENDIENTE"
         })
     return jsonify(result), 200
@@ -69,6 +79,7 @@ def get_jury(jury_id):
     teacher = Teacher.query.get(j.teacher_id)
     user = User.query.get(teacher.user_id) if teacher else None
     evaluation = Evaluation.query.filter_by(jury_id=j.id).first()
+    doc = Document.query.get(j.acceptance_document_id) if getattr(j, 'acceptance_document_id', None) else None
 
     return jsonify({
         "id": j.id,
@@ -77,6 +88,12 @@ def get_jury(jury_id):
         "role": j.role,
         "status": j.status,
         "assigned_date": j.assigned_date.strftime("%Y-%m-%d %H:%M") if j.assigned_date else None,
+        "acceptance_date": j.acceptance_date.strftime("%Y-%m-%d %H:%M") if getattr(j, 'acceptance_date', None) else None,
+        "acceptance_document": {
+            "id": doc.id,
+            "name": doc.name,
+            "file_path": (doc.file_path or '').replace('\\', '/').split('/')[-1]
+        } if doc else None,
         "evaluation": {
             "id": evaluation.id,
             "status": evaluation.status,
@@ -97,11 +114,33 @@ def accept_jury(jury_id):
     if not thesis or ThesisStateMachine.is_terminal(thesis):
         return jsonify({"error": "El expediente ya está dictaminado; no admite cambios de terna"}), 409
 
+    # La aceptación solo confirma la participación. Los informes PDF firmados
+    # se adjuntan por separado al dictaminar cada etapa.
+
     j.status = "ACEPTADO"
+    j.acceptance_date = datetime.utcnow()
     db.session.commit()
 
-    AuditService.log(f"Jurado ID {jury_id} aceptó la asignación", entity_type="JURY", entity_id=jury_id)
-    return jsonify({"message": "Asignación de jurado aceptada"}), 200
+    # Notificar al estudiante y a secretaría
+    if thesis and thesis.author and thesis.author.user_id:
+        teacher = Teacher.query.get(j.teacher_id)
+        docente_name = f"{teacher.user.first_name} {teacher.user.last_name}" if teacher and teacher.user else "Un miembro del jurado"
+        NotificationService.send(
+            thesis.author.user_id,
+            f"El jurado {docente_name} ({j.role}) ha aceptado formalmente la evaluación de su tesis '{thesis.title}'."
+        )
+
+    AuditService.log(
+        f"Jurado ID {jury_id} aceptó la asignación",
+        entity_type="JURY",
+        entity_id=jury_id
+    )
+    return jsonify({
+        "message": "Asignación de jurado aceptada formalmente",
+        "jury_id": j.id,
+        "status": j.status,
+        "acceptance_date": j.acceptance_date.strftime("%Y-%m-%d %H:%M"),
+    }), 200
 
 
 @jury_bp.route('/<int:jury_id>/reject', methods=['POST'])

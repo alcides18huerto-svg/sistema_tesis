@@ -20,6 +20,10 @@ class Thesis(db.Model):
     
     # Etapa del procedimiento de tesis según manual (1 a 6)
     stage = db.Column(db.Integer, default=1)
+    # Etapa actual del flujo de evaluación de jurado (PROYECTO / BORRADOR / SUSTENTACION)
+    current_stage = db.Column(db.String(20), default='PROYECTO')
+    # Estado de la etapa actual (EN_REVISION, OBSERVADO, APROBADO, RECHAZADO)
+    stage_status = db.Column(db.String(20), default='EN_REVISION')
     # Código Único de Trámite (CUT)
     cut_code = db.Column(db.String(50), nullable=True)
     # Programa de posgrado: 'Maestría en Psicología' o 'Doctorado en Psicología'

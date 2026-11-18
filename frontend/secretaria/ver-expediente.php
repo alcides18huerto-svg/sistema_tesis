@@ -22,7 +22,7 @@ include '../includes/sidebar.php';
                         <p class="eyebrow">Detalle del expediente</p>
                         <h1 class="page-title" id="verExpTitle">Cargando expediente…</h1>
                         <p class="page-subtitle" id="verExpSubtitle">
-                            Consulte la información completa, los docentes asignados y los documentos del expediente.
+                            Consulte los datos del expediente, sus jurados y los documentos enviados por etapa.
                         </p>
                     </div>
                 </div>
@@ -32,41 +32,21 @@ include '../includes/sidebar.php';
                 </a>
             </div>
 
-            <!-- Contenido principal -->
-            <div class="grid grid-2">
+            <!-- Resumen del expediente -->
+            <section class="panel">
+                <div class="card-header">
+                    <div class="section-title">
+                        <i data-lucide="file-text" width="17" height="17" style="color:var(--c-slate-500)"></i>
+                        Informaci?n del expediente
+                    </div>
+                </div>
+                <div class="card-body stack" id="expedienteInfoBox">
+                    <p class="text-muted text-center" style="padding:2rem">
+                        <span class="spinner"></span> Cargando informaci?n.
+                    </p>
+                </div>
+            </section>
 
-                <!-- Datos del expediente -->
-                <section class="panel">
-                    <div class="card-header">
-                        <div class="section-title">
-                            <i data-lucide="file-text" width="17" height="17" style="color:var(--c-slate-500)"></i>
-                            Información del expediente
-                        </div>
-                    </div>
-                    <div class="card-body stack" id="expedienteInfoBox">
-                        <p class="text-muted text-center" style="padding:2rem">
-                            <span class="spinner"></span> Cargando información…
-                        </p>
-                    </div>
-                </section>
-
-                <!-- Docentes asignados (jurados) -->
-                <section class="panel">
-                    <div class="card-header">
-                        <div class="section-title">
-                            <i data-lucide="users" width="17" height="17" style="color:var(--c-slate-500)"></i>
-                            Docentes asignados al expediente
-                            <span class="badge badge-neutral" id="juradosCount">0</span>
-                        </div>
-                    </div>
-                    <div class="card-body stack" id="juradosBox">
-                        <p class="text-muted text-center" style="padding:2rem">
-                            <span class="spinner"></span> Cargando docentes…
-                        </p>
-                    </div>
-                </section>
-
-            </div>
 
             <!-- Documentos -->
             <section class="panel">

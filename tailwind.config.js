@@ -4,6 +4,8 @@ module.exports = {
         './frontend/**/*.php',
         './frontend/**/*.js',
         './frontend/**/*.html',
+        '!./frontend/node_modules/**',
+        '!./frontend/assets/vendor/**',
     ],
     theme: {
         extend: {

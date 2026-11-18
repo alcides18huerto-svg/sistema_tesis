@@ -128,6 +128,7 @@
         @apply flex-wrap items-center justify-between gap-3 px-5 py-4
                border-b border-slate-200 rounded-t-xl
                bg-gradient-to-r from-slate-50 to-white;
+        display: flex;
     }
 
     .card-body {
@@ -341,6 +342,7 @@
         @apply bg-white border-slate-200 rounded-xl
                px-5 py-4 flex-wrap items-center justify-between gap-4
                border-l-4 border-l-blue-600;
+        display: flex;
     }
 
     /* Rejillas.
@@ -376,6 +378,25 @@
 
     .table-wrap {
         @apply w-full overflow-x-auto;
+    }
+
+    /* Mantiene separadas las columnas de datos y permite desplazamiento
+       controlado en pantallas donde la tabla completa no cabe. */
+    .table-wrap .table {
+        min-width: 48rem;
+    }
+
+    .table .col-actions {
+        min-width: 13rem;
+        white-space: nowrap;
+    }
+
+    .table tbody td {
+        vertical-align: middle;
+    }
+
+    .cell-title {
+        min-width: 15rem;
     }
 
     /* --- Métricas (tarjetas KPI) --- */
@@ -520,6 +541,100 @@
 
     .viewer-frame {
         @apply w-full flex-1 min-h-[24rem] bg-white border-0;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Ajustes responsive del módulo Jurado
+   -------------------------------------------------------------------------- */
+@media (min-width: 1280px) {
+    .jury-eval-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .jury-eval-grid.has-rubric {
+        grid-template-columns: minmax(0, 1fr) minmax(18rem, .9fr) minmax(18rem, .9fr);
+    }
+}
+
+@media (max-width: 1279px) {
+    .jury-eval-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .jury-eval-grid > .panel:last-child {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 900px) {
+    .jury-eval-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .jury-eval-grid > .panel:last-child {
+        grid-column: auto;
+    }
+
+    .jury-eval-grid > .panel,
+    .jury-eval-grid > .panel + .panel {
+        min-height: auto !important;
+    }
+
+    .page-hero > .row:last-child {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .page-hero > .row:last-child > * {
+        flex: 1 1 10rem;
+        justify-content: center;
+    }
+
+    .card-header .row-wrap,
+    .card-header .row-wrap > * {
+        width: 100%;
+    }
+
+    .card-header .row-wrap input,
+    .card-header .row-wrap select {
+        min-width: 0 !important;
+        width: 100% !important;
+    }
+
+    .grid.grid-3 {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .table-wrap {
+        padding-left: .25rem;
+        padding-right: .25rem;
+    }
+
+    .card-flush .table-wrap {
+        padding: .75rem;
+    }
+
+    .table-wrap .table {
+        min-width: 44rem;
+    }
+
+    .page-hero {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    .input-group {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 5.5rem;
+        gap: .5rem;
+    }
+
+    .input-group .btn {
+        grid-column: 1 / -1;
+        width: 100%;
     }
 }
 

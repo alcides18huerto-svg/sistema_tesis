@@ -98,37 +98,18 @@ include '../includes/sidebar.php';
                     </div>
 
                     <div class="field">
-                        <label for="reqLetterNumber" class="label">Número de carta *</label>
-                        <input type="text" id="reqLetterNumber" class="input" required
-                               placeholder="Ej: CARTA-2026-004521">
-                    </div>
-
-                    <div class="field">
                         <label for="reqNotes" class="label">Observaciones o mensaje a Secretaría</label>
                         <textarea id="reqNotes" class="textarea" rows="3"
                                   placeholder="Información adicional sobre la solicitud…"></textarea>
                     </div>
 
-                    <!-- Adjuntos obligatorios: PDF o Word -->
+                    <!-- Adjuntos administrativos; el PDF de tesis se presenta después de la revisión. -->
                     <div class="stack">
-                        <span class="label">Documentos obligatorios (PDF o Word) *</span>
+                        <span class="label">Documentos administrativos obligatorios *</span>
                         <p class="text-xs text-slate-500 -mt-2">
-                            Adjunte los tres documentos. Formatos aceptados: PDF, DOC y DOCX · Máx 20 MB c/u.
+                            Adjunte la boleta de pago y el FUT. Formatos aceptados: PDF, DOC y DOCX · Máx 20 MB c/u.
+                            El documento de tesis se cargará en PDF al finalizar la revisión.
                         </p>
-
-                        <div class="field">
-                            <span class="label text-xs">Carta de aceptación del proyecto de tesis *</span>
-                            <div id="dropZoneCarta" class="dropzone" tabindex="0" role="button"
-                                 aria-label="Seleccionar carta de aceptación">
-                                <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5"></i></div>
-                                <p class="dropzone-title">Carta de aceptación</p>
-                                <p class="dropzone-hint">PDF, DOC o DOCX</p>
-                                <input type="file" id="reqCartaInput" accept=".pdf,.doc,.docx" required>
-                            </div>
-                            <div id="cartaFileName" class="alert alert-success hidden" style="margin-top:.5rem">
-                                <i data-lucide="check-circle-2" class="w-4 h-4"></i><span id="cartaFileNameText"></span>
-                            </div>
-                        </div>
 
                         <div class="field">
                             <span class="label text-xs">Boleta de pago *</span>
@@ -162,9 +143,8 @@ include '../includes/sidebar.php';
                     <div class="alert alert-info">
                         <i data-lucide="info" class="w-5 h-5"></i>
                         <p>
-                            <strong>Nota normativa:</strong> la solicitud se envía con la carta de aceptación,
-                            la boleta de pago y el FUT. Secretaría Académica revisará los requisitos y
-                            procederá con la designación del docente asesor y la asignación de la terna de jurados.
+                            La solicitud se envía con la boleta de pago y el FUT. Una vez finalizada la revisión,
+                            el tesista presentará el documento de tesis en formato PDF.
                         </p>
                     </div>
 

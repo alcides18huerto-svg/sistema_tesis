@@ -30,10 +30,11 @@ include '../includes/sidebar.php';
                 </div>
             </div>
 
-            <div class="grid grid-2">
+            <div class="panel overflow-hidden">
+                <div class="grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
 
                 <!-- Paso 1: Expediente -->
-                <section class="panel">
+                <section class="border-b border-slate-200 lg:border-b-0 lg:border-r">
                     <div class="card-header">
                         <div class="section-title">
                             <span class="list-index">1</span>
@@ -57,11 +58,11 @@ include '../includes/sidebar.php';
                 </section>
 
                 <!-- Paso 2: Terna -->
-                <section class="panel">
+                <section>
                     <div class="card-header">
                         <div class="section-title">
                             <span class="list-index">2</span>
-                            Designar la terna (3 principales + auxiliar + auditor)
+                            Conformar el jurado evaluador
                         </div>
                     </div>
 
@@ -76,7 +77,7 @@ include '../includes/sidebar.php';
                                 Presidente <span class="text-danger">*</span>
                             </label>
                             <select id="presidentSelect" class="select">
-                                <option value="">Cargando docentes…</option>
+                                <option value="">Cargando jurados…</option>
                             </select>
                         </div>
 
@@ -85,7 +86,7 @@ include '../includes/sidebar.php';
                                 Secretario <span class="text-danger">*</span>
                             </label>
                             <select id="secretarySelect" class="select">
-                                <option value="">Cargando docentes…</option>
+                                <option value="">Cargando jurados…</option>
                             </select>
                         </div>
 
@@ -94,26 +95,26 @@ include '../includes/sidebar.php';
                                 Vocal <span class="text-danger">*</span>
                             </label>
                             <select id="vocalSelect" class="select">
-                                <option value="">Cargando docentes…</option>
+                                <option value="">Cargando jurados…</option>
                             </select>
                         </div>
 
                         <div class="field">
                             <label for="auxiliarSelect" class="label">
-                                Asesor (docente auxiliar) <span class="text-danger">*</span>
+                                Jurado auxiliar (asesor) <span class="text-danger">*</span>
                             </label>
                             <select id="auxiliarSelect" class="select">
-                                <option value="">Cargando docentes…</option>
+                                <option value="">Cargando jurados…</option>
                             </select>
                             <span class="text-muted" style="font-size:.72rem">Se propone al azar entre los auxiliares.</span>
                         </div>
 
                         <div class="field">
                             <label for="auditorSelect" class="label">
-                                Auditor (docente auditor) <span class="text-danger">*</span>
+                                Auditor (jurado auditor) <span class="text-danger">*</span>
                             </label>
                             <select id="auditorSelect" class="select">
-                                <option value="">Cargando docentes…</option>
+                                <option value="">Cargando jurados…</option>
                             </select>
                             <span class="text-muted" style="font-size:.72rem">Se propone al azar entre los auditores.</span>
                         </div>
@@ -121,10 +122,9 @@ include '../includes/sidebar.php';
                         <div class="alert alert-warning">
                             <i data-lucide="clock" width="16" height="16"></i>
                             <p>
-                                <strong>Aviso:</strong> los roles Presidente, Secretario y Vocal deben ser
-                                <strong>docentes principales</strong> (siempre revisan). El <strong>asesor</strong> debe ser
-                                auxiliar y el <strong>auditor</strong> debe ser auditor; ambos se eligen al azar.
-                                Al confirmar iniciará el cómputo de <strong>15 días hábiles</strong> y todos serán notificados.
+                                <strong>Regla de conformación:</strong> Presidente, Secretario y Vocal deben pertenecer a la categoría
+                                <strong>principal</strong>. El asesor corresponde a la categoría auxiliar y el auditor a la categoría auditor;
+                                estos dos roles se proponen al azar. Al confirmar comenzará el plazo de <strong>15 días hábiles</strong>.
                             </p>
                         </div>
 
@@ -135,6 +135,7 @@ include '../includes/sidebar.php';
                     </div>
                 </section>
 
+                </div>
             </div>
 
         </div>

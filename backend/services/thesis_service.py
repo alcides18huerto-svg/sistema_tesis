@@ -67,9 +67,10 @@ class ThesisService:
             db.session.add(jury)
             db.session.flush()
 
-            # Crear evaluación asociada con plazo de 15 días hábiles
+            # Crear evaluación asociada para la etapa PROYECTO (15 días hábiles)
             eval_entry = Evaluation(
                 jury_id=jury.id,
+                eval_stage="PROYECTO",
                 status="PENDIENTE",
                 start_date=datetime.utcnow(),
                 due_date=due_datetime

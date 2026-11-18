@@ -1,5 +1,6 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import get_jwt_identity
+from backend.models.evaluation import Evaluation, EVAL_STAGES, EVAL_STAGE_ORDER
 from backend.services.evaluation_service import EvaluationService
 from backend.services.audit_service import AuditService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
@@ -7,7 +8,6 @@ from backend.utils.constants import ROLE_DOCENTE
 from backend.utils.access_control import can_access_evaluation, can_access_thesis_id
 from backend.models.jury import Jury
 from backend.models.teacher import Teacher
-from backend.models.evaluation import Evaluation
 from backend.models.thesis import Thesis
 
 
@@ -24,22 +24,37 @@ def _assigned_teacher_can_edit(evaluation_id):
 evaluation_bp = Blueprint('evaluation_bp', __name__)
 
 
+def _valid_stage(stage):
+    """Normaliza y valida el parámetro stage."""
+    if not stage:
+        return None
+    stage = stage.strip().upper()
+    return stage if stage in EVAL_STAGES else None
+
+
 @evaluation_bp.route('/thesis/<int:thesis_id>', methods=['GET'])
 @token_required
 def get_evaluations_by_thesis(thesis_id):
     if not can_access_thesis_id(get_request_user(), get_request_role(), thesis_id):
         return jsonify({"error": "No tiene permiso para ver las evaluaciones de esta tesis"}), 403
-    evaluations = EvaluationService.get_by_thesis(thesis_id)
+    stage = _valid_stage(request.args.get('stage'))
+    evaluations = EvaluationService.get_by_thesis(thesis_id, stage=stage)
     result = []
     for e in evaluations:
         result.append({
             "id": e.id,
             "jury_id": e.jury_id,
+            "eval_stage": e.eval_stage,
             "status": e.status,
             "start_date": e.start_date.strftime("%Y-%m-%d %H:%M") if e.start_date else None,
             "due_date": e.due_date.strftime("%Y-%m-%d %H:%M") if e.due_date else None,
             "completed_date": e.completed_date.strftime("%Y-%m-%d %H:%M") if e.completed_date else None,
-            "num_observations": len(e.observations)
+            "num_observations": len(e.observations),
+            "rubric_dominio": e.rubric_dominio,
+            "rubric_metodologia": e.rubric_metodologia,
+            "rubric_defensa": e.rubric_defensa,
+            "rubric_total": e.rubric_total,
+            "comments": e.comments,
         })
     return jsonify(result), 200
 
@@ -53,11 +68,17 @@ def get_evaluation(evaluation_id):
     return jsonify({
         "id": e.id,
         "jury_id": e.jury_id,
+        "eval_stage": e.eval_stage,
         "status": e.status,
         "start_date": e.start_date.strftime("%Y-%m-%d %H:%M") if e.start_date else None,
         "due_date": e.due_date.strftime("%Y-%m-%d %H:%M") if e.due_date else None,
         "completed_date": e.completed_date.strftime("%Y-%m-%d %H:%M") if e.completed_date else None,
-        "num_observations": len(e.observations)
+        "num_observations": len(e.observations),
+        "rubric_dominio": e.rubric_dominio,
+        "rubric_metodologia": e.rubric_metodologia,
+        "rubric_defensa": e.rubric_defensa,
+        "rubric_total": e.rubric_total,
+        "comments": e.comments,
     }), 200
 
 
@@ -81,6 +102,14 @@ def add_observation(evaluation_id):
     allowed, error = _assigned_teacher_can_edit(evaluation_id)
     if not allowed:
         return jsonify({"error": error}), 403 if error != "Evaluación no encontrada." else 404
+
+    # Validar que la etapa anterior esté aprobada
+    evaluation = EvaluationService.get_by_id(evaluation_id)
+    jury = Jury.query.get(evaluation.jury_id) if evaluation else None
+    thesis = Thesis.query.get(jury.thesis_id) if jury else None
+    if thesis and not EvaluationService.can_evaluate_stage(thesis, evaluation.eval_stage):
+        return jsonify({"error": "No puede registrar observaciones en esta etapa: la etapa anterior no ha sido aprobada."}), 409
+
     data = request.get_json() or {}
     description = data.get('description', '').strip()
     page_number = data.get('page_number')
@@ -105,48 +134,98 @@ def complete_evaluation(evaluation_id):
     allowed, error = _assigned_teacher_can_edit(evaluation_id)
     if not allowed:
         return jsonify({"error": error}), 403 if error != "Evaluación no encontrada." else 404
+
+    # Validar que la etapa anterior esté aprobada
+    evaluation = EvaluationService.get_by_id(evaluation_id)
+    jury = Jury.query.get(evaluation.jury_id) if evaluation else None
+    thesis = Thesis.query.get(jury.thesis_id) if jury else None
+    if thesis and not EvaluationService.can_evaluate_stage(thesis, evaluation.eval_stage):
+        return jsonify({"error": "No puede dictaminar esta etapa: la etapa anterior no ha sido aprobada por todos los jurados."}), 409
+
     data = request.get_json() or {}
     result = data.get('result', '').strip().upper()
+    rubric = data.get('rubric')
+    comments = data.get('comments', '').strip()
 
     if not result:
         return jsonify({"error": "El resultado es requerido (APROBADO, OBSERVADO, RECHAZADO)"}), 400
+    if data.get('signed_report_id'):
+        from backend.models.document import Document
+        signed_report = Document.query.filter_by(
+            id=data.get('signed_report_id'),
+            thesis_id=thesis.id,
+            type='INFORME_JURADO',
+        ).first()
+        expected_tag = f"jurado {evaluation.jury_id} {evaluation.eval_stage}".lower()
+        if not signed_report or not (signed_report.file_path or '').lower().endswith('.pdf'):
+            return jsonify({"error": "El informe firmado debe ser un PDF válido de esta etapa."}), 400
+        if expected_tag not in (signed_report.name or '').lower():
+            return jsonify({"error": "El informe firmado no pertenece a su jurado y etapa."}), 403
+    elif result in ('APROBADO', 'RECHAZADO'):
+        return jsonify({"error": "Adjunte el informe PDF firmado antes de enviar el dictamen final."}), 400
 
-    eval_result, error = EvaluationService.complete_evaluation(evaluation_id, result)
+    # Guardar comentarios
+    if comments and evaluation:
+        evaluation.comments = comments
+
+    eval_result, error = EvaluationService.complete_evaluation(evaluation_id, result, rubric)
     if error:
         return jsonify({"error": error}), 400
 
     AuditService.log(
-        f"Evaluación ID {evaluation_id} completada con resultado: {result}",
+        f"Evaluación ID {evaluation_id} ({evaluation.eval_stage}) completada con resultado: {result}",
         entity_type="EVALUATION",
         entity_id=evaluation_id
     )
 
-    return jsonify({"message": f"Evaluación completada: {result}"}), 200
+    return jsonify({"message": f"Evaluación completada: {result} (etapa {evaluation.eval_stage})"}), 200
 
 
 @evaluation_bp.route('/my/thesis/<int:thesis_id>', methods=['GET'])
 @role_required(ROLE_DOCENTE)
 def get_my_evaluation(thesis_id):
-    """Evaluación del docente autenticado para un expediente concreto."""
+    """Evaluación del docente autenticado para un expediente y etapa concretos."""
     teacher = Teacher.query.filter_by(user_id=int(get_jwt_identity())).first()
     if not teacher:
         return jsonify({"error": "El usuario autenticado no tiene perfil de docente."}), 403
     juries = Jury.query.filter_by(thesis_id=thesis_id, teacher_id=teacher.id).all()
     if not juries:
         return jsonify({"error": "No está asignado como jurado de este expediente."}), 403
+
+    stage = _valid_stage(request.args.get('stage'))
     jury_ids = [j.id for j in juries]
-    evaluation = Evaluation.query.filter(Evaluation.jury_id.in_(jury_ids)).first()
+    q = Evaluation.query.filter(Evaluation.jury_id.in_(jury_ids))
+    if stage:
+        q = q.filter_by(eval_stage=stage)
+    evaluation = q.first()
+
+    if not evaluation:
+        # Si no hay evaluación para la etapa pedida, devolver la de la etapa actual de la tesis
+        thesis = Thesis.query.get(thesis_id)
+        current = thesis.current_stage if thesis else 'PROYECTO'
+        evaluation = Evaluation.query.filter(
+            Evaluation.jury_id.in_(jury_ids),
+            Evaluation.eval_stage == current
+        ).first()
+
     if not evaluation:
         return jsonify({"error": "No existe una evaluación asignada para este expediente."}), 404
+
     return jsonify({
         "id": evaluation.id,
         "jury_id": evaluation.jury_id,
+        "eval_stage": evaluation.eval_stage,
         "role": juries[0].role,
         "status": evaluation.status,
         "start_date": evaluation.start_date.strftime("%Y-%m-%d %H:%M") if evaluation.start_date else None,
         "due_date": evaluation.due_date.strftime("%Y-%m-%d %H:%M") if evaluation.due_date else None,
         "completed_date": evaluation.completed_date.strftime("%Y-%m-%d %H:%M") if evaluation.completed_date else None,
-        "num_observations": len(evaluation.observations)
+        "num_observations": len(evaluation.observations),
+        "rubric_dominio": evaluation.rubric_dominio,
+        "rubric_metodologia": evaluation.rubric_metodologia,
+        "rubric_defensa": evaluation.rubric_defensa,
+        "rubric_total": evaluation.rubric_total,
+        "comments": evaluation.comments,
     }), 200
 
 
@@ -159,6 +238,7 @@ def get_overdue():
         result.append({
             "id": e.id,
             "jury_id": e.jury_id,
+            "eval_stage": e.eval_stage,
             "status": e.status,
             "due_date": e.due_date.strftime("%Y-%m-%d %H:%M") if e.due_date else None
         })
@@ -170,5 +250,6 @@ def get_overdue():
 def get_status_summary(thesis_id):
     if not can_access_thesis_id(get_request_user(), get_request_role(), thesis_id):
         return jsonify({"error": "No tiene permiso para ver el resumen de esta tesis"}), 403
-    summary = EvaluationService.get_status_summary(thesis_id)
+    stage = _valid_stage(request.args.get('stage'))
+    summary = EvaluationService.get_status_summary(thesis_id, stage=stage)
     return jsonify(summary), 200

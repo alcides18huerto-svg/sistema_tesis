@@ -366,6 +366,48 @@ class TestAuthorizationMatrix(TestBase):
         self.assertEqual(resp.get_json().get('count'), 5)
         self.assertEqual(len(Jury.query.filter_by(thesis_id=self.thesis.id).all()), 5)
 
+    def test_assign_committee_accepts_payment_and_fut_without_thesis_file(self):
+        db.session.delete(self.document)
+        for doc_type in ('BOLETA_PAGO', 'FUT'):
+            db.session.add(Document(
+                thesis_id=self.thesis.id,
+                name=doc_type,
+                type=doc_type,
+                file_path=f'{doc_type.lower()}.pdf',
+            ))
+        db.session.commit()
+
+        payload = self._committee_payload()
+        payload['solo_jurados'] = True
+        resp = self.client.post(
+            f'/api/theses/{self.thesis.id}/assign-jury',
+            json=payload,
+            headers=_auth(self.staff_token),
+        )
+
+        self.assertEqual(resp.status_code, 200, resp.get_json())
+        self.assertEqual(resp.get_json().get('count'), 5)
+
+    def test_jury_upload_requires_signed_pdf_type_and_accepted_assignment(self):
+        jury = Jury.query.filter_by(thesis_id=self.thesis.id, teacher_id=self._principals[0].id).first()
+        jury.status = 'ACEPTADO'
+        db.session.commit()
+        teacher_token = self.token_for(self.teacher_user, 'DOCENTE')
+        resp = self.client.post(
+            '/api/documents/upload',
+            data={
+                'file': (io.BytesIO(b'%PDF-1.4 signed'), 'informe.pdf'),
+                'thesis_id': str(self.thesis.id),
+                'name': 'Informe',
+                'type': 'INFORME_JURADO',
+                'stage': 'PROYECTO',
+            },
+            content_type='multipart/form-data',
+            headers=_auth(teacher_token),
+        )
+        self.assertEqual(resp.status_code, 201, resp.get_json())
+        self.assertEqual(resp.get_json()['document']['type'], 'INFORME_JURADO')
+
     def test_student_cannot_upload_documents(self):
         resp = self.client.post(
             '/api/documents/upload',
@@ -420,6 +462,27 @@ class TestDocumentValidation(TestBase):
         )
         self.assertEqual(resp.status_code, 400)
         self.assertIn('Formato no permitido', resp.get_json()['error'])
+
+    def test_student_project_upload_requires_pdf(self):
+        student = self.make_student(
+            self.make_user('project-student@unheval.edu.pe', 'ESTUDIANTE'),
+            '20204444',
+        )
+        thesis = self.make_thesis(student)
+        token = self.token_for(student.user, 'ESTUDIANTE')
+        resp = self.client.post(
+            '/api/documents/upload',
+            data={
+                'file': (io.BytesIO(b'word'), 'proyecto.docx'),
+                'thesis_id': str(thesis.id),
+                'name': 'Proyecto',
+                'type': 'PROYECTO',
+            },
+            content_type='multipart/form-data',
+            headers=_auth(token),
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('formato PDF', resp.get_json()['error'])
 
     def test_pdf_upload_requires_visible_name_clean(self):
         resp = self.client.post(

@@ -9,7 +9,10 @@ class Jury(db.Model):
     role = db.Column(db.String(50), nullable=False) # PRESIDENTE, SECRETARIO, VOCAL
     assigned_date = db.Column(db.DateTime, default=datetime.utcnow)
     status = db.Column(db.String(50), default='ASIGNADO') # ASIGNADO, ACEPTADO, RECHAZADO
+    acceptance_date = db.Column(db.DateTime, nullable=True)
+    acceptance_document_id = db.Column(db.Integer, db.ForeignKey('documents.id', ondelete='SET NULL'), nullable=True)
     
+    acceptance_document = db.relationship('Document', foreign_keys=[acceptance_document_id], lazy=True)
     teacher = db.relationship('Teacher', backref='juries', lazy=True)
     evaluations = db.relationship('Evaluation', backref='jury', lazy=True)
 

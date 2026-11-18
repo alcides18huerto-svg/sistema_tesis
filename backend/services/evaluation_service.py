@@ -1,5 +1,5 @@
-from datetime import datetime
-from backend.models.evaluation import Evaluation
+from datetime import datetime, date
+from backend.models.evaluation import Evaluation, EVAL_STAGES, EVAL_STAGE_ORDER
 from backend.models.jury import Jury
 from backend.models.observation import Observation
 from backend.models.thesis import Thesis
@@ -16,17 +16,40 @@ from backend.extensions import db
 # Estados terminales: una evaluación en estos estados no se reescribe.
 TERMINAL_EVAL_STATUSES = ("APROBADO", "RECHAZADO")
 
+# Días hábiles de plazo por etapa.
+STAGE_DEADLINE_DAYS = {
+    "PROYECTO": 15,
+    "BORRADOR": 15,
+    "SUSTENTACION": 5,
+}
+
+
+def _next_stage(current_stage):
+    """Devuelve la etapa siguiente, o None si es la última."""
+    idx = EVAL_STAGE_ORDER.get(current_stage)
+    if idx is None or idx + 1 >= len(EVAL_STAGES):
+        return None
+    return EVAL_STAGES[idx + 1]
+
 
 class EvaluationService:
     @staticmethod
-    def get_by_jury(jury_id: int):
-        return Evaluation.query.filter_by(jury_id=jury_id).first()
+    def get_by_jury(jury_id: int, stage: str = None):
+        q = Evaluation.query.filter_by(jury_id=jury_id)
+        if stage:
+            q = q.filter_by(eval_stage=stage)
+        return q.first()
 
     @staticmethod
-    def get_by_thesis(thesis_id: int):
+    def get_by_thesis(thesis_id: int, stage: str = None):
         juries = Jury.query.filter_by(thesis_id=thesis_id).all()
         jury_ids = [j.id for j in juries]
-        return Evaluation.query.filter(Evaluation.jury_id.in_(jury_ids)).all()
+        if not jury_ids:
+            return []
+        q = Evaluation.query.filter(Evaluation.jury_id.in_(jury_ids))
+        if stage:
+            q = q.filter_by(eval_stage=stage)
+        return q.all()
 
     @staticmethod
     def get_by_id(evaluation_id: int):
@@ -50,7 +73,7 @@ class EvaluationService:
 
     @staticmethod
     def is_overdue(evaluation, now: datetime = None) -> bool:
-        """True si la evaluación ya superó su fecha límite (15 días hábiles)."""
+        """True si la evaluación ya superó su fecha límite."""
         if not evaluation or not evaluation.due_date:
             return False
         return (now or datetime.utcnow()) > evaluation.due_date
@@ -76,7 +99,8 @@ class EvaluationService:
             evaluation_id=evaluation_id,
             description=description,
             page_number=page_number,
-            line_number=line_number
+            line_number=line_number,
+            eval_stage=evaluation.eval_stage
         )
         db.session.add(obs)
 
@@ -85,19 +109,21 @@ class EvaluationService:
         # El expediente también pasa a OBSERVADO para que el tesista lo vea.
         if ThesisStateMachine.can_transition(thesis, THESIS_STATUS_OBSERVADO):
             ThesisStateMachine.transition(thesis, THESIS_STATUS_OBSERVADO)
+        # Actualizar stage_status de la tesis
+        thesis.stage_status = "OBSERVADO"
         db.session.commit()
 
         if jury:
             if thesis and thesis.author and thesis.author.user_id:
                 NotificationService.send(
                     thesis.author.user_id,
-                    f"Se registró una observación en su tesis '{thesis.title}': {description[:80]}"
+                    f"Se registró una observación en su tesis '{thesis.title}' (etapa {evaluation.eval_stage}): {description[:80]}"
                 )
 
         return obs, None
 
     @staticmethod
-    def complete_evaluation(evaluation_id: int, result: str):
+    def complete_evaluation(evaluation_id: int, result: str, rubric: dict = None):
         if result not in ("APROBADO", "OBSERVADO", "RECHAZADO"):
             return None, "Resultado inválido. Use: APROBADO, OBSERVADO, RECHAZADO."
 
@@ -107,10 +133,11 @@ class EvaluationService:
         if evaluation.status in TERMINAL_EVAL_STATUSES:
             return None, "La evaluación ya está finalizada y no puede modificarse."
 
-        # Plazo normativo: vencido el término no se admiten dictámenes.
+        # Plazo normativo
         if EvaluationService.is_overdue(evaluation):
+            days = STAGE_DEADLINE_DAYS.get(evaluation.eval_stage, 15)
             return None, (
-                "El plazo de 15 días hábiles venció el "
+                f"El plazo de {days} días hábiles venció el "
                 f"{evaluation.due_date:%d/%m/%Y}. No se puede registrar el dictamen."
             )
 
@@ -121,53 +148,116 @@ class EvaluationService:
         if ThesisStateMachine.is_terminal(thesis):
             return None, "El expediente ya está dictaminado."
 
+        from backend.models.document import Document
+        report_tag = f"jurado {evaluation.jury_id} {evaluation.eval_stage}".lower()
+        signed_report = Document.query.filter_by(
+            thesis_id=thesis.id,
+            type="INFORME_JURADO",
+        ).filter(Document.name.ilike(f"%{report_tag}%")).first()
+        if not signed_report or not (signed_report.file_path or "").lower().endswith(".pdf"):
+            return None, "Debe adjuntar el informe PDF firmado de esta etapa antes de enviar el dictamen."
+
+        # Validar que no esté evaluando una etapa futura
+        if EVAL_STAGE_ORDER.get(evaluation.eval_stage, 0) > EVAL_STAGE_ORDER.get(thesis.current_stage or 'PROYECTO', 0):
+            return None, "No puede evaluar una etapa que aún no está activa."
+
+        # Rúbrica para SUSTENTACION
+        if evaluation.eval_stage == 'SUSTENTACION' and rubric:
+            evaluation.rubric_dominio = rubric.get('dominio')
+            evaluation.rubric_metodologia = rubric.get('metodologia')
+            evaluation.rubric_defensa = rubric.get('defensa')
+            scores = [s for s in [evaluation.rubric_dominio, evaluation.rubric_metodologia, evaluation.rubric_defensa] if s is not None]
+            evaluation.rubric_total = sum(scores) / len(scores) if scores else None
+
         evaluation.status = result
         evaluation.completed_date = datetime.utcnow()
 
-        # Cierre del expediente cuando toda la terna terminó.
-        EvaluationService._advance_thesis_status(thesis, result)
+        # Lógica de avance de etapa
+        EvaluationService._advance_thesis_stage(thesis, evaluation.eval_stage, result)
         db.session.commit()
 
         if thesis.author and thesis.author.user_id:
             NotificationService.send(
                 thesis.author.user_id,
-                f"Su tesis '{thesis.title}' fue evaluada como: {result}"
+                f"Su tesis '{thesis.title}' fue evaluada como: {result} (etapa {evaluation.eval_stage})"
             )
 
         return evaluation, None
 
     @staticmethod
-    def _advance_thesis_status(thesis, last_result: str):
-        """Actualiza el estado del expediente tras un dictamen, vía la máquina.
+    def _advance_thesis_stage(thesis, eval_stage: str, last_result: str):
+        """Actualiza el estado del expediente y avanza de etapa si todos aprueban.
 
-        Regla:
-          * RECHAZADO -> expediente RECHAZADO (un rechazo basta para no aprobar).
-          * Si toda la terna terminó sin rechazos -> APROBADO (incluye el caso
-            de un dictamen OBSERVADO que resulta ser el último).
-          * En cualquier otro caso -> OBSERVADO (aún hay revisiones pendientes).
+        Regla por etapa:
+          * RECHAZADO → stage_status = RECHAZADO (un rechazo basta).
+          * Si toda la terna terminó sin rechazos → APROBADO para esa etapa.
+            Si era la etapa actual, avanza a la siguiente.
+          * En cualquier otro caso → OBSERVADO (revisiones pendientes).
         """
-        statuses = [e.status for e in EvaluationService.get_by_thesis(thesis.id)]
+        evaluations = EvaluationService.get_by_thesis(thesis.id, stage=eval_stage)
+        statuses = [e.status for e in evaluations]
         any_rejected = any(s == "RECHAZADO" for s in statuses)
         all_done = bool(statuses) and all(s in TERMINAL_EVAL_STATUSES for s in statuses)
 
         def go(target):
-            """Aplica la transición si la máquina la permite (idempotente)."""
             if ThesisStateMachine.can_transition(thesis, target):
                 ThesisStateMachine.transition(thesis, target)
 
-        if last_result == "APROBADO":
-            go(THESIS_STATUS_APROBADO)
-        elif last_result == "RECHAZADO":
-            go(THESIS_STATUS_RECHAZADO)
-        elif all_done and not any_rejected:
-            # Todos los jurados se pronunciaron sin rechazos: se cierra.
-            go(THESIS_STATUS_APROBADO)
-        elif any_rejected:
-            go(THESIS_STATUS_RECHAZADO)
-        else:
-            # Quedan revisiones pendientes: el expediente sigue observado.
-            go(THESIS_STATUS_OBSERVADO)
-        return None
+        # Solo actualizar si la evaluación es de la etapa actual
+        if eval_stage == (thesis.current_stage or 'PROYECTO'):
+            if any_rejected:
+                thesis.stage_status = "RECHAZADO"
+                go(THESIS_STATUS_RECHAZADO)
+            elif all_done:
+                thesis.stage_status = "APROBADO"
+                # Avanzar a la siguiente etapa
+                next_stage = _next_stage(eval_stage)
+                if next_stage:
+                    thesis.current_stage = next_stage
+                    thesis.stage_status = "EN_REVISION"
+                    # Crear evaluaciones para la siguiente etapa
+                    EvaluationService._create_stage_evaluations(thesis, next_stage)
+                else:
+                    # Última etapa completada
+                    go(THESIS_STATUS_APROBADO)
+            elif last_result == "OBSERVADO":
+                thesis.stage_status = "OBSERVADO"
+                go(THESIS_STATUS_OBSERVADO)
+            else:
+                # Evaluación parcial: mantener en revisión
+                thesis.stage_status = "EN_REVISION"
+
+    @staticmethod
+    def _create_stage_evaluations(thesis, stage: str):
+        """Crea evaluaciones para todos los jurados de la tesis en una nueva etapa."""
+        days = STAGE_DEADLINE_DAYS.get(stage, 15)
+        due_date = BusinessDaysService.calculate_due_date(date.today(), days)
+        due_datetime = datetime.combine(due_date, datetime.max.time())
+
+        for jury in thesis.juries:
+            existing = Evaluation.query.filter_by(jury_id=jury.id, eval_stage=stage).first()
+            if existing:
+                continue
+            eval_entry = Evaluation(
+                jury_id=jury.id,
+                eval_stage=stage,
+                status="PENDIENTE",
+                start_date=datetime.utcnow(),
+                due_date=due_datetime
+            )
+            db.session.add(eval_entry)
+
+        # Notificar a los jurados
+        for jury in thesis.juries:
+            from backend.models.teacher import Teacher
+            teacher = Teacher.query.get(jury.teacher_id)
+            if teacher and teacher.user_id:
+                stage_labels = {"PROYECTO": "Proyecto de Trabajo", "BORRADOR": "Borrador de Tesis", "SUSTENTACION": "Sustentación"}
+                label = stage_labels.get(stage, stage)
+                NotificationService.send(
+                    teacher.user_id,
+                    f"Nueva etapa disponible para evaluar: {label} de '{thesis.title}'. Plazo: {days} días hábiles."
+                )
 
     @staticmethod
     def get_overdue_evaluations():
@@ -178,8 +268,8 @@ class EvaluationService:
         ).all()
 
     @staticmethod
-    def get_status_summary(thesis_id: int):
-        evaluations = EvaluationService.get_by_thesis(thesis_id)
+    def get_status_summary(thesis_id: int, stage: str = None):
+        evaluations = EvaluationService.get_by_thesis(thesis_id, stage=stage)
         summary = {
             "total": len(evaluations),
             "pendientes": sum(1 for e in evaluations if e.status == "PENDIENTE"),
@@ -189,3 +279,15 @@ class EvaluationService:
             "rechazados": sum(1 for e in evaluations if e.status == "RECHAZADO"),
         }
         return summary
+
+    @staticmethod
+    def can_evaluate_stage(thesis, stage: str) -> bool:
+        """Verifica que la etapa anterior esté completamente aprobada."""
+        idx = EVAL_STAGE_ORDER.get(stage, 0)
+        if idx == 0:
+            return True  # PROYECTO siempre se puede evaluar
+        prev_stage = EVAL_STAGES[idx - 1]
+        prev_evals = EvaluationService.get_by_thesis(thesis.id, stage=prev_stage)
+        if not prev_evals:
+            return False
+        return all(e.status == "APROBADO" for e in prev_evals)
