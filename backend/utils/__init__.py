@@ -7,8 +7,8 @@ seguridad (hash/verificación) y validadores institucionales.
 from backend.utils.constants import (  # noqa: F401
     ROLE_ADMIN,
     ROLE_SECRETARIA,
-    ROLE_DOCENTE,
-    ROLE_ESTUDIANTE,
+    ROLE_JURADO,
+    ROLE_TESISTA,
     ROLES_LIST,
     THESIS_STATUS_REGISTRADO,
     THESIS_STATUS_EN_REVISION,
@@ -40,8 +40,8 @@ from backend.utils.validators import (  # noqa: F401
 __all__ = [
     "ROLE_ADMIN",
     "ROLE_SECRETARIA",
-    "ROLE_DOCENTE",
-    "ROLE_ESTUDIANTE",
+    "ROLE_JURADO",
+    "ROLE_TESISTA",
     "ROLES_LIST",
     "THESIS_STATUS_REGISTRADO",
     "THESIS_STATUS_EN_REVISION",

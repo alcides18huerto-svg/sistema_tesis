@@ -30,7 +30,7 @@ def app():
         db.create_all()
         # Sembrar roles
         roles = {}
-        for r_name in ['ADMINISTRADOR', 'SECRETARIA', 'DOCENTE', 'ESTUDIANTE']:
+        for r_name in ['ADMINISTRADOR', 'SECRETARIA', 'JURADO', 'TESISTA']:
             role = Role(name=r_name)
             db.session.add(role)
             roles[r_name] = role
@@ -39,9 +39,9 @@ def app():
         # Sembrar usuarios
         admin = User(email="admin@unheval.edu.pe", password_hash="hash", first_name="Admin", last_name="Posgrado", role_id=roles['ADMINISTRADOR'].id)
         sec = User(email="sec@unheval.edu.pe", password_hash="hash", first_name="Secretaria", last_name="Psicologia", role_id=roles['SECRETARIA'].id)
-        doc1 = User(email="doc1@unheval.edu.pe", password_hash="hash", first_name="Docente", last_name="Clinico", role_id=roles['DOCENTE'].id)
-        doc2 = User(email="doc2@unheval.edu.pe", password_hash="hash", first_name="Docente", last_name="Educativo", role_id=roles['DOCENTE'].id)
-        est = User(email="est@unheval.edu.pe", password_hash="hash", first_name="Tesista", last_name="Maestria", role_id=roles['ESTUDIANTE'].id)
+        doc1 = User(email="doc1@unheval.edu.pe", password_hash="hash", first_name="Docente", last_name="Clinico", role_id=roles['JURADO'].id)
+        doc2 = User(email="doc2@unheval.edu.pe", password_hash="hash", first_name="Docente", last_name="Educativo", role_id=roles['JURADO'].id)
+        est = User(email="est@unheval.edu.pe", password_hash="hash", first_name="Tesista", last_name="Maestria", role_id=roles['TESISTA'].id)
 
         db.session.add_all([admin, sec, doc1, doc2, est])
         db.session.commit()

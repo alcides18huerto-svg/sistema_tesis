@@ -7,7 +7,8 @@ puede saltar etapas: `submit` exige etapa `en_proceso` y PDF cargado.
 """
 from datetime import datetime
 from backend.extensions import db
-from backend.models.thesis_stage import STAGE_DEFS, ThesisStage, StageObservation, StageEvent
+from backend.models.thesis_stage import STAGE_DEFS, STAGE_REQUIRED_DOCS, ThesisStage, StageObservation, StageEvent
+from backend.models.document import Document
 from backend.models.notification import Notification
 from backend.models.student import Student
 from backend.services.audit_service import AuditService
@@ -71,19 +72,52 @@ class StageFlowService:
             pass
 
     @staticmethod
+    def _thesis_documents(thesis):
+        return Document.query.filter_by(thesis_id=thesis.id).all()
+
+    @staticmethod
+    def _checklist(thesis, stage):
+        """Checklist de documentos requeridos de la etapa según los documentos
+        ya subidos al expediente (por tipo). Los opcionales no bloquean."""
+        required = STAGE_REQUIRED_DOCS.get(stage.code, [])
+        docs = StageFlowService._thesis_documents(thesis)
+        types_present = {(d.type or '').upper() for d in docs}
+        items = []
+        missing = []
+        for doc_type, label, optional in required:
+            uploaded = doc_type.upper() in types_present
+            items.append({"type": doc_type, "label": label,
+                          "optional": bool(optional), "uploaded": uploaded})
+            if not uploaded and not optional:
+                missing.append(label)
+        return {"items": items, "missing": missing, "complete": not missing}
+
+    @staticmethod
+    def _doc_payload(d):
+        return {"id": d.id, "name": d.name, "type": d.type,
+                "file_path": (d.file_path or "").replace("\\", "/").split("/")[-1],
+                "uploaded_at": d.uploaded_at.strftime("%Y-%m-%d %H:%M") if d.uploaded_at else None}
+
+    @staticmethod
     def get_flow(thesis):
         stages = StageFlowService.ensure_stages(thesis)
         db.session.commit() if db.session.new or db.session.dirty else None
         completed = sum(1 for s in stages if s.status == "completado")
         current = next((s for s in stages if s.status != "completado"), None)
+        thesis_docs = StageFlowService._thesis_documents(thesis)
+        from backend.services.student_history_service import StudentHistoryService
+        members = StudentHistoryService._members(thesis)
         return {
             "thesis": {"id": thesis.id, "title": thesis.title, "status": thesis.status,
                        "stage": getattr(thesis, "stage", 1),
                        "cut_code": thesis.cut_code, "expediente_code": thesis.expediente_code,
-                       "advisor_name": thesis.advisor_name},
-            "stages": [s.to_dict() for s in stages],
+                       "advisor_name": thesis.advisor_name,
+                       "members": members,
+                       "modality": "GRUPAL" if (thesis.extra_members or []) else "INDIVIDUAL",
+                       "documents": [StageFlowService._doc_payload(d) for d in thesis_docs]},
+            "stages": [s.to_dict(checklist=StageFlowService._checklist(thesis, s)) for s in stages],
             "progress_percent": round(completed / len(stages) * 100) if stages else 0,
-            "current_stage": current.to_dict() if current else None,
+            "current_stage": current.to_dict(checklist=StageFlowService._checklist(thesis, current)) if current else None,
             "events": [e.to_dict() for e in StageEvent.query.filter_by(thesis_id=thesis.id)
                        .order_by(StageEvent.created_at.desc()).limit(50).all()],
         }
@@ -102,7 +136,11 @@ class StageFlowService:
         if stage.status != "en_proceso" and stage.status != "observado":
             raise StageFlowError("Solo puede enviarse la etapa activa (en_proceso). "
                                  "Complete la etapa anterior primero.", 409)
-        if not stage.documents:
+        checklist = StageFlowService._checklist(thesis, stage)
+        if not checklist["complete"]:
+            faltan = ", ".join(checklist["missing"])
+            raise StageFlowError(f"Faltan documentos requeridos para enviar a revisión: {faltan}", 400)
+        if not stage.documents and not StageFlowService._thesis_documents(thesis):
             raise StageFlowError("Debe subir al menos un PDF antes de enviar a revisión", 400)
         stage.status = "en_revision"
         stage.submitted_at = datetime.utcnow()

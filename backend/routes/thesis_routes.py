@@ -15,7 +15,7 @@ from backend.utils.decorators import token_required, role_required, get_request_
 from backend.utils.constants import (
     CATEGORY_EXTRA_ROLE,
     PRINCIPAL_JURY_ROLES,
-    ROLE_ESTUDIANTE,
+    ROLE_TESISTA,
     ROLE_SECRETARIA,
     TEACHER_CATEGORY_AUDITOR,
     TEACHER_CATEGORY_AUXILIAR,
@@ -75,9 +75,9 @@ def list_theses():
     query = Thesis.query
 
     teacher = None
-    if role == ROLE_ESTUDIANTE:
+    if role == ROLE_TESISTA:
         query = query.join(Student).filter(Student.user_id == user.id)
-    elif role == 'DOCENTE':
+    elif role == 'JURADO':
         teacher = get_teacher_for(user.id)
         if not teacher:
             return jsonify([]), 200
@@ -92,6 +92,37 @@ def list_theses():
             )
         ).distinct()
 
+    search = (request.args.get('search') or '').strip()
+    if search:
+        from sqlalchemy import or_, cast, String as SAString
+        from sqlalchemy.orm import aliased
+        term = f"%{search}%"
+        S = aliased(Student)
+        U = aliased(User)
+        member_thesis_ids = db.session.query(ThesisMember.thesis_id).join(
+            Student, Student.id == ThesisMember.student_id
+        ).join(User, User.id == Student.user_id).filter(
+            or_(
+                Student.student_code.ilike(term),
+                User.first_name.ilike(term),
+                User.last_name.ilike(term),
+            )
+        )
+        query = query.outerjoin(S, S.id == Thesis.student_id).outerjoin(
+            U, U.id == S.user_id
+        ).filter(
+            or_(
+                Thesis.title.ilike(term),
+                Thesis.expediente_code.ilike(term),
+                Thesis.cut_code.ilike(term),
+                cast(Thesis.id, SAString).ilike(term),
+                S.student_code.ilike(term),
+                U.first_name.ilike(term),
+                U.last_name.ilike(term),
+                Thesis.id.in_(member_thesis_ids),
+            )
+        ).distinct()
+
     theses = query.order_by(Thesis.submission_date.desc()).all()
     result = []
     for t in theses:
@@ -101,7 +132,7 @@ def list_theses():
 
         my_role = None
         my_eval_status = None
-        if role == 'DOCENTE' and teacher:
+        if role == 'JURADO' and teacher:
             for j in t.juries:
                 if j.teacher_id == teacher.id:
                     my_role = j.role
@@ -129,6 +160,7 @@ def list_theses():
             "ethics_approved": bool(getattr(t, 'ethics_approved', False)),
             "resolution_number": resolution_num,
             "author": author_name,
+            "student_code": (t.author.student_code if t.author else None),
             "advisor_name": t.advisor_name,
             "expediente_code": t.expediente_code or cut or f"EXP-{t.submission_date.year if t.submission_date else ''}-{str(t.id).zfill(3)}",
             "letter_number": t.letter_number,
@@ -353,7 +385,7 @@ def assign_jury(thesis_id):
     # Modo "solo_jurados": el documento ya lo envió el estudiante en su solicitud,
     # por lo que Secretaría únicamente designa la terna (no vuelve a subir el PDF).
     if solo_jurados or thesis.status == AUTHORIZED_THESIS_STATUS:
-        if requester_role == ROLE_ESTUDIANTE:
+        if requester_role == ROLE_TESISTA:
             return jsonify({"error": "Solo Secretaría puede asignar la terna de jurados"}), 403
         if not any(d.type in THESIS_DOCUMENT_TYPES for d in thesis.documents):
             return jsonify({
@@ -414,7 +446,7 @@ def _resolve_coauthor(data, requesting_student):
 
 
 @thesis_bp.route('/', methods=['POST'])
-@role_required(ROLE_ESTUDIANTE, ROLE_SECRETARIA)
+@role_required(ROLE_TESISTA, ROLE_SECRETARIA)
 def create_thesis():
     data = request.get_json() or {}
     title = data.get('title')
@@ -605,8 +637,8 @@ def get_my_history():
     from backend.services.student_history_service import StudentHistoryService
 
     role = get_request_role()
-    if role != ROLE_ESTUDIANTE:
-        return jsonify({"error": "Este historial es exclusivo del rol ESTUDIANTE"}), 403
+    if role != ROLE_TESISTA:
+        return jsonify({"error": "Este historial es exclusivo del rol TESISTA"}), 403
 
     history = StudentHistoryService.get_history_for_student(get_request_user().id)
     if history is None:
@@ -830,8 +862,8 @@ def create_thesis_meeting(thesis_id):
         thesis_id=thesis_id,
         meeting_date=m_date,
         agreement=agreement,
-        advisor_signed=(role == 'DOCENTE'),
-        student_signed=(role == ROLE_ESTUDIANTE)
+        advisor_signed=(role == 'JURADO'),
+        student_signed=(role == ROLE_TESISTA)
     )
     db.session.add(meeting)
     db.session.commit()
@@ -846,9 +878,9 @@ def sign_thesis_meeting(thesis_id, meeting_id):
     from backend.models.thesis_meeting import ThesisMeeting
     m = ThesisMeeting.query.filter_by(id=meeting_id, thesis_id=thesis_id).first_or_404()
     role = get_request_role()
-    if role == 'DOCENTE':
+    if role == 'JURADO':
         m.advisor_signed = True
-    elif role == ROLE_ESTUDIANTE:
+    elif role == ROLE_TESISTA:
         m.student_signed = True
     else:
         m.advisor_signed = True

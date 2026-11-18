@@ -64,13 +64,13 @@ class RequestDocsBase(TestBase):
 
     def setUp(self):
         super().setUp()
-        self.owner_user = self.make_user('tesista@unheval.edu.pe', 'ESTUDIANTE')
+        self.owner_user = self.make_user('tesista@unheval.edu.pe', 'TESISTA')
         self.owner = self.make_student(self.owner_user, '20201111')
-        self.coauthor_user = self.make_user('coautor@unheval.edu.pe', 'ESTUDIANTE')
+        self.coauthor_user = self.make_user('coautor@unheval.edu.pe', 'TESISTA')
         self.coauthor = self.make_student(self.coauthor_user, '20202222')
         self.staff_user = self.make_user('sec@unheval.edu.pe', 'SECRETARIA')
         db.session.commit()
-        self.token = self.token_for(self.owner_user, 'ESTUDIANTE')
+        self.token = self.token_for(self.owner_user, 'TESISTA')
 
 
 class TestRequestDocumentFormats(RequestDocsBase):

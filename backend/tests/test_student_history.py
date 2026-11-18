@@ -23,7 +23,7 @@ from backend.models.user import User  # noqa: E402
 from backend.services.student_history_service import StudentHistoryService  # noqa: E402
 
 PASSWORD = 'ClaveSegura123'
-BASE_ROLES = ('ADMINISTRADOR', 'SECRETARIA', 'DOCENTE', 'ESTUDIANTE')
+BASE_ROLES = ('ADMINISTRADOR', 'SECRETARIA', 'JURADO', 'TESISTA')
 
 
 def _auth(token):
@@ -58,7 +58,7 @@ class TestStudentHistory(unittest.TestCase):
             self.roles[name] = role
         db.session.flush()
 
-        self.student_user = self._user('alumno@unheval.edu.pe', 'ESTUDIANTE', 'Ana')
+        self.student_user = self._user('alumno@unheval.edu.pe', 'TESISTA', 'Ana')
         self.student = Student(
             user_id=self.student_user.id,
             student_code='20201111',
@@ -68,7 +68,7 @@ class TestStudentHistory(unittest.TestCase):
         db.session.add(self.student)
         db.session.flush()
 
-        self.other_user = self._user('otro@unheval.edu.pe', 'ESTUDIANTE', 'Luis')
+        self.other_user = self._user('otro@unheval.edu.pe', 'TESISTA', 'Luis')
         self.other_student = Student(
             user_id=self.other_user.id,
             student_code='20202222',
@@ -116,8 +116,8 @@ class TestStudentHistory(unittest.TestCase):
         ))
         db.session.commit()
 
-        self.token = self._token(self.student_user, 'ESTUDIANTE')
-        self.other_token = self._token(self.other_user, 'ESTUDIANTE')
+        self.token = self._token(self.student_user, 'TESISTA')
+        self.other_token = self._token(self.other_user, 'TESISTA')
         self.staff_token = self._token(self.staff_user, 'SECRETARIA')
 
     # ── Fábricas ───────────────────────────────────────────────────────
@@ -134,7 +134,7 @@ class TestStudentHistory(unittest.TestCase):
         return user
 
     def _teacher(self, email, code):
-        user = self._user(email, 'DOCENTE', 'Doc')
+        user = self._user(email, 'JURADO', 'Doc')
         teacher = Teacher(
             user_id=user.id,
             teacher_code=code,

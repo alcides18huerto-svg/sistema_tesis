@@ -1,5 +1,5 @@
 ﻿/**
- * Módulo Estudiante — Estado, seguimiento y mesa de partes.
+ * Módulo Tesista — Estado, seguimiento y mesa de partes.
  * ---------------------------------------------------------
  * La vista se detecta por los elementos presentes en el DOM. La presentación
  * delega en UI (js/ui.js) y las notificaciones usan toasts, no alert().

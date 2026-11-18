@@ -109,7 +109,7 @@ def main():
         "ALTER TABLE documents ADD COLUMN IF NOT EXISTS thesis_stage_id INTEGER REFERENCES thesis_stages(id) ON DELETE SET NULL"))
     db.session.commit()
 
-    role_est = Role.query.filter_by(name="ESTUDIANTE").first()
+    role_est = Role.query.filter_by(name="TESISTA").first()
     advisor = Teacher.query.first()
     uploads = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "backend", "uploads", "documents"))
 
@@ -192,11 +192,11 @@ def main():
         # Observación del asesor en el borrador en revisión
         if target == "BORRADOR_REVISION" and advisor:
             db.session.add(StageObservation(
-                thesis_stage_id=active.id, author_user_id=advisor.user_id, author_role="DOCENTE",
+                thesis_stage_id=active.id, author_user_id=advisor.user_id, author_role="JURADO",
                 category="apa",
                 content="Corregir normas APA 7 en las referencias y justificar la metodología (§3.2)."))
         db.session.add(StageEvent(thesis_id=thesis.id, thesis_stage_id=active.id, actor_user_id=user.id,
-                                  actor_role="ESTUDIANTE", event_type="seed_demo",
+                                  actor_role="TESISTA", event_type="seed_demo",
                                   description=f"Demo: {first} {last} sembrado en etapa '{active.name}' ({active.status})"))
         db.session.commit()
         print(f"  OK tesis {thesis.id} -> {first} {last} ({email}) | etapa={active.name} estado={active.status}")

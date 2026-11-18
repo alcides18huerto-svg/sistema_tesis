@@ -110,12 +110,17 @@ function setKpi(elementId, value) {
 /* Expedientes                                                           */
 /* ===================================================================== */
 
+let expSearchTimer = null;
+
 function initExpedientesView() {
     loadExpedientes();
 
     const search = document.getElementById('expSearch');
     const filter = document.getElementById('expStatusFilter');
-    if (search) search.addEventListener('input', applyExpFilters);
+    if (search) search.addEventListener('input', () => {
+        clearTimeout(expSearchTimer);
+        expSearchTimer = setTimeout(loadExpedientes, 300);
+    });
     if (filter) filter.addEventListener('change', applyExpFilters);
 }
 
@@ -128,8 +133,9 @@ async function loadExpedientes() {
 
     let theses = null;
     try {
+        const term = encodeURIComponent(document.getElementById('expSearch')?.value.trim() || '');
         theses = await Promise.race([
-            api.get('/theses/'),
+            api.get('/theses/' + (term ? `?search=${term}` : '')),
             new Promise(resolve => setTimeout(() => resolve({ error: 'timeout' }), 20000))
         ]);
     } catch (err) {
@@ -156,10 +162,15 @@ function applyExpFilters() {
 
     ExpState.filtered = ExpState.all.filter(t => {
         const code = String(t.expediente_code || UI.expedientCode(t.id) || '').toLowerCase();
+        const memberCodes = (t.members || []).map(m => String(m.student_code || '').toLowerCase());
         const matchesTerm = !term
             || String(t.author || '').toLowerCase().includes(term)
             || String(t.title || '').toLowerCase().includes(term)
-            || code.includes(term);
+            || code.includes(term)
+            || String(t.cut_code || '').toLowerCase().includes(term)
+            || String(t.student_code || '').toLowerCase().includes(term)
+            || String(t.id || '').includes(term)
+            || memberCodes.some(c => c.includes(term));
         // Comparación tolerante: sin espacios, guiones ni mayúsculas de más.
         const norm = s => String(s || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
         const thesisStatus = norm(t.status) || 'REGISTRADO';

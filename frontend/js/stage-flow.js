@@ -32,13 +32,17 @@
     const obs = (s.observations || []).map(o =>
       `<li class="list-item"><div><span class="badge badge-warning">${esc(o.category)}</span>
        <p class="text-xs mt-1">${esc(o.content)}</p><p class="text-[11px] text-slate-400">${esc(o.author_role)} · ${esc(o.created_at)}</p></div></li>`).join("");
-    const canUpload = role === "ESTUDIANTE" && (s.status === "en_proceso" || s.status === "observado");
-    const canSubmit = canUpload && (s.documents || []).length > 0;
-    const canReview = role === "DOCENTE" && s.status === "en_revision";
+    const cl = s.checklist;
+    const checklist = cl && Array.isArray(cl.items) ? `<ul class="stack-sm">${cl.items.map(i =>
+      `<li class="list-item"><span class="flex items-center gap-2 text-xs"><i data-lucide="${i.uploaded ? "check-circle-2" : (i.optional ? "minus-circle" : "alert-circle")}" class="w-4 h-4 ${i.uploaded ? "text-emerald-600" : (i.optional ? "text-slate-400" : "text-amber-600")}"></i>${esc(i.label)}${i.optional ? " (opcional)" : ""}</span><span class="text-[11px] text-slate-400">${i.uploaded ? "Subido" : "Pendiente"}</span></li>`).join("")}</ul>` : "";
+    const canUpload = role === "TESISTA" && (s.status === "en_proceso" || s.status === "observado");
+    const canSubmit = canUpload && (!cl || cl.complete) && (s.documents || []).length + ((cl && cl.items.filter(i => i.uploaded).length) || 0) > 0;
+    const canReview = role === "JURADO" && s.status === "en_revision";
     const canValidate = (role === "SECRETARIA" || role === "ADMINISTRADOR") && (s.status === "en_revision" || s.status === "completado");
     return `<section class="card card-pad stack-sm" data-stage-id="${s.id}">
       <div class="row-between"><h3 class="section-title"><i data-lucide="${st.icon}" class="w-5 h-5"></i>${esc(s.name)}</h3>
       <span class="badge ${st.badge}">${esc(st.label)}</span></div>
+      ${checklist ? `<h4 class="eyebrow">Documentos requeridos</h4>${checklist}` : ""}
       <ul class="stack-sm">${docs}</ul>
       ${canUpload ? `<label class="dropzone" data-dropzone><span class="dropzone-icon"><i data-lucide="upload-cloud" class="w-6 h-6"></i></span>
         <span class="dropzone-title">Subir PDF de esta etapa</span><span class="dropzone-hint">Solo PDF/DOC/DOCX</span>

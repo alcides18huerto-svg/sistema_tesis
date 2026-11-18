@@ -84,7 +84,7 @@ class AuthService:
         db.session.commit()
 
         role = Role.query.get(user.role_id)
-        role_name = role.name if role else "ESTUDIANTE"
+        role_name = role.name if role else "TESISTA"
 
         additional_claims = {
             "role": role_name,

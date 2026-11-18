@@ -43,7 +43,7 @@ class TestLoginLockout(unittest.TestCase):
         db.drop_all()
         db.create_all()
 
-        self.role = Role(name='ESTUDIANTE', description='estudiante')
+        self.role = Role(name='TESISTA', description='estudiante')
         self.admin_role = Role(name='ADMINISTRADOR', description='admin')
         db.session.add_all([self.role, self.admin_role])
         db.session.flush()
@@ -207,7 +207,7 @@ class TestLoginLockout(unittest.TestCase):
     def test_unlock_requires_admin_role(self):
         token = create_access_token(
             identity=str(self.user.id),
-            additional_claims={'role': 'ESTUDIANTE'},
+            additional_claims={'role': 'TESISTA'},
         )
         resp = self.client.post(
             f'/api/users/{self.user.id}/unlock',

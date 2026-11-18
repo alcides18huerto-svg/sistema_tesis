@@ -41,15 +41,15 @@ class Phase1Base(TestBase):
 
     def setUp(self):
         super().setUp()
-        self.owner_user = self.make_user('tesista@unheval.edu.pe', 'ESTUDIANTE')
+        self.owner_user = self.make_user('tesista@unheval.edu.pe', 'TESISTA')
         self.owner = self.make_student(self.owner_user, '20201111')
 
-        self.teacher_user = self.make_user('asesor@unheval.edu.pe', 'DOCENTE')
+        self.teacher_user = self.make_user('asesor@unheval.edu.pe', 'JURADO')
         self.teacher_user.first_name = 'Ana'
         self.teacher_user.last_name = 'Quispe'
         self.teacher = self.make_teacher(self.teacher_user)
 
-        self.other_teacher_user = self.make_user('otro@unheval.edu.pe', 'DOCENTE')
+        self.other_teacher_user = self.make_user('otro@unheval.edu.pe', 'JURADO')
         self.other_teacher_user.first_name = 'Luis'
         self.other_teacher_user.last_name = 'Quispe'
         self.other_teacher = self.make_teacher(self.other_teacher_user)
@@ -87,12 +87,12 @@ class Phase1Base(TestBase):
 class TestAdvisorAccessById(Phase1Base):
 
     def test_advisor_access_uses_teacher_id(self):
-        self.assertTrue(can_access_thesis(self.teacher_user, 'DOCENTE', self.thesis))
+        self.assertTrue(can_access_thesis(self.teacher_user, 'JURADO', self.thesis))
 
     def test_same_last_name_is_not_advisor(self):
         """Regresión C-1: 'Luis Quispe' NO accede a la tesis asesorada por 'Ana Quispe'."""
         self.assertFalse(
-            can_access_thesis(self.other_teacher_user, 'DOCENTE', self.thesis),
+            can_access_thesis(self.other_teacher_user, 'JURADO', self.thesis),
             'Un apellido coincidente no debe otorgar acceso al expediente',
         )
 
@@ -101,24 +101,24 @@ class TestAdvisorAccessById(Phase1Base):
         self.thesis.advisor_teacher_id = None
         self.thesis.advisor_name = 'Ana Quispe'
         db.session.commit()
-        self.assertFalse(can_access_thesis(self.teacher_user, 'DOCENTE', self.thesis))
+        self.assertFalse(can_access_thesis(self.teacher_user, 'JURADO', self.thesis))
 
     def test_jury_membership_still_grants_access(self):
         self.make_jury(teacher=self.other_teacher)
-        self.assertTrue(can_access_thesis(self.other_teacher_user, 'DOCENTE', self.thesis))
+        self.assertTrue(can_access_thesis(self.other_teacher_user, 'JURADO', self.thesis))
 
     def test_staff_and_owner_keep_access(self):
         self.assertTrue(can_access_thesis(self.staff_user, 'SECRETARIA', self.thesis))
-        self.assertTrue(can_access_thesis(self.owner_user, 'ESTUDIANTE', self.thesis))
+        self.assertTrue(can_access_thesis(self.owner_user, 'TESISTA', self.thesis))
 
     def test_teacher_outside_scope_has_no_access(self):
-        outsider = self.make_user('ajeno@unheval.edu.pe', 'DOCENTE')
+        outsider = self.make_user('ajeno@unheval.edu.pe', 'JURADO')
         self.make_teacher(outsider)
-        self.assertFalse(can_access_thesis(outsider, 'DOCENTE', self.thesis))
+        self.assertFalse(can_access_thesis(outsider, 'JURADO', self.thesis))
 
     def test_theses_list_for_teacher_excludes_foreign_advisor(self):
         """GET /api/theses/ de un docente no incluye tesis asesoradas por otro."""
-        token = self.token_for(self.other_teacher_user, 'DOCENTE')
+        token = self.token_for(self.other_teacher_user, 'JURADO')
         resp = self.client.get('/api/theses/', headers=_auth(token))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.get_json(), [])
@@ -272,13 +272,13 @@ class TestJuryLifecycle(Phase1Base):
         jury, _ = self.make_jury()
         self.thesis.status = 'RECHAZADO'
         db.session.commit()
-        token = self.token_for(self.teacher_user, 'DOCENTE')
+        token = self.token_for(self.teacher_user, 'JURADO')
         resp = self.client.post(f'/api/juries/{jury.id}/accept', headers=_auth(token))
         self.assertEqual(resp.status_code, 409)
 
     def test_reject_jury_releases_pending_evaluation(self):
         jury, evaluation = self.make_jury()
-        token = self.token_for(self.teacher_user, 'DOCENTE')
+        token = self.token_for(self.teacher_user, 'JURADO')
         evaluation_id = evaluation.id
         resp = self.client.post(f'/api/juries/{jury.id}/reject', headers=_auth(token))
         self.assertEqual(resp.status_code, 200)
@@ -348,7 +348,7 @@ class TestUserEndpointIsolation(Phase1Base):
             self.assertFalse(forbidden & set(row))
 
     def test_student_cannot_read_teachers_directory(self):
-        token = self.token_for(self.owner_user, 'ESTUDIANTE')
+        token = self.token_for(self.owner_user, 'TESISTA')
         resp = self.client.get('/api/users/teachers', headers=_auth(token))
         self.assertEqual(resp.status_code, 403)
 

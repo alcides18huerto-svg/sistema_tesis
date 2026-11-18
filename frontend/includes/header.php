@@ -46,8 +46,8 @@ foreach ($segmentos as $seg) {
 $roles_por_modulo = [
     'administrador' => ['ADMINISTRADOR'],
     'secretaria'    => ['SECRETARIA', 'ADMINISTRADOR'],
-    'jurado'        => ['DOCENTE', 'SECRETARIA', 'ADMINISTRADOR'],
-    'estudiante'    => ['ESTUDIANTE'],
+    'jurado'        => ['JURADO', 'SECRETARIA', 'ADMINISTRADOR'],
+    'tesista'       => ['TESISTA'],
     'reportes'      => ['ADMINISTRADOR', 'SECRETARIA'],
     'tesis'         => null,   // cualquier usuario autenticado
     'dashboard'     => null,   // cualquier usuario autenticado

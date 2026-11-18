@@ -6,7 +6,7 @@ from backend.models.thesis import Thesis
 from backend.services.audit_service import AuditService
 from backend.services.notification_service import NotificationService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
-from backend.utils.constants import ROLE_DOCENTE
+from backend.utils.constants import ROLE_JURADO
 from backend.utils.access_control import can_access_evaluation, can_modify_observation
 from backend.extensions import db
 
@@ -60,7 +60,7 @@ def get_observations_by_thesis(thesis_id):
 
 
 @observation_bp.route('/<int:observation_id>/resolve', methods=['PUT'])
-@role_required(ROLE_DOCENTE, 'SECRETARIA', 'ADMINISTRADOR')
+@role_required(ROLE_JURADO, 'SECRETARIA', 'ADMINISTRADOR')
 def resolve_observation(observation_id):
     obs = Observation.query.get_or_404(observation_id)
     if not can_modify_observation(get_request_user(), get_request_role(), obs):
