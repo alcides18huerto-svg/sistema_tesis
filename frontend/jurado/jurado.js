@@ -447,30 +447,24 @@ async function initEvaluationView() {
     await resolvePendingEvaluation(id, resolvedStage);
     await loadExistingSignedReport(resolvedStage);
 
-    document.getElementById('addObsBtn')?.addEventListener('click', addObservation);
-    document.getElementById('obsInput')?.addEventListener('keydown', e => {
-        if (e.key === 'Enter') { e.preventDefault(); addObservation(); }
-    });
     document.getElementById('btnSubmitEval')?.addEventListener('click', submitDictamen);
     document.getElementById('signedReportFile')?.addEventListener('change', uploadSignedStageReport);
 
     UI.refreshIcons();
 }
 
-/** Adapta la interfaz según la etapa: observaciones vs rúbrica para SUSTENTACION. */
+/** Adapta la interfaz según la etapa: rúbrica para SUSTENTACION e informe firmado en todas las etapas. */
 function adaptEvaluationUI(stage, thesis) {
-    const obsPanel = document.getElementById('observationsPanel');
     const rubricPanel = document.getElementById('rubricPanel');
+    const grid = document.querySelector('.jury-eval-grid');
     const stageCfg = STAGES[stage] || STAGES.PROYECTO;
 
     if (stageCfg.mode === 'rubric') {
-        // Sustentación: mostrar rúbrica, ocultar observaciones
-        if (obsPanel) obsPanel.classList.add('hidden');
         if (rubricPanel) rubricPanel.classList.remove('hidden');
+        grid?.classList.add('has-rubric');
     } else {
-        // Proyecto/Borrador: mostrar observaciones, ocultar rúbrica
-        if (obsPanel) obsPanel.classList.remove('hidden');
         if (rubricPanel) rubricPanel.classList.add('hidden');
+        grid?.classList.remove('has-rubric');
     }
 
     // Modo lectura si la etapa ya fue superada
@@ -504,8 +498,6 @@ async function resolvePendingEvaluation(thesisId, stage) {
         || evaluation.status === 'RECHAZADO';
 
     EvaluationState.evaluation = evaluation;
-    await loadObservations(evaluation.id);
-    rotateObservationInput(evaluation.status);
 
     // Cargar rúbrica si existe
     if (evaluation.rubric_dominio != null || evaluation.rubric_metodologia != null || evaluation.rubric_defensa != null) {
@@ -1031,9 +1023,63 @@ function renderAiReview(r) {
     // Stage badge
     const stageBadge = r.stage ? renderStageBadge(r.stage) : '';
 
+    // Razonamiento de la IA (síntesis explicable a partir de las señales analizadas)
+    const reasoningParts = [];
+    if (r.structure) {
+        const pct = r.structure.completeness_pct;
+        const found = r.structure.found;
+        const total = r.structure.total;
+        const missing = (r.structure.sections || []).filter(s => !s.present).map(s => s.label);
+        let structMsg = `Estructura académica: ${pct}% de completitud (${found}/${total} secciones detectadas).`;
+        if (pct >= 85) structMsg += ' La organización del documento es sólida para esta etapa.';
+        else if (pct >= 50) structMsg += ' Hay secciones importantes por reforzar o evidenciar con mayor claridad.';
+        else structMsg += ' La estructura presenta vacíos relevantes que pueden afectar la evaluación.';
+        if (missing.length) structMsg += ` Secciones no detectadas: ${missing.join(', ')}.`;
+        reasoningParts.push(structMsg);
+    } else {
+        reasoningParts.push('No fue posible evaluar la estructura con suficiente evidencia textual extraída del documento; la conclusión se apoya en las demás señales disponibles.');
+    }
+    if (sim) {
+        let simMsg = `Similitud con otras tesis: nivel ${sim.label} (${sim.max_percent}%).`;
+        if (sim.label === 'Alta') simMsg += ' Se recomienda revisar coincidencias temáticas o textuales con trabajos previos.';
+        else if (sim.label === 'Media') simMsg += ' Existen coincidencias moderadas; conviene verificar la originalidad de los apartados afines.';
+        else simMsg += ' No se observan coincidencias relevantes en el corpus comparado.';
+        reasoningParts.push(simMsg);
+    }
+    if (pred && pred.probability_approval != null) {
+        const feats = pred.features || {};
+        let predMsg = `Predicción estimada: ${pred.probability_approval}% de probabilidad de aprobación.`;
+        const factors = [];
+        if (feats.num_observations != null) factors.push(`${feats.num_observations} observación(es) registrada(s)`);
+        if (feats.days_elapsed != null) factors.push(`${feats.days_elapsed} día(s) transcurridos`);
+        if (factors.length) predMsg += ` Factores considerados: ${factors.join(' · ')}.`;
+        predMsg += isGood
+            ? ' El perfil actual sugiere un avance favorable, sujeto a la revisión experta del jurado.'
+            : ' El perfil actual sugiere riesgo de observaciones; se recomienda atender los puntos críticos antes del dictamen.';
+        reasoningParts.push(predMsg);
+    }
+    if (r.stage_analysis && r.stage_analysis.focus) {
+        let stageMsg = `Enfoque de la etapa (${r.stage_analysis.focus}): el análisis prioriza los criterios propios de esta fase.`;
+        if (Array.isArray(r.stage_analysis.criteria) && r.stage_analysis.criteria.length) {
+            stageMsg += ` Criterios clave: ${r.stage_analysis.criteria.join(', ')}.`;
+        }
+        reasoningParts.push(stageMsg);
+    }
+    const reasoningHtml = reasoningParts.length ? `
+        <section class="alert alert-info" style="margin-bottom:1rem;align-items:flex-start">
+            <i data-lucide="brain" width="18" height="18"></i>
+            <div style="min-width:0">
+                <p class="font-bold" style="margin-bottom:.35rem">Razonamiento de la IA</p>
+                <ul class="stack-xs" style="margin:0;padding-left:1rem;list-style:disc">
+                    ${reasoningParts.map(p => `<li style="font-size:.8125rem;line-height:1.45">${UI.escapeHTML(p)}</li>`).join('')}
+                </ul>
+            </div>
+        </section>` : '';
+
     return `
         ${stageBadge ? `<div style="margin-bottom:.75rem">${stageBadge}</div>` : ''}
         ${warnings}
+        ${reasoningHtml}
         <div class="grid grid-2" style="gap:1rem">
             <div>
                 <div class="section-title" style="font-size:.8125rem;margin-bottom:.5rem">

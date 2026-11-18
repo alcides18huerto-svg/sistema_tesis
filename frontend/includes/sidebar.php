@@ -12,8 +12,8 @@ $prefix       = (isset($is_root) && $is_root) ? '' : '../';
 $role_subtitle = [
     'ADMINISTRADOR' => 'Panel Administrativo',
     'SECRETARIA'    => 'Portal Secretaría',
-    'JURADO'        => 'Portal Jurado',
-    'DOCENTE'       => 'Portal Docente',
+    'JURADO'        => 'Portal del Jurado',
+    'DOCENTE'       => 'Portal del Jurado',
     'ESTUDIANTE'    => 'Portal Estudiante',
 ][$role] ?? 'Sistema de Tesis';
 
@@ -22,7 +22,7 @@ $menus = [
     'ADMINISTRADOR' => [
         ['administrador/dashboard.php',      'layout-dashboard', 'Panel Central'],
         ['administrador/usuarios.php',       'users',            'Usuarios'],
-        ['administrador/jurados.php',        'graduation-cap',   'Catálogo Docentes'],
+        ['administrador/jurados.php',        'graduation-cap',   'Catálogo Jurados'],
         ['administrador/modelos-ia.php',     'sparkles',         'Modelos y Estructuras IA'],
         ['administrador/auditoria.php',      'shield-check',     'Logs de Auditoría'],
     ],
@@ -61,7 +61,7 @@ $items = $menus[$role] ?? [['dashboard/dashboard.php', 'layout-dashboard', 'Dash
 /** Etiquetas cortas para la barra inferior móvil. */
 $mobile_labels = [
     'Panel Central' => 'Panel',      'Usuarios' => 'Usuarios',
-    'Catálogo Docentes' => 'Docentes',
+    'Catálogo Jurados' => 'Jurados',
     'Modelos y Estructuras IA' => 'Modelos IA',
     'Logs de Auditoría' => 'Logs',   'Mi Estado' => 'Estado',
     'Etapa 1: Proyecto' => 'Etapa 1',
@@ -120,9 +120,9 @@ function nav_url($file) {
     <!-- Marca -->
     <div class="h-16 shrink-0 flex items-center gap-3 px-5
                 border-b border-slate-100 bg-slate-50">
-        <div class="w-8 h-8 rounded-lg bg-blue-600 text-white
-                    flex items-center justify-center font-bold shadow-sm shrink-0">
-            U
+        <div class="w-8 h-8 rounded-lg bg-white border border-slate-200
+                    flex items-center justify-center overflow-hidden shadow-sm shrink-0 p-0.5">
+            <img src="<?php echo $prefix; ?>assets/fonts/logo.png" alt="UNHEVAL" class="w-full h-full object-contain">
         </div>
         <div class="min-w-0">
             <p class="text-sm font-bold text-slate-900 leading-none tracking-tight">UNHEVAL</p>

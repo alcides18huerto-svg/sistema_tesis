@@ -9,7 +9,7 @@ include '../includes/header.php'; include '../includes/sidebar.php';
 <section class="card card-pad stack-sm"><p class="eyebrow">Jurado evaluador</p><h1 class="page-title">Flujo de tesis asignadas</h1>
 <p class="page-subtitle">Cada expediente progresa por 3 etapas de evaluación: <strong>Proyecto → Borrador → Sustentación</strong>.</p>
 <label class="label" for="thesisSelect">Tesis asignada</label><select id="thesisSelect" class="select"></select></section>
-<div id="stageFlowRoot"></div></div>
+<div id="stageFlowRoot" class="space-y-6"></div></div>
 </main></div>
 <?php include '../includes/footer.php'; ?>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>

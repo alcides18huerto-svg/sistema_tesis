@@ -22,11 +22,7 @@ include '../includes/sidebar.php';
                         Cada expediente pasa por <strong>3 etapas</strong>: Proyecto → Borrador → Sustentación.
                     </p>
                 </div>
-                <div class="row gap-2 shrink-0">
-                    <span class="badge badge-success">
-                        <span class="status-dot"></span> Backend conectado
-                    </span>
-                </div>
+                <div class="row gap-2 shrink-0"></div>
             </div>
 
             <!-- Indicadores -->

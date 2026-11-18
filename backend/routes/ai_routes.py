@@ -251,10 +251,26 @@ def review_thesis(thesis_id):
     Revisión completa de una tesis: estructura académica, palabras clave,
     similitud con otras tesis y predicción de aprobación.
 
+    Adaptada por etapa (?stage=PROYECTO|BORRADOR|SUSTENTACION):
+    - PROYECTO: evalúa estructura del plan y matriz de consistencia.
+    - BORRADOR: evalúa tesis completa, resultados y similitud.
+    - SUSTENTACION: sugiere preguntas clave de defensa.
+
     Pensada como sugerencia para el jurado/docente: no bloquea ni registra
     cambios sobre la evaluación.
     """
     user, role = get_request_user(), get_request_role()
+    stage = request.args.get('stage')
+    if not stage:
+        body = request.get_json(silent=True)
+        if isinstance(body, dict):
+            stage = body.get('stage', 'BORRADOR')
+        else:
+            stage = 'BORRADOR'
+    if isinstance(stage, str):
+        stage = stage.strip().upper()
+    if stage not in ('PROYECTO', 'BORRADOR', 'SUSTENTACION'):
+        stage = 'BORRADOR'
 
     thesis = db_get_thesis(thesis_id)
     if not thesis:
@@ -294,9 +310,72 @@ def review_thesis(thesis_id):
     similarity = _similarity_report(thesis, analysis_text)
     prediction = _prediction_report(thesis)
 
+    # Ajuste din?mico: la probabilidad debe reflejar se?ales reales del an?lisis
+    # (estructura, similitud, disponibilidad de texto), no solo el modelo base.
+    try:
+        base_prob = float(prediction.get("probability_approval", 0) or 0)
+        factor = 1.0
+        if structure and isinstance(structure, dict):
+            completeness = float(structure.get("completeness_pct", 0) or 0)
+            # Penaliza fuertemente documentos incompletos y premia estructura s?lida.
+            factor *= 0.30 + 0.70 * (completeness / 100.0)
+        elif not has_text:
+            factor *= 0.75
+
+        sim_label = (similarity or {}).get("label")
+        sim_max = float((similarity or {}).get("max_percent", 0) or 0)
+        if sim_label == "Alta" or sim_max >= 40:
+            factor *= 0.75
+        elif sim_label == "Media" or sim_max >= 20:
+            factor *= 0.90
+
+        adjusted = max(1.0, min(99.0, round(base_prob * factor, 2)))
+        prediction["probability_approval"] = adjusted
+        prediction["prediction"] = "PROBABLE_APROBACION" if adjusted >= 60 else "RIESGO_OBSERVACION"
+        prediction["dynamic_adjustment"] = {
+            "base_probability": round(base_prob, 2),
+            "applied_factor": round(factor, 4),
+            "signals": {
+                "structure_completeness_pct": (structure or {}).get("completeness_pct") if structure else None,
+                "similarity_label": sim_label,
+                "similarity_max_percent": sim_max,
+                "has_text": has_text,
+            },
+        }
+    except Exception:
+        # Si el ajuste falla, se conserva la predicci?n base del modelo.
+        pass
+
+    # An?lisis adaptado por etapa
+    stage_analysis = None
+    if stage == 'PROYECTO':
+        stage_analysis = {
+            "focus": "Proyecto de Trabajo",
+            "criteria": ["Planteamiento del problema", "Objetivos", "Hipótesis",
+                         "Justificación", "Marco teórico referencial", "Matriz de consistencia"],
+            "tip": "Verifique que el proyecto contenga la matriz de consistencia y la operacionalización de variables."
+        }
+    elif stage == 'SUSTENTACION':
+        stage_analysis = {
+            "focus": "Sustentación",
+            "suggested_questions": [],
+            "tip": "La IA sugiere preguntas basadas en los títulos de secciones y palabras clave del documento."
+        }
+        if keywords:
+            top_words = [k['word'] for k in keywords[:5]]
+            stage_analysis["suggested_questions"] = [
+                f"¿Cómo define y delimita el concepto de '{top_words[0]}' en su investigación?" if len(top_words) > 0 else "",
+                f"¿Qué metodología utilizó para abordar '{top_words[1] if len(top_words) > 1 else top_words[0]}'?",
+                f"¿Cuáles son las principales limitaciones de su estudio respecto a '{top_words[2] if len(top_words) > 2 else top_words[0]}'?",
+                "¿Cómo contribuye su investigación al campo de estudio y qué recomendaciones plantea?",
+                "¿Los resultados obtenidos son consistentes con su hipótesis inicial? Explique.",
+            ]
+            stage_analysis["suggested_questions"] = [q for q in stage_analysis["suggested_questions"] if q]
+
     return jsonify({
         "thesis_id": thesis.id,
         "title": thesis.title,
+        "stage": stage,
         "document": document_info,
         "extraction": {
             "characters": extraction.get("characters", 0),
@@ -307,6 +386,7 @@ def review_thesis(thesis_id):
         "keywords": keywords,
         "similarity": similarity,
         "prediction": prediction,
+        "stage_analysis": stage_analysis,
         "warnings": warnings,
         "generated_at": datetime.utcnow().isoformat(timespec='seconds'),
     }), 200
