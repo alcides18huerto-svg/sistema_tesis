@@ -19,6 +19,11 @@ from backend.utils.security import calculate_file_hash
 UPLOAD_FOLDER = os.path.join(os.path.dirname(__file__), '..', 'uploads', 'documents')
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
+# Plantilla Word del informe de evaluación, compartida por todos los expedientes.
+TEMPLATE_FOLDER = os.path.join(os.path.dirname(__file__), '..', 'uploads', 'templates')
+JURY_REPORT_TEMPLATE = 'informe_jurado.docx'
+os.makedirs(TEMPLATE_FOLDER, exist_ok=True)
+
 ALLOWED_TYPES = {
     'PDF_TESIS': 'Documento de tesis (PDF)',
     'WORD_TESIS': 'Documento de tesis (Word)',
@@ -31,6 +36,7 @@ ALLOWED_TYPES = {
     'BORRADOR': 'Borrador de tesis en formato digital',
     'BORRADOR_CORREGIDO': 'Borrador corregido (tras observaciones)',
     'INFORME_SIMILITUD': 'Informe de Similitud (PDF)',
+    'INFORME_JURADO': 'Informe firmado del jurado (PDF)',
     'REPORTE_SIMILITUD': 'Reporte de Similitud (PDF)',
     'SOLICITUD_REVISION': 'Solicitud de revisión del borrador',
     'CONSTANCIA_SIMILITUD': 'Constancia de similitud',
@@ -40,6 +46,9 @@ ALLOWED_TYPES = {
     'BOLETA_PAGO': 'Boleta de pago',
     'FUT': 'Formulario Único de Trámite (FUT)',
 }
+
+# Tipos que solo el jurado puede subir.
+JURY_ONLY_TYPES = {'INFORME_JURADO'}
 
 # Documentos obligatorios de la solicitud del tesista (PDF o Word).
 REQUIRED_REQUEST_TYPES = ('CARTA_APROBACION', 'BOLETA_PAGO', 'FUT')

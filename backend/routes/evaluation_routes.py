@@ -164,7 +164,7 @@ def complete_evaluation(evaluation_id):
     elif result in ('APROBADO', 'RECHAZADO'):
         return jsonify({"error": "Adjunte el informe PDF firmado antes de enviar el dictamen final."}), 400
 
-    # Guardar comentarios
+    # Comentarios generales: opcionales, solo se guardan si se escribieron.
     if comments and evaluation:
         evaluation.comments = comments
 

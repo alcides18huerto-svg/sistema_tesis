@@ -449,6 +449,7 @@ async function initEvaluationView() {
 
     document.getElementById('btnSubmitEval')?.addEventListener('click', submitDictamen);
     document.getElementById('signedReportFile')?.addEventListener('change', uploadSignedStageReport);
+    document.getElementById('juryTemplateBtn')?.addEventListener('click', downloadJuryReportTemplate);
 
     UI.refreshIcons();
 }
@@ -504,7 +505,7 @@ async function resolvePendingEvaluation(thesisId, stage) {
         loadRubricValues(evaluation);
     }
 
-    // Cargar comentarios
+    // Cargar comentarios (opcionales)
     const commentsEl = document.getElementById('comments');
     if (commentsEl && evaluation.comments) {
         commentsEl.value = evaluation.comments;
@@ -684,6 +685,38 @@ async function loadExistingSignedReport(stage) {
     }
 }
 
+/** Descarga la plantilla Word del informe (compartida por todas las etapas). */
+async function downloadJuryReportTemplate() {
+    const button = document.getElementById('juryTemplateBtn');
+    let token = (typeof getCachedToken === 'function') ? getCachedToken() : null;
+    if (!token && typeof getApiToken === 'function') token = await getApiToken();
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
+    UI.setLoading(button, true, 'Descargando…');
+    try {
+        const res = await fetch(`${API_BASE_URL}/documents/jury-report-template`, { headers });
+        if (!res.ok) {
+            const error = await res.json().catch(() => ({}));
+            UI.notify(error.error || 'No se pudo descargar la plantilla Word.', 'error');
+            return;
+        }
+
+        const url = URL.createObjectURL(await res.blob());
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'Informe_de_etapa_Jurado.docx';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+        console.error('[Jurado] No se pudo descargar la plantilla Word:', err);
+        UI.notify('No se pudo descargar la plantilla Word.', 'error');
+    } finally {
+        UI.setLoading(button, false);
+    }
+}
+
 async function uploadSignedStageReport() {
     const fileInput = document.getElementById('signedReportFile');
     const status = document.getElementById('signedReportStatus');
@@ -703,7 +736,8 @@ async function uploadSignedStageReport() {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('thesis_id', EvaluationState.thesisId);
-    formData.append('name', file.name);
+    // El backend exige este tag para vincular el PDF con el jurado y la etapa.
+    formData.append('name', `Jurado ${EvaluationState.evaluation.jury_id} ${String(EvaluationState.stage).toUpperCase()} - ${file.name}`);
     formData.append('type', 'INFORME_JURADO');
     formData.append('stage', EvaluationState.stage);
 
@@ -753,7 +787,7 @@ async function submitDictamen() {
         ...(EvaluationState.signedReportId ? { signed_report_id: EvaluationState.signedReportId } : {})
     };
 
-    // Comentarios
+    // Comentarios opcionales
     const commentsEl = document.getElementById('comments');
     if (commentsEl && commentsEl.value.trim()) {
         payload.comments = commentsEl.value.trim();

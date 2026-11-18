@@ -1,10 +1,18 @@
+import os
+
 from flask import Blueprint, request, jsonify, send_from_directory
 from backend.services.document_service import DocumentService
 from backend.services.audit_service import AuditService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
 from backend.utils.validators import sanitize_string, get_extension
 from backend.utils.access_control import can_access_document, can_access_thesis_id, user_is_staff
-from backend.services.document_service import UPLOAD_FOLDER
+from backend.services.document_service import (
+    UPLOAD_FOLDER,
+    TEMPLATE_FOLDER,
+    JURY_REPORT_TEMPLATE,
+    ALLOWED_TYPES,
+    JURY_ONLY_TYPES,
+)
 
 document_bp = Blueprint('document_bp', __name__)
 
@@ -36,6 +44,21 @@ def download_document(document_id):
 
 def os_basename(path: str) -> str:
     return (path or '').replace('\\', '/').split('/')[-1]
+
+
+@document_bp.route('/jury-report-template', methods=['GET'])
+@role_required('JURADO', 'SECRETARIA', 'ADMINISTRADOR')
+def download_jury_report_template():
+    """Word del informe de etapa que el jurado descarga, revisa y devuelve en PDF."""
+    if not os.path.isfile(os.path.join(TEMPLATE_FOLDER, JURY_REPORT_TEMPLATE)):
+        return jsonify({"error": "La plantilla Word del informe del jurado no está disponible."}), 404
+    return send_from_directory(
+        TEMPLATE_FOLDER,
+        JURY_REPORT_TEMPLATE,
+        as_attachment=True,
+        download_name='Informe_de_etapa_Jurado.docx',
+        mimetype=DocumentService.get_mimetype(JURY_REPORT_TEMPLATE)
+    )
 
 
 @document_bp.route('/contents/<int:document_id>', methods=['GET'])
@@ -84,7 +107,7 @@ def list_documents(thesis_id):
 
 
 @document_bp.route('/upload', methods=['POST'])
-@role_required('TESISTA', 'SECRETARIA', 'ADMINISTRADOR')
+@role_required('TESISTA', 'SECRETARIA', 'ADMINISTRADOR', 'JURADO')
 def upload_document():
     # El personal (Secretaría/Admin) puede subir documentos a cualquier expediente.
     # El estudiante puede subir documentos a su propia tesis con los tipos
@@ -103,7 +126,12 @@ def upload_document():
     role = get_request_role()
     if not can_access_thesis_id(user, role, thesis_id):
         return jsonify({"error": "No tiene permiso para subir documentos a esta tesis"}), 403
-    if not user_is_staff(role) and (doc_type or '') not in ALLOWED_TYPES:
+    if role == 'JURADO':
+        if (doc_type or '') != 'INFORME_JURADO':
+            return jsonify({"error": "El jurado solo puede subir el informe firmado de la etapa."}), 403
+    elif not user_is_staff(role) and (
+        (doc_type or '') not in ALLOWED_TYPES or (doc_type or '') in JURY_ONLY_TYPES
+    ):
         return jsonify({"error": "Tipo de documento no permitido para el estudiante"}), 403
 
     doc, error = DocumentService.upload(thesis_id, file, name, doc_type)

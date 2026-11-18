@@ -69,7 +69,18 @@ include '../includes/sidebar.php';
 
                     <div class="card-body stack">
                         <div class="field">
-                            <label class="label" for="signedReportFile">Archivo PDF firmado</label>
+                            <label class="label">1. Descargar plantilla Word</label>
+                            <p class="text-muted" style="font-size:.75rem;margin-bottom:.5rem">
+                                Descargue el informe, registre sus revisiones y guárdelo como PDF.
+                            </p>
+                            <button type="button" id="juryTemplateBtn" class="btn btn-outline btn-block">
+                                <i data-lucide="download" width="16" height="16"></i>
+                                <span>Descargar Word</span>
+                            </button>
+                        </div>
+
+                        <div class="field">
+                            <label class="label" for="signedReportFile">2. Subir informe firmado (PDF)</label>
                             <input type="file" id="signedReportFile" class="input" accept=".pdf,application/pdf">
                             <p class="text-xs text-slate-400 mt-1">Seleccione únicamente un archivo PDF firmado.</p>
                         </div>
@@ -161,7 +172,7 @@ include '../includes/sidebar.php';
                         </div>
 
                         <div class="field">
-                            <label class="label" for="comments">Comentarios generales</label>
+                            <label class="label" for="comments">Comentarios generales <span class="text-muted" style="font-weight:400">(opcional)</span></label>
                             <textarea id="comments" class="textarea" rows="4"
                                 placeholder="Escriba sus comentarios y recomendaciones generales para el tesista…"></textarea>
                         </div>
