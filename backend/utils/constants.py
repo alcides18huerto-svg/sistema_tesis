@@ -89,3 +89,19 @@ THESIS_MIN_JURIES = 5
 WORKING_DAYS_DEADLINE = 15  # 15 días hábiles para revisión de jurados
 WARNING_DAYS_URGENT = 2     # Semáforo rojo a falta de 2 días
 WARNING_DAYS_ALERT = 5      # Semáforo amarillo a falta de 5 días
+
+
+# Compatibilidad con nombres de rol heredados en BD/c?digo antiguo
+ROLE_ALIASES = {
+    'ESTUDIANTE': ROLE_TESISTA,
+    'STUDENT': ROLE_TESISTA,
+    'DOCENTE': ROLE_JURADO,
+    'TEACHER': ROLE_JURADO,
+    'ADMIN': ROLE_ADMIN,
+}
+
+def canonical_role_name(role_name):
+    if role_name is None:
+        return None
+    name = str(role_name).strip().upper()
+    return ROLE_ALIASES.get(name, name)

@@ -4,6 +4,7 @@ from backend.models.role import Role
 from backend.extensions import db
 from backend.services import login_guard
 from datetime import datetime, timedelta
+from backend.utils.constants import canonical_role_name, ROLE_TESISTA
 import logging
 
 logger = logging.getLogger(__name__)
@@ -84,7 +85,7 @@ class AuthService:
         db.session.commit()
 
         role = Role.query.get(user.role_id)
-        role_name = role.name if role else "TESISTA"
+        role_name = canonical_role_name(role.name if role else None) or ROLE_TESISTA
 
         additional_claims = {
             "role": role_name,

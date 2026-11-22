@@ -96,7 +96,7 @@ function nav_url($file) {
            class="flex-1 flex flex-col items-center justify-center gap-0.5 py-1
                   text-[10px] font-semibold rounded-lg transition-colors
                   <?php echo $active
-                        ? 'text-blue-600 bg-slate-100'
+                        ? 'text-[#00703c] bg-green-50'
                         : 'text-slate-500 hover:text-slate-900'; ?>">
             <i data-lucide="<?php echo $icon; ?>" class="w-[18px] h-[18px]"></i>
             <span><?php echo htmlspecialchars($mobile_labels[$label] ?? $label); ?></span>
@@ -107,25 +107,22 @@ function nav_url($file) {
 <!-- ============================================================
      Sidebar — fijo. Nunca se desplaza: el scroll vive en <main>.
      ============================================================ -->
-<aside class="hidden lg:flex fixed inset-y-0 left-0 z-50 w-64
-              bg-white border-r border-slate-200 flex-col">
+<aside class="sidebar-unheval hidden lg:flex fixed inset-y-0 left-0 z-50 w-64 flex-col text-white border-r border-[#047857]">
 
     <!-- Marca -->
-    <div class="h-16 shrink-0 flex items-center gap-3 px-5
-                border-b border-slate-100 bg-slate-50">
-        <div class="w-8 h-8 rounded-lg bg-white border border-slate-200
-                    flex items-center justify-center overflow-hidden shadow-sm shrink-0 p-0.5">
+    <div class="h-16 shrink-0 flex items-center gap-3 px-5 border-b border-[#047857] bg-[#065F46]">
+        <div class="w-8 h-8 rounded-lg bg-white border border-white/30 flex items-center justify-center overflow-hidden shadow-sm shrink-0 p-0.5">
             <img src="<?php echo $prefix; ?>assets/fonts/logo.png" alt="UNHEVAL" class="w-full h-full object-contain">
         </div>
         <div class="min-w-0">
-            <p class="text-sm font-bold text-slate-900 leading-none tracking-tight">UNHEVAL</p>
-            <span class="eyebrow"><?php echo htmlspecialchars($role_subtitle); ?></span>
+            <p class="text-sm font-bold text-white leading-none tracking-tight">UNHEVAL</p>
+            <span class="eyebrow text-white/70"><?php echo htmlspecialchars($role_subtitle); ?></span>
         </div>
     </div>
 
     <!-- Navegación -->
     <nav class="flex-1 min-h-0 overflow-y-auto p-3 space-y-1">
-        <p class="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400">
+        <p class="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-white/60">
             Navegación
         </p>
         <?php foreach ($items as [$file, $icon, $label]):

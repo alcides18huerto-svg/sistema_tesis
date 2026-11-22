@@ -22,7 +22,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// ── Detección de página pública: usa SCRIPT_NAME (nunca PATH_INFO/PHP_SELF) ──
+// ?? Detecci?n de p?gina p?blica: usa SCRIPT_NAME (nunca PATH_INFO/PHP_SELF) ??
 $current_file   = basename($_SERVER['SCRIPT_NAME'] ?? '');
 $public_pages   = ['index.php', 'login.php'];
 $is_public_page = in_array($current_file, $public_pages, true);
@@ -31,6 +31,41 @@ if (!isset($_SESSION['userSession']) && !$is_public_page) {
     $redirect_path = (isset($is_root) && $is_root) ? 'index.php' : '../index.php';
     header("Location: $redirect_path");
     exit();
+}
+
+// Normaliza sesiones heredadas (p. ej. rol/ruta antigua "estudiante" -> "tesista")
+// para evitar bucles de redirecci?n tras actualizaciones del sistema.
+if (isset($_SESSION['userSession']) && is_array($_SESSION['userSession'])) {
+    $session_role = strtoupper(trim((string)($_SESSION['userSession']['role'] ?? '')));
+    if ($session_role === 'ESTUDIANTE' || $session_role === 'STUDENT') {
+        $session_role = 'TESISTA';
+    }
+    if ($session_role === 'ADMIN') {
+        $session_role = 'ADMINISTRADOR';
+    }
+    if ($session_role !== '') {
+        $_SESSION['userSession']['role'] = $session_role;
+    }
+
+    $default_redirects = [
+        'ADMINISTRADOR' => 'administrador/dashboard.php',
+        'SECRETARIA'    => 'secretaria/dashboard.php',
+        'JURADO'        => 'jurado/listado.php',
+        'TESISTA'       => 'tesista/dashboard.php',
+    ];
+    $session_redirect = isset($_SESSION['userSession']['redirect']) ? (string) $_SESSION['userSession']['redirect'] : '';
+    $session_redirect = str_replace('\\', '/', $session_redirect);
+    $session_redirect = str_replace('frontend/estudiante/', 'frontend/tesista/', $session_redirect);
+    $session_redirect = str_replace('estudiante/', 'tesista/', $session_redirect);
+    $session_redirect = ltrim($session_redirect, '/');
+
+    if ($session_redirect === '' || preg_match('#^https?://#i', $session_redirect)
+        || $session_redirect === 'index.php' || $session_redirect === 'login.php'
+        || strpos($session_redirect, '..') !== false) {
+        $session_redirect = $default_redirects[$session_role] ?? 'tesista/dashboard.php';
+    }
+
+    $_SESSION['userSession']['redirect'] = $session_redirect;
 }
 
 // ── Autorización por rol según el módulo (evita abrir páginas de otros roles) ──
@@ -57,9 +92,54 @@ $roles_por_modulo = [
 if (isset($_SESSION['userSession']) && isset($roles_por_modulo[$modulo]) && is_array($roles_por_modulo[$modulo])) {
     $user_role = $_SESSION['userSession']['role'] ?? '';
     if (!in_array($user_role, $roles_por_modulo[$modulo], true)) {
+        $default_redirects = [
+            'ADMINISTRADOR' => 'administrador/dashboard.php',
+            'SECRETARIA'    => 'secretaria/dashboard.php',
+            'JURADO'        => 'jurado/listado.php',
+            'TESISTA'       => 'tesista/dashboard.php',
+        ];
+        $destino = $_SESSION['userSession']['redirect'] ?? ($default_redirects[$user_role] ?? 'index.php');
+        $destino_path = parse_url((string) $destino, PHP_URL_PATH) ?: (string) $destino;
+        $destino_norm = str_replace('\\', '/', ltrim($destino_path, '/'));
+        $destino_norm = ltrim($destino_norm, '/');
+
+        $destino_modulo = '';
+        if (preg_match('#(?:^|/)frontend/([^/]+)/#', '/' . $destino_norm . '/', $m)) {
+            $destino_modulo = $m[1];
+        } elseif (preg_match('#^([^/]+)/#', $destino_norm, $m)) {
+            $destino_modulo = $m[1];
+        }
+
+        $destino_permitido = true;
+        if ($destino_modulo !== '' && isset($roles_por_modulo[$destino_modulo]) && is_array($roles_por_modulo[$destino_modulo])) {
+            $destino_permitido = in_array($user_role, $roles_por_modulo[$destino_modulo], true);
+        }
+
+        $basename_dest = strtolower(basename($destino_norm));
+        $destino_es_login = in_array($basename_dest, ['index.php', 'login.php', 'recuperar.php', 'logout.php'], true);
+        $ya_denegado = isset($_GET['error']) && $_GET['error'] === 'acceso_denegado';
+        $bucle_probable = $ya_denegado
+            || ($destino_modulo !== '' && $destino_modulo === $modulo)
+            || !$destino_permitido
+            || $destino_es_login
+            || $destino_norm === '';
+
+        if ($bucle_probable) {
+            $_SESSION = [];
+            if (ini_get('session.use_cookies')) {
+                $params = session_get_cookie_params();
+                setcookie(session_name(), '', time() - 42000, $params['path'] ?? '/', $params['domain'] ?? '', $params['secure'] ?? false, $params['httponly'] ?? true);
+            }
+            session_destroy();
+            session_start();
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+            $login_path = (isset($is_root) && $is_root) ? 'index.php' : '../index.php';
+            header("Location: {$login_path}?error=acceso_denegado");
+            exit();
+        }
+
         http_response_code(403);
-        $destino = $_SESSION['userSession']['redirect'] ?? 'index.php';
-        header("Location: " . (isset($is_root) && $is_root ? '' : '../') . $destino . '?error=acceso_denegado');
+        header("Location: " . (isset($is_root) && $is_root ? '' : '../') . $destino_norm . '?error=acceso_denegado');
         exit();
     }
 }

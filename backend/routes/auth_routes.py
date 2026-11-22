@@ -4,6 +4,7 @@ from backend.services.auth_service import AuthService
 from backend.services.audit_service import AuditService
 from backend.services.password_reset_service import PasswordResetService
 from backend.utils.decorators import token_required, get_request_user, get_request_role
+from backend.utils.constants import canonical_role_name, ROLE_TESISTA
 from datetime import timedelta
 
 auth_bp = Blueprint('auth_bp', __name__)
@@ -136,9 +137,9 @@ def reset_password():
 @token_required
 def get_current_user():
     user = get_request_user()
-    role = get_request_role()
+    role = canonical_role_name(get_request_role())
     student_code = None
-    if role == 'TESISTA' and user:
+    if role == ROLE_TESISTA and user:
         from backend.models.student import Student
         student = Student.query.filter_by(user_id=user.id).first()
         student_code = student.student_code if student else None

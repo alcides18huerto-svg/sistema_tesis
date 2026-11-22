@@ -6,6 +6,7 @@ from backend.models.evaluation import Evaluation
 from backend.models.jury import Jury
 from backend.models.document import Document
 from backend.utils.constants import (
+    canonical_role_name,
     ROLE_ADMIN,
     ROLE_SECRETARIA,
     ROLE_JURADO,

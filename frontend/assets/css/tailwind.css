@@ -22,14 +22,7 @@
 
     body {
         @apply text-slate-800 font-sans antialiased;
-        /* Fondo con gradiente sutil: da profundidad y hace resaltar las
-           tarjetas blancas (antes el body era slate-50, casi igual al card). */
-        background-color: #eef2f8;
-        background-image:
-            radial-gradient(circle at 12% 0%, rgba(37, 99, 235, 0.06), transparent 42%),
-            radial-gradient(circle at 88% 8%, rgba(99, 102, 241, 0.05), transparent 46%),
-            linear-gradient(180deg, #f1f5fb 0%, #e7edf7 100%);
-        background-attachment: fixed;
+        background-color: #FFFFFF;
     }
 
     /* La app ocupa la ventana; el scroll vive en <main>, no en el body. */
@@ -126,8 +119,7 @@
 
     .card-header {
         @apply flex-wrap items-center justify-between gap-3 px-5 py-4
-               border-b border-slate-200 rounded-t-xl
-               bg-gradient-to-r from-slate-50 to-white;
+               border-b border-slate-200 rounded-t-xl bg-[#E3DAC9];
         display: flex;
     }
 
@@ -188,7 +180,7 @@
     /* --- Badges --- */
     .badge {
         @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold
-               border whitespace-nowrap;
+               border whitespace-nowrap shadow-sm;
     }
 
     /* Cabecera de pagina compacta con acento institucional: barra lateral
@@ -234,7 +226,7 @@
     }
 
     .table thead th {
-        @apply bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500 px-4 py-3 border-b border-slate-200 whitespace-nowrap;
+        @apply bg-[#E3DAC9] text-[11px] font-bold uppercase tracking-wide text-slate-600 px-4 py-3 border-b border-slate-200 whitespace-nowrap;
     }
 
     .table tbody td {
@@ -271,6 +263,29 @@
 
     .nav-item-active {
         @apply bg-blue-50 text-blue-700 border-l-blue-600;
+    }
+
+    /* Sidebar institucional */
+    .sidebar-unheval {
+        background-color: #065F46;
+        border-right: 1px solid #047857;
+    }
+
+    .sidebar-unheval .nav-item {
+        @apply text-white/90 hover:text-white;
+        border-left: 4px solid transparent;
+    }
+
+    .sidebar-unheval .nav-item:hover {
+        background-color: rgba(255, 255, 255, 0.12);
+    }
+
+    .sidebar-unheval .nav-item-active {
+        @apply text-slate-900;
+        background-color: #FFFFFF;
+        border-left: 4px solid #34D399;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
     }
 
     /* --- Estado vacío --- */
@@ -550,10 +565,12 @@
 @media (min-width: 1280px) {
     .jury-eval-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.25rem;
     }
 
     .jury-eval-grid.has-rubric {
         grid-template-columns: minmax(0, 1fr) minmax(18rem, .9fr) minmax(18rem, .9fr);
+        gap: 1.25rem;
     }
 }
 
@@ -635,6 +652,30 @@
     .input-group .btn {
         grid-column: 1 / -1;
         width: 100%;
+    }
+}
+
+/* Distribución del flujo dinámico y su panel lateral */
+.stage-flow-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+    gap: 2rem;
+    align-items: start;
+    margin-top: 1.5rem;
+}
+
+.stage-flow-main {
+    min-width: 0;
+}
+
+.stage-flow-layout > aside {
+    min-width: 0;
+}
+
+@media (max-width: 1023px) {
+    .stage-flow-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1.25rem;
     }
 }
 

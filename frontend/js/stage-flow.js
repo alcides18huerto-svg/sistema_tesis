@@ -80,8 +80,8 @@
     root.innerHTML = `<section class="card card-pad stack-sm">
         <p class="eyebrow">Flujo de Etapas Dinámico</p>
         <h2 class="page-title">${esc(flow.thesis.title)}</h2>${stepperHTML(flow)}</section>
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        <div class="lg:col-span-2 stack">${(flow.stages || []).map(s => stageCardHTML(s, role)).join("")}</div>
+      <div class="stage-flow-layout">
+        <div class="stage-flow-main stack">${(flow.stages || []).map(s => stageCardHTML(s, role)).join("")}</div>
         ${sidebarHTML(flow)}</div>`;
     window.UI.refreshIcons();
   }

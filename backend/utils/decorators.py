@@ -4,6 +4,7 @@ from flask_jwt_extended import verify_jwt_in_request, get_jwt, get_jwt_identity
 from backend.models.user import User
 from backend.models.role import Role
 from backend.extensions import db
+from backend.utils.constants import canonical_role_name
 
 
 def _load_active_user_with_role():
@@ -21,7 +22,7 @@ def _load_active_user_with_role():
     if not user or not user.is_active:
         return None, None
     role = db.session.get(Role, user.role_id)
-    role_name = role.name if role else None
+    role_name = canonical_role_name(role.name if role else None)
     return user, role_name
 
 
@@ -71,7 +72,8 @@ def token_required(fn):
 
 
 def get_request_role():
-    return getattr(request, 'current_role', None) or (get_jwt() or {}).get('role')
+    role = getattr(request, 'current_role', None) or (get_jwt() or {}).get('role')
+    return canonical_role_name(role)
 
 
 def get_request_user():

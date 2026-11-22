@@ -107,18 +107,25 @@ if ($http_code === 401) {
 if ($http_code === 200 && isset($data['token'])) {
     unset($_SESSION['login_email']); // no hace falta conservar el correo
     $user = $data['user'];
-    $role = $user['role'] ?? 'TESISTA';
+    $role = strtoupper(trim((string)($user['role'] ?? 'TESISTA')));
+    $role_aliases = [
+        'ESTUDIANTE' => 'TESISTA',
+        'STUDENT'    => 'TESISTA',
+        'ADMIN'      => 'ADMINISTRADOR',
+    ];
+    if (isset($role_aliases[$role])) {
+        $role = $role_aliases[$role];
+    }
 
     $redirect_map = [
         'ADMINISTRADOR' => 'administrador/dashboard.php',
         'SECRETARIA'    => 'secretaria/dashboard.php',
-        'JURADO'       => 'jurado/listado.php',
         'JURADO'        => 'jurado/listado.php',
-        'TESISTA'    => 'tesista/dashboard.php',
+        'TESISTA'       => 'tesista/dashboard.php',
     ];
-    $redirect = $redirect_map[$role] ?? 'tesista/dashboard.php';
+    $redirect = $redirect_map[$role] ?? 'index.php?error=acceso_denegado';
 
-    // Contra la fijación de sesión: rotar el ID después del privilegio
+    // Contra la fijaci?n de sesi?n: rotar el ID despu?s del privilegio
     session_regenerate_id(true);
 
     // Token CSRF renovado tras el login, se regenera en cada acceso
@@ -136,9 +143,6 @@ if ($http_code === 200 && isset($data['token'])) {
     header("Location: $redirect");
     exit();
 }
-
-// ── Respuesta inesperada del backend (500, 404, cuerpo no-JSON, etc.) ─────────
-// Antes cualquier estado distinto de 200 se reportaba como "credenciales
 // inválidas", ocultando la causa real (backend caído a medias, error 500…).
 if (!is_array($data) || !isset($data['user'])) {
     if ($http_code >= 500) {

@@ -7,12 +7,8 @@ include '../includes/sidebar.php';
 ?>
 
 <style>
-    .jury-eval-grid { display: grid; gap: 0; overflow: hidden; border: 1px solid var(--border-soft); border-radius: .875rem; background: #fff; }
+    .jury-eval-grid { display: grid; gap: 1rem; overflow: visible; background: transparent; }
     .jury-eval-grid > .panel { min-width: 0; border: 0; border-radius: 0; box-shadow: none; }
-    .jury-eval-grid > .panel + .panel { border-left: 1px solid var(--border-soft); }
-    @media (max-width: 900px) {
-        .jury-eval-grid > .panel + .panel { border-left: 0; border-top: 1px solid var(--border-soft); }
-    }
 </style>
 
 <div class="lg:pl-64 flex h-screen flex-col pt-16 overflow-hidden">

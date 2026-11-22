@@ -18,6 +18,8 @@ from backend.services.thesis_state_machine import ThesisStateError
 from backend.services.audit_service import AuditService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
 from backend.utils.constants import (
+    canonical_role_name,
+    ROLE_JURADO,
     CATEGORY_EXTRA_ROLE,
     PRINCIPAL_JURY_ROLES,
     ROLE_TESISTA,
@@ -81,7 +83,7 @@ def _thesis_traffic_light(thesis):
 @thesis_bp.route('/', methods=['GET'])
 @token_required
 def list_theses():
-    role = get_request_role()
+    role = canonical_role_name(get_request_role())
     user = get_request_user()
     query = Thesis.query
 
@@ -141,15 +143,18 @@ def list_theses():
         if t.author and t.author.user:
             author_name = f"{t.author.user.first_name} {t.author.user.last_name}"
 
+        current_stage = getattr(t, 'current_stage', 'PROYECTO') or 'PROYECTO'
         my_role = None
         my_eval_status = None
-        if role == 'JURADO' and teacher:
+        my_jury_id = None
+        my_jury_status = None
+        if role == ROLE_JURADO and teacher:
             for j in t.juries:
                 if j.teacher_id == teacher.id:
                     my_role = j.role
                     my_jury_id = j.id
                     my_jury_status = j.status
-                    # Buscar la evaluación de la etapa actual
+                    # Buscar la evaluaci??n de la etapa actual
                     stage_eval = next(
                         (e for e in j.evaluations if getattr(e, 'eval_stage', 'PROYECTO') == current_stage),
                         None
@@ -161,7 +166,6 @@ def list_theses():
                     break
             if not my_role and t.advisor_teacher_id == teacher.id:
                 my_role = "DOCENTE ASESOR"
-
         traffic_light = _thesis_traffic_light(t)
 
         cut = getattr(t, 'cut_code', None) or (f"CUT-{t.submission_date.year if t.submission_date else 2026}-{str(t.id).zfill(4)}" if t.id else None)
@@ -266,9 +270,9 @@ def get_thesis(thesis_id):
 
     # Identificar rol y asignación del docente autenticado si aplica
     user = get_request_user()
-    role = get_request_role()
+    role = canonical_role_name(get_request_role())
     my_jury_data = None
-    if role == 'DOCENTE' and user:
+    if role == 'JURADO' and user:
         teacher = get_teacher_for(user.id)
         if teacher:
             for jd in juries_data:
@@ -424,7 +428,7 @@ def assign_jury(thesis_id):
         if tid not in existing_ids:
             return jsonify({"error": f"El docente con ID {tid} no existe"}), 404
 
-    requester_role = get_request_role()
+    requester_role = canonical_role_name(get_request_role())
     solo_jurados = _is_truthy(data.get('solo_jurados'))
 
     thesis = Thesis.query.get(thesis_id)
@@ -770,8 +774,7 @@ def request_user_is_secretaria_or_admin():
 def get_my_history():
     """Historial del estudiante autenticado: todas sus solicitudes, revisiones y observaciones."""
     from backend.services.student_history_service import StudentHistoryService
-
-    role = get_request_role()
+    role = canonical_role_name(get_request_role())
     if role != ROLE_TESISTA:
         return jsonify({"error": "Este historial es exclusivo del rol TESISTA"}), 403
 
@@ -788,7 +791,7 @@ def get_student_history(student_id):
     from backend.services.student_history_service import StudentHistoryService
 
     user = get_request_user()
-    role = get_request_role()
+    role = canonical_role_name(get_request_role())
     if not StudentHistoryService.can_view(user, role, student_id):
         return jsonify({"error": "No tiene permiso para ver el historial de este estudiante"}), 403
 
@@ -991,8 +994,7 @@ def create_thesis_meeting(thesis_id):
                 m_date = datetime.strptime(meeting_date_str, "%Y-%m-%d")
             except Exception:
                 pass
-
-    role = get_request_role()
+    role = canonical_role_name(get_request_role())
     meeting = ThesisMeeting(
         thesis_id=thesis_id,
         meeting_date=m_date,
@@ -1012,8 +1014,8 @@ def sign_thesis_meeting(thesis_id, meeting_id):
     """Firma electrónica de conformidad en la bitácora de asesoría."""
     from backend.models.thesis_meeting import ThesisMeeting
     m = ThesisMeeting.query.filter_by(id=meeting_id, thesis_id=thesis_id).first_or_404()
-    role = get_request_role()
-    if role == 'JURADO':
+    role = canonical_role_name(get_request_role())
+    if role == ROLE_JURADO:
         m.advisor_signed = True
     elif role == ROLE_TESISTA:
         m.student_signed = True

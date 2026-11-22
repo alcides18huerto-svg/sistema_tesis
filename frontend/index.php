@@ -12,7 +12,32 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 if (isset($_SESSION['userSession'])) {
-    header('Location: ' . $_SESSION['userSession']['redirect']);
+    $session = is_array($_SESSION['userSession']) ? $_SESSION['userSession'] : [];
+    $role = strtoupper(trim((string)($session['role'] ?? 'TESISTA')));
+    if ($role === 'ESTUDIANTE' || $role === 'STUDENT') { $role = 'TESISTA'; }
+    if ($role === 'ADMIN') { $role = 'ADMINISTRADOR'; }
+    $session['role'] = $role;
+
+    $default_redirects = [
+        'ADMINISTRADOR' => 'administrador/dashboard.php',
+        'SECRETARIA'    => 'secretaria/dashboard.php',
+        'JURADO'        => 'jurado/listado.php',
+        'TESISTA'       => 'tesista/dashboard.php',
+    ];
+    $redirect = isset($session['redirect']) ? str_replace('\\', '/', (string) $session['redirect']) : '';
+    $redirect = str_replace('frontend/estudiante/', 'frontend/tesista/', $redirect);
+    $redirect = str_replace('estudiante/', 'tesista/', $redirect);
+    $redirect = ltrim($redirect, '/');
+
+    $basename = strtolower(basename(parse_url($redirect, PHP_URL_PATH) ?: ''));
+    if ($redirect === '' || preg_match('#^https?://#i', $redirect) || strpos($redirect, '..') !== false
+        || in_array($basename, ['index.php', 'login.php', 'recuperar.php', 'logout.php'], true)) {
+        $redirect = $default_redirects[$role] ?? 'tesista/dashboard.php';
+    }
+
+    $session['redirect'] = $redirect;
+    $_SESSION['userSession'] = $session;
+    header('Location: ' . $redirect);
     exit;
 }
 
