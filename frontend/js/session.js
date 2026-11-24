@@ -1,34 +1,41 @@
 /**
- * Manejo de Sesión de Usuario UNHEVAL
- * -----------------------------------
- * La sesión vive en PHP (cookie HttpOnly). El token JWT se obtiene bajo
- * demanda vía api_token.php y se cachea en memoria; NADA se guarda en
- * localStorage para no dejar sesiones persistentes ante un XSS.
+ * Manejo de sesión de usuario UNHEVAL.
+ * La sesión vive en PHP; el token JWT se obtiene bajo demanda y solo en memoria.
  */
-const sessionManager = {
-    getUser() {
-        return window.getStoredSession ? getStoredSession() : null;
-    },
+(function () {
+    'use strict';
 
-    getRole() {
-        const user = this.getUser();
-        return user ? user.role : null;
-    },
-
-    async getToken() {
-        if (typeof getApiToken === 'function') return getApiToken();
-        return null;
-    },
-
-    isAuthenticated() {
-        return !!this.getUser();
-    },
-
-    hasRole(role) {
-        return this.getRole() === role;
-    },
-
-    logout() {
-        window.location.href = '../logout.php';
+    function frontendBase() {
+        if (window.APP_CONFIG && window.APP_CONFIG.frontendBase) return window.APP_CONFIG.frontendBase;
+        const marker = '/frontend/';
+        const path = window.location.pathname || '/';
+        const idx = path.toLowerCase().indexOf(marker);
+        return idx !== -1 ? path.substring(0, idx + marker.length) : '../';
     }
-};
+
+    const sessionManager = {
+        getUser() {
+            return window.getStoredSession ? window.getStoredSession() : (window.getSession ? window.getSession() : null);
+        },
+        getRole() {
+            const user = this.getUser();
+            return user ? user.role : null;
+        },
+        async getToken() {
+            if (typeof window.getApiToken === 'function') return window.getApiToken();
+            return null;
+        },
+        isAuthenticated() {
+            return !!this.getUser();
+        },
+        hasRole(role) {
+            return this.getRole() === role;
+        },
+        logout() {
+            const url = (window.APP_CONFIG && window.APP_CONFIG.logoutUrl) || (frontendBase() + 'logout.php');
+            window.location.href = url;
+        }
+    };
+
+    window.sessionManager = sessionManager;
+})();

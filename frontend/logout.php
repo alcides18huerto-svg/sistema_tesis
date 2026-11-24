@@ -10,10 +10,12 @@ session_set_cookie_params([
 ]);
 session_start();
 
+require_once __DIR__ . '/includes/app_config.php';
+
 // Revocar el JWT en el backend Flask ANTES de destruir la sesión PHP.
 // Si el backend está caído el logout local igual se completa.
 if (isset($_SESSION['userSession']['token'])) {
-    $ch = curl_init('http://127.0.0.1:5000/api/auth/logout');
+    $ch = curl_init(backend_api_url('/auth/logout'));
     curl_setopt_array($ch, [
         CURLOPT_POST           => true,
         CURLOPT_RETURNTRANSFER => true,

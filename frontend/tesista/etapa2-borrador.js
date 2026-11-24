@@ -189,7 +189,7 @@ const Etapa2Borrador = (() => {
             const icon = state === 'completado' ? 'check-circle-2'
                 : state === 'actual' ? 'clock' : 'circle';
             const cls = state === 'completado' ? 'text-emerald-600'
-                : state === 'actual' ? 'text-blue-600' : 'text-slate-400';
+                : state === 'actual' ? 'text-[#14532d]' : 'text-slate-400';
             const pct = Math.round((doneCount / STEPS.length) * 100);
             if (bar) bar.style.width = pct + '%';
             if (counter) counter.textContent = `Paso ${step.n} de ${STEPS.length} · ${doneCount} completado${doneCount !== 1 ? 's' : ''}`;
@@ -272,15 +272,20 @@ const Etapa2Borrador = (() => {
             default: html = `<p class="text-slate-500 text-center py-4">No hay acción pendiente.</p>`;
         }
 
-        container.innerHTML = html;
+        const plazoHtml = window.StageDocuments
+            ? window.StageDocuments.deadlineHtml(stage2 && stage2.deadline) : '';
+        const docsHtml = window.StageDocuments
+            ? window.StageDocuments.uploadFieldsHtml('BORRADOR', (thesis && thesis.documents) || [],
+                { observado: stage2 && stage2.status === 'observado' }) : '';
+        container.innerHTML = plazoHtml + html + docsHtml;
         UI.refreshIcons();
         attachActionListeners(currentStep.n);
     }
 
     function renderStep1Info() {
         return `
-        <div class="bg-blue-50 rounded-xl p-5 border border-blue-100">
-            <p class="text-sm text-blue-800 mb-4">
+        <div class="bg-[#f0fdf4] rounded-xl p-5 border border-[#bbf7d0]">
+            <p class="text-sm text-[#166534] mb-4">
                 Su expediente se encuentra en la Etapa 2. Puede continuar con la
                 presentación del borrador de tesis.
             </p>
@@ -348,8 +353,8 @@ const Etapa2Borrador = (() => {
     function renderStep5Action() {
         const hasAdvisor = thesis && thesis.advisor_name;
         return `
-        <div class="bg-blue-50 rounded-xl p-5 border border-blue-100">
-            <p class="text-sm text-blue-800 mb-4">
+        <div class="bg-[#f0fdf4] rounded-xl p-5 border border-[#bbf7d0]">
+            <p class="text-sm text-[#166534] mb-4">
                 Solicite al docente asesor que revise y emita el informe de conformidad
                 sobre el borrador de tesis.
             </p>
@@ -362,7 +367,7 @@ const Etapa2Borrador = (() => {
                         <span class="text-[10px] text-slate-500">Docente asesor asignado</span>
                     </div>
                 </div>
-                <p class="text-[10px] text-blue-600">
+                <p class="text-[10px] text-[#14532d]">
                     Una vez el asesor le entregue el informe firmado, adjúntelo en el Paso 6.
                 </p>
             </div>` : `
@@ -378,7 +383,7 @@ const Etapa2Borrador = (() => {
             <p class="text-sm text-slate-600 mb-4">Adjunte el informe de conformidad del asesor (documento firmado por el docente asesor sobre el borrador).</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
-                    <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-blue-600"></i></div>
+                    <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Informe de conformidad del asesor</p>
                     <p class="dropzone-hint">PDF, DOC o DOCX · Máx. 20 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="CONFORMIDAD_ASESOR">
@@ -395,7 +400,7 @@ const Etapa2Borrador = (() => {
             <p class="text-sm text-slate-600 mb-4">Adjunte el borrador de tesis en formato digital.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
-                    <div class="dropzone-icon"><i data-lucide="file-text" class="w-5 h-5 text-blue-600"></i></div>
+                    <div class="dropzone-icon"><i data-lucide="file-text" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Borrador de tesis digital</p>
                     <p class="dropzone-hint">PDF o Word · Máx. 20 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="BORRADOR">
@@ -412,7 +417,7 @@ const Etapa2Borrador = (() => {
             <p class="text-sm text-slate-600 mb-4">Adjunte la solicitud formal de revisión del borrador.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
-                    <div class="dropzone-icon"><i data-lucide="file-signature" class="w-5 h-5 text-blue-600"></i></div>
+                    <div class="dropzone-icon"><i data-lucide="file-signature" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Solicitud de revisión del borrador</p>
                     <p class="dropzone-hint">PDF o Word · Máx. 20 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="SOLICITUD_REVISION">
@@ -616,7 +621,7 @@ const Etapa2Borrador = (() => {
         <div class="mt-3 list-item">
             <div class="flex items-center justify-between gap-3 min-w-0">
                 <div class="flex items-center gap-3 min-w-0">
-                    <i data-lucide="file-text" class="w-4 h-4 shrink-0 text-blue-600"></i>
+                    <i data-lucide="file-text" class="w-4 h-4 shrink-0 text-[#14532d]"></i>
                     <div class="min-w-0">
                         <p class="truncate text-xs font-semibold text-slate-700" title="${esc(doc.name)}">${esc(doc.name)}</p>
                         <span class="text-[10px] text-slate-400">${esc(doc.type || 'PDF')} · ${esc(doc.uploaded_at || '')}</span>
@@ -648,7 +653,7 @@ const Etapa2Borrador = (() => {
             <li class="list-item">
                 <div class="flex items-center justify-between gap-3 min-w-0">
                     <div class="flex items-center gap-3 min-w-0">
-                        <i data-lucide="file-text" class="w-4 h-4 shrink-0 text-blue-600"></i>
+                        <i data-lucide="file-text" class="w-4 h-4 shrink-0 text-[#14532d]"></i>
                         <div class="min-w-0">
                             <p class="truncate text-xs font-semibold text-slate-700" title="${esc(d.name)}">${esc(d.name)}</p>
                             <span class="text-[10px] text-slate-400">${esc(d.type || 'PDF')} · ${esc(d.uploaded_at || '')}</span>
@@ -702,7 +707,7 @@ const Etapa2Borrador = (() => {
         if (evts.length) {
             itemsHtml = evts.map(e => `
             <li class="flex gap-3">
-                <span class="shrink-0 mt-1"><span class="flex w-4 h-4 rounded-full bg-blue-500 items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-white"></span></span></span>
+                <span class="shrink-0 mt-1"><span class="flex w-4 h-4 rounded-full bg-[#15803d] items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-white"></span></span></span>
                 <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <p class="text-xs font-bold text-slate-800">${esc(e.description)}</p>
@@ -733,6 +738,13 @@ const Etapa2Borrador = (() => {
             input.onchange = async () => {
                 if (!input.files[0]) return;
                 const docType = input.dataset.docType || 'PDF_TESIS';
+                const validacion = window.StageDocuments
+                    ? window.StageDocuments.validateFile('BORRADOR', docType, input.files[0]) : null;
+                if (validacion && !validacion.ok) {
+                    UI.notify(validacion.error, 'error');
+                    input.value = '';
+                    return;
+                }
                 const fd = new FormData();
                 fd.append('file', input.files[0]);
                 fd.append('thesis_id', thesisId);
@@ -741,14 +753,8 @@ const Etapa2Borrador = (() => {
                 const btn = input.closest('.dropzone');
                 UI.setLoading(btn, true, 'Subiendo…');
                 try {
-                    const token = await window.getApiToken();
-                    const resp = await fetch(window.getApiEndpointUrl('/documents/upload'), {
-                        method: 'POST',
-                        headers: token ? { Authorization: `Bearer ${token}` } : {},
-                        body: fd
-                    });
-                    const data = await resp.json().catch(() => ({}));
-                    if (!resp.ok) { UI.notify(data.error || 'Error al subir', 'error'); }
+                    const data = await (window.services?.documents?.upload(thesisId, input.files[0], { name: input.files[0].name, type: docType }) || api.post('/documents/upload', fd));
+                    if (data && data.error) { UI.notify(data.error || 'Error al subir', 'error'); }
                     else { UI.notify('Documento subido', 'success'); input.value = ''; await reload(); }
                 } finally { UI.setLoading(btn, false); }
             };
@@ -758,6 +764,10 @@ const Etapa2Borrador = (() => {
         if (btn9) {
             btn9.onclick = async () => {
                 if (!stage2) { UI.notify('No se encontró la etapa', 'error'); return; }
+                const faltan = window.StageDocuments.missingForStage(
+                    'BORRADOR', (thesis && thesis.documents) || [],
+                    { observado: stage2.status === 'observado' });
+                if (faltan.length) { UI.notify('Faltan documentos: ' + faltan.join(', '), 'error'); return; }
                 UI.setLoading(btn9, true, 'Enviando a revisión…');
                 try {
                     const res = await api.post(`/stages/thesis/${thesisId}/stages/${stage2.id}/submit`, {});
@@ -771,6 +781,9 @@ const Etapa2Borrador = (() => {
         if (btn14) {
             btn14.onclick = async () => {
                 if (!stage2) { UI.notify('No se encontró la etapa', 'error'); return; }
+                const faltan = window.StageDocuments.missingForStage(
+                    'BORRADOR', (thesis && thesis.documents) || [], { observado: true });
+                if (faltan.length) { UI.notify('Faltan documentos: ' + faltan.join(', '), 'error'); return; }
                 UI.setLoading(btn14, true, 'Re-enviando a revisión…');
                 try {
                     const res = await api.post(`/stages/thesis/${thesisId}/stages/${stage2.id}/submit`, {});

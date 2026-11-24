@@ -107,13 +107,76 @@ CREATE TABLE IF NOT EXISTS thesis_members (
 CREATE INDEX idx_thesis_members_thesis ON thesis_members(thesis_id);
 CREATE INDEX idx_thesis_members_student ON thesis_members(student_id);
 
+-- Etapas dinámicas (Flujo de Etapas: 1=Proyecto, 2=Borrador, 3=Sustentación)
+CREATE TABLE IF NOT EXISTS thesis_stages (
+    id SERIAL PRIMARY KEY,
+    thesis_id INTEGER NOT NULL REFERENCES theses(id) ON DELETE CASCADE,
+    code VARCHAR(30) NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    order_index INTEGER NOT NULL CHECK (order_index IN (1,2,3)),
+    status VARCHAR(20) NOT NULL DEFAULT 'pendiente'
+        CHECK (status IN ('pendiente','en_proceso','en_revision','completado','observado')),
+    submitted_at TIMESTAMP,
+    completed_at TIMESTAMP,
+    validated_by_user_id INTEGER REFERENCES users(id),
+    validated_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (thesis_id, order_index),
+    UNIQUE (thesis_id, code)
+);
+CREATE INDEX IF NOT EXISTS idx_thesis_stages_thesis ON thesis_stages(thesis_id);
+CREATE INDEX IF NOT EXISTS idx_thesis_stages_status ON thesis_stages(status);
+CREATE INDEX IF NOT EXISTS idx_documents_stage ON documents(thesis_stage_id);
+
+CREATE TABLE IF NOT EXISTS stage_observations (
+    id SERIAL PRIMARY KEY,
+    thesis_stage_id INTEGER NOT NULL REFERENCES thesis_stages(id) ON DELETE CASCADE,
+    author_user_id INTEGER NOT NULL REFERENCES users(id),
+    author_role VARCHAR(20) NOT NULL CHECK (author_role IN ('ESTUDIANTE','DOCENTE','JURADO','SECRETARIA','ADMINISTRADOR')),
+    category VARCHAR(30) NOT NULL DEFAULT 'general'
+        CHECK (category IN ('general','metodologia','apa','formato','etica','contenido')),
+    content TEXT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'activa' CHECK (status IN ('activa','resuelta')),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_stage_obs_stage ON stage_observations(thesis_stage_id);
+
+CREATE TABLE IF NOT EXISTS stage_events (
+    id SERIAL PRIMARY KEY,
+    thesis_id INTEGER NOT NULL REFERENCES theses(id) ON DELETE CASCADE,
+    thesis_stage_id INTEGER REFERENCES thesis_stages(id) ON DELETE SET NULL,
+    actor_user_id INTEGER REFERENCES users(id),
+    actor_role VARCHAR(20),
+    event_type VARCHAR(50) NOT NULL,
+    description TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_stage_events_thesis ON stage_events(thesis_id, created_at);
+
+-- Configuración del asistente de revisión con IA (LLM externo)
+CREATE TABLE IF NOT EXISTS ai_llm_config (
+    id INTEGER PRIMARY KEY DEFAULT 1,
+    base_url VARCHAR(255) NOT NULL DEFAULT 'https://api.openai.com/v1',
+    api_key_enc TEXT,
+    model_name VARCHAR(120) NOT NULL DEFAULT 'gpt-4o-mini',
+    enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_by INTEGER
+);
+INSERT INTO ai_llm_config (id, base_url, model_name, enabled)
+VALUES (1, 'https://api.openai.com/v1', 'gpt-4o-mini', FALSE)
+ON CONFLICT (id) DO NOTHING;
+
 -- Documents
 CREATE TABLE IF NOT EXISTS documents (
     id SERIAL PRIMARY KEY,
     thesis_id INTEGER NOT NULL REFERENCES theses(id),
+    thesis_stage_id INTEGER REFERENCES thesis_stages(id) ON DELETE SET NULL,
     name VARCHAR(255) NOT NULL,
     type VARCHAR(50),
     file_path VARCHAR(255) NOT NULL,
+    file_hash VARCHAR(64),
+    mime_type VARCHAR(120),
     uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

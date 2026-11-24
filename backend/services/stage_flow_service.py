@@ -99,12 +99,42 @@ class StageFlowService:
                 "uploaded_at": d.uploaded_at.strftime("%Y-%m-%d %H:%M") if d.uploaded_at else None}
 
     @staticmethod
+    def _stage_deadline(thesis, stage_code):
+        """Plazo normativo de 15 días hábiles de la etapa (para la UI)."""
+        from backend.models.evaluation import Evaluation
+        from backend.services.evaluation_service import EvaluationService
+        from backend.services.business_days_service import BusinessDaysService
+        evaluations = EvaluationService.get_by_thesis(thesis.id, stage=stage_code)
+        if not evaluations:
+            return None
+        dues = [e.due_date for e in evaluations if e.due_date]
+        if not dues:
+            return None
+        due = min(dues)
+        info = BusinessDaysService.business_day_status(due.date())
+        info.update({
+            "due_datetime": due.strftime("%Y-%m-%d %H:%M"),
+            "plazo_dias_habiles": BusinessDaysService.get_business_days_deadline(),
+            "stage": stage_code,
+        })
+        return info
+
+    @staticmethod
     def get_flow(thesis):
         stages = StageFlowService.ensure_stages(thesis)
         db.session.commit() if db.session.new or db.session.dirty else None
         completed = sum(1 for s in stages if s.status == "completado")
         current = next((s for s in stages if s.status != "completado"), None)
         thesis_docs = StageFlowService._thesis_documents(thesis)
+
+        stages_payload = []
+        current_payload = None
+        for s in stages:
+            payload = s.to_dict(checklist=StageFlowService._checklist(thesis, s))
+            payload["deadline"] = StageFlowService._stage_deadline(thesis, s.code)
+            stages_payload.append(payload)
+            if current is not None and s.id == current.id:
+                current_payload = payload
         from backend.services.student_history_service import StudentHistoryService
         members = StudentHistoryService._members(thesis)
         return {
@@ -115,9 +145,9 @@ class StageFlowService:
                        "members": members,
                        "modality": "GRUPAL" if (thesis.extra_members or []) else "INDIVIDUAL",
                        "documents": [StageFlowService._doc_payload(d) for d in thesis_docs]},
-            "stages": [s.to_dict(checklist=StageFlowService._checklist(thesis, s)) for s in stages],
+            "stages": stages_payload,
             "progress_percent": round(completed / len(stages) * 100) if stages else 0,
-            "current_stage": current.to_dict(checklist=StageFlowService._checklist(thesis, current)) if current else None,
+            "current_stage": current_payload,
             "events": [e.to_dict() for e in StageEvent.query.filter_by(thesis_id=thesis.id)
                        .order_by(StageEvent.created_at.desc()).limit(50).all()],
         }
@@ -184,6 +214,19 @@ class StageFlowService:
     def secretaria_validate(thesis, stage, user, role):
         if stage.status not in ("en_revision", "completado"):
             raise StageFlowError("Solo puede validarse una etapa enviada a revisión", 409)
+
+        # Regla normativa: no se abre la siguiente etapa sin documentos
+        # obligatorios y sin la conformidad de los 3 jurados principales.
+        if stage.order_index < 3:
+            from backend.services.stage_transition_service import (
+                StageTransitionService, StageTransitionError,
+            )
+            try:
+                StageTransitionService.validate_advance(
+                    thesis, stage.order_index, stage.order_index + 1)
+            except StageTransitionError as exc:
+                raise StageFlowError(exc.message, exc.status)
+
         if stage.status == "en_revision":
             stage.status = "completado"
             stage.completed_at = datetime.utcnow()

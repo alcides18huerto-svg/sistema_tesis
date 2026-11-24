@@ -192,7 +192,7 @@ const Etapa3Sustentacion = (() => {
             const icon = state === 'completado' ? 'check-circle-2'
                 : state === 'actual' ? 'clock' : 'circle';
             const cls = state === 'completado' ? 'text-emerald-600'
-                : state === 'actual' ? 'text-blue-600' : 'text-slate-400';
+                : state === 'actual' ? 'text-[#14532d]' : 'text-slate-400';
             const pct = Math.round((doneCount / STEPS.length) * 100);
             if (bar) bar.style.width = pct + '%';
             if (counter) counter.textContent = `Paso ${step.n} de ${STEPS.length} · ${doneCount} completado${doneCount !== 1 ? 's' : ''}`;
@@ -272,15 +272,19 @@ const Etapa3Sustentacion = (() => {
             default: html = `<p class="text-slate-500 text-center py-4">No hay acción pendiente.</p>`;
         }
 
-        container.innerHTML = html;
+        const plazoHtml = window.StageDocuments
+            ? window.StageDocuments.deadlineHtml(stage3 && stage3.deadline) : '';
+        const docsHtml = window.StageDocuments
+            ? window.StageDocuments.uploadFieldsHtml('SUSTENTACION', (thesis && thesis.documents) || []) : '';
+        container.innerHTML = plazoHtml + html + docsHtml;
         UI.refreshIcons();
         attachActionListeners(currentStep.n);
     }
 
     function renderStep1Info() {
         return `
-        <div class="bg-blue-50 rounded-xl p-5 border border-blue-100">
-            <p class="text-sm text-blue-800 mb-4">
+        <div class="bg-[#f0fdf4] rounded-xl p-5 border border-[#bbf7d0]">
+            <p class="text-sm text-[#166534] mb-4">
                 Su expediente se encuentra en la Etapa 3 (Sustentación).
                 Puede continuar con la presentación de la constancia y reporte de similitud.
             </p>
@@ -340,7 +344,7 @@ const Etapa3Sustentacion = (() => {
             <p class="text-sm text-slate-600 mb-4">Adjunte la constancia de similitud (antiplagio) emitida por el canal institucional.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
-                    <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-blue-600"></i></div>
+                    <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Constancia de similitud</p>
                     <p class="dropzone-hint">PDF o DOCX · Máx. 20 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="CONSTANCIA_SIMILITUD">
@@ -357,7 +361,7 @@ const Etapa3Sustentacion = (() => {
             <p class="text-sm text-slate-600 mb-4">Adjunte el reporte de similitud generado por el sistema institucional.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
-                    <div class="dropzone-icon"><i data-lucide="file-text" class="w-5 h-5 text-blue-600"></i></div>
+                    <div class="dropzone-icon"><i data-lucide="file-text" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Reporte de similitud</p>
                     <p class="dropzone-hint">PDF o DOCX · Máx. 20 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="REPORTE_SIMILITUD">
@@ -374,7 +378,7 @@ const Etapa3Sustentacion = (() => {
             <p class="text-sm text-slate-600 mb-4">Presente la solicitud para fijar fecha, hora y lugar de sustentación, mediante el trámite externo correspondiente.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
-                    <div class="dropzone-icon"><i data-lucide="file-signature" class="w-5 h-5 text-blue-600"></i></div>
+                    <div class="dropzone-icon"><i data-lucide="file-signature" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Solicitud de sustentación</p>
                     <p class="dropzone-hint">PDF o DOCX · Máx. 20 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="SOLICITUD_SUSTENTACION">
@@ -438,28 +442,28 @@ const Etapa3Sustentacion = (() => {
             <p class="text-sm text-slate-600 mb-4">Fecha, hora y lugar de su sustentación.</p>
             <div class="space-y-4">
                 <div class="flex items-center gap-3">
-                    <div class="shrink-0"><i data-lucide="calendar" class="w-5 h-5 text-blue-600"></i></div>
+                    <div class="shrink-0"><i data-lucide="calendar" class="w-5 h-5 text-[#14532d]"></i></div>
                     <div class="min-w-0">
                         <p class="text-xs font-bold text-slate-500 uppercase">Fecha</p>
                         <p class="text-lg font-bold text-slate-800" id="e3s9Fecha">${esc(thesis.defense_date ? thesis.defense_date : '—')}</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-3">
-                    <div class="shrink-0"><i data-lucide="clock" class="w-5 h-5 text-blue-600"></i></div>
+                    <div class="shrink-0"><i data-lucide="clock" class="w-5 h-5 text-[#14532d]"></i></div>
                     <div class="min-w-0">
                         <p class="text-xs font-bold text-slate-500 uppercase">Hora</p>
                         <p class="text-lg font-bold text-slate-800" id="e3s9Hora">${extractHour(thesis.defense_date)}</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-3">
-                    <div class="shrink-0"><i data-lucide="map-pin" class="w-5 h-5 text-blue-600"></i></div>
+                    <div class="shrink-0"><i data-lucide="map-pin" class="w-5 h-5 text-[#14532d]"></i></div>
                     <div class="min-w-0">
                         <p class="text-xs font-bold text-slate-500 uppercase">Lugar</p>
                         <p class="text-lg font-bold text-slate-800" id="e3s9Lugar">${esc(thesis.defense_location || 'Auditorio de Posgrado - Facultad de Psicología')}</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-3">
-                    <div class="shrink-0"><i data-lucide="video" class="w-5 h-5 text-blue-600"></i></div>
+                    <div class="shrink-0"><i data-lucide="video" class="w-5 h-5 text-[#14532d]"></i></div>
                     <div class="min-w-0">
                         <p class="text-xs font-bold text-slate-500 uppercase">Modalidad</p>
                         <p class="text-lg font-bold text-slate-800" id="e3s9Modalidad">${esc(thesis.defense_modality || 'PRESENCIAL')}</p>
@@ -660,7 +664,7 @@ const Etapa3Sustentacion = (() => {
         <div class="mt-3 list-item">
             <div class="flex items-center justify-between gap-3 min-w-0">
                 <div class="flex items-center gap-3 min-w-0">
-                    <i data-lucide="file-text" class="w-4 h-4 shrink-0 text-blue-600"></i>
+                    <i data-lucide="file-text" class="w-4 h-4 shrink-0 text-[#14532d]"></i>
                     <div class="min-w-0">
                         <p class="truncate text-xs font-semibold text-slate-700" title="${esc(doc.name)}">${esc(doc.name)}</p>
                         <span class="text-[10px] text-slate-400">${esc(doc.type || 'PDF')} · ${esc(doc.uploaded_at || '')}</span>
@@ -692,7 +696,7 @@ const Etapa3Sustentacion = (() => {
             <li class="list-item">
                 <div class="flex items-center justify-between gap-3 min-w-0">
                     <div class="flex items-center gap-3 min-w-0">
-                        <i data-lucide="file-text" class="w-4 h-4 shrink-0 text-blue-600"></i>
+                        <i data-lucide="file-text" class="w-4 h-4 shrink-0 text-[#14532d]"></i>
                         <div class="min-w-0">
                             <p class="truncate text-xs font-semibold text-slate-700" title="${esc(d.name)}">${esc(d.name)}</p>
                             <span class="text-[10px] text-slate-400">${esc(d.type || 'PDF')} · ${esc(d.uploaded_at || '')}</span>
@@ -714,6 +718,13 @@ const Etapa3Sustentacion = (() => {
             input.onchange = async () => {
                 if (!input.files[0]) return;
                 const docType = input.dataset.docType || 'PDF_TESIS';
+                const validacion = window.StageDocuments
+                    ? window.StageDocuments.validateFile('SUSTENTACION', docType, input.files[0]) : null;
+                if (validacion && !validacion.ok) {
+                    UI.notify(validacion.error, 'error');
+                    input.value = '';
+                    return;
+                }
                 const fd = new FormData();
                 fd.append('file', input.files[0]);
                 fd.append('thesis_id', thesisId);
@@ -723,14 +734,8 @@ const Etapa3Sustentacion = (() => {
                 const btn = input.closest('.dropzone');
                 UI.setLoading(btn, true, 'Subiendo…');
                 try {
-                    const token = await window.getApiToken();
-                    const resp = await fetch(window.getApiEndpointUrl('/documents/upload'), {
-                        method: 'POST',
-                        headers: token ? { Authorization: `Bearer ${token}` } : {},
-                        body: fd
-                    });
-                    const data = await resp.json().catch(() => ({}));
-                    if (!resp.ok) { UI.notify(data.error || 'Error al subir', 'error'); }
+                    const data = await (window.services?.documents?.upload(thesisId, input.files[0], { name: input.files[0].name, type: docType }) || api.post('/documents/upload', fd));
+                    if (data && data.error) { UI.notify(data.error || 'Error al subir', 'error'); }
                     else { UI.notify('Documento subido', 'success'); input.value = ''; await reload(); }
                 } finally { UI.setLoading(btn, false); }
             };
@@ -744,14 +749,11 @@ const Etapa3Sustentacion = (() => {
                     return;
                 }
                 try {
-                    const token = await window.getApiToken();
-                    const resp = await fetch(window.getApiEndpointUrl(`/theses/${thesisId}`), {
-                        headers: token ? { Authorization: `Bearer ${token}` } : {}
-                    });
-                    const data = await resp.json();
+                    const data = await api.get(`/theses/${thesisId}`);
+                    if (data && data.error) throw new Error(data.error);
                     const actNum = data.defense_act_number || `acta_${thesisId}`;
                     const content = `ACTA DE SUSTENTACIÓN\nNúmero: ${actNum}\nTesis: ${data.title}\nTesista: ${data.author}\nFecha: ${data.defense_date}\nResultado: ${data.defense_result}\nNota: ${data.defense_score || '—'}\n`;
-                    const blob = new Blob([content], { type: 'text/plain' });
+const blob = new Blob([content], { type: 'text/plain' });
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement('a');
                     a.href = url;

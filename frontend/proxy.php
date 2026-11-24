@@ -1,43 +1,82 @@
 <?php
 /**
- * proxy.php — Reenvío transparente de peticiones AJAX hacia Flask en 127.0.0.1:5000.
- * -----------------------------------------------------------------------------------
- * Permite que cualquier cliente externo (red LAN, celular, compañero, Ngrok)
- * se comunique con la API Flask mediante el mismo puerto 80 de Apache, sin
- * problemas de Firewall en el puerto 5000, sin problemas de CORS ni de Mixed Content.
+ * proxy.php — Reenvío transparente de peticiones AJAX hacia la API Flask.
+ * -----------------------------------------------------------------------
+ * Permite que el frontend servido por Apache/XAMPP consuma la API Flask
+ * por el mismo origen/puerto, evitando CORS, firewall y exposición del puerto 5000.
  */
+require_once __DIR__ . '/includes/app_config.php';
 
-// Desactivar límite de tiempo de ejecución para descargas o revisiones de IA largas
 set_time_limit(120);
 
-// Endpoint relativo pasado en query string (?path=/theses/...)
 $path = $_GET['path'] ?? '';
-if (empty($path)) {
-    // Si viene en PATH_INFO
+if ($path === '') {
     $path = $_SERVER['PATH_INFO'] ?? '';
 }
-$path = '/' . ltrim($path, '/');
+$path = '/' . ltrim((string) $path, '/');
 
-// Reconstruir querystring excluyendo el parámetro interno 'path'
+// ── Allowlist de rutas: únicamente la API pública del backend ───────────────
+if (strpos($path, '..') !== false || strpos($path, '\\') !== false
+    || preg_match('/[\x00-\x1f]/', $path) || strpos($path, '/api/') !== 0) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode([
+        'error' => 'Ruta no permitida. Solo se pueden invocar endpoints /api/*.',
+        'code'  => 'forbidden_path',
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// ── Protección CSRF: validar Origin/Referer contra el host de la petición ───
+$origin_check = $_SERVER['HTTP_ORIGIN'] ?? ($_SERVER['HTTP_REFERER'] ?? '');
+if ($origin_check !== '') {
+    $origin_host = parse_url($origin_check, PHP_URL_HOST);
+    $origin_scheme = strtolower((string) parse_url($origin_check, PHP_URL_SCHEME));
+    $origin_port = parse_url($origin_check, PHP_URL_PORT);
+    $origin_port = $origin_port ?: ($origin_scheme === 'https' ? 443 : 80);
+
+    $host_header = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
+    $request_host = parse_url('http://' . $host_header, PHP_URL_HOST);
+    $request_scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $request_port = parse_url('http://' . $host_header, PHP_URL_PORT);
+    $request_port = $request_port ?: ($request_scheme === 'https' ? 443 : 80);
+
+    if (!$origin_host || !$request_host
+        || strcasecmp($origin_host, $request_host) !== 0
+        || (int)$origin_port !== (int)$request_port) {
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode([
+            'error' => 'Origen de la petición no permitido.',
+            'code'  => 'forbidden_origin',
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+}
+
+if (!headers_sent()) {
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: no-referrer');
+    header('Cache-Control: no-store');
+}
+
 $params = $_GET;
 unset($params['path']);
 $qs = http_build_query($params);
-$target_url = 'http://127.0.0.1:5000/api' . $path . ($qs !== '' ? ('?' . $qs) : '');
+$target_url = backend_api_url($path) . ($qs !== '' ? ('?' . $qs) : '');
 
-$method = $_SERVER['REQUEST_METHOD'];
+$method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $body = file_get_contents('php://input');
 
-$ch = curl_init($target_url);
-
-$headers = [];
-
-// Obtener encabezados HTTP de forma portable (incluso si getallheaders() no está disponible)
 if (function_exists('getallheaders')) {
     $incoming = getallheaders();
 } else {
     $incoming = [];
     foreach ($_SERVER as $k => $v) {
-        if (substr($k, 0, 5) === 'HTTP_') {
+        if (strpos($k, 'HTTP_') === 0) {
             $hname = str_replace(' ', '-', ucwords(strtolower(str_replace('_', ' ', substr($k, 5)))));
             $incoming[$hname] = $v;
         } elseif ($k === 'CONTENT_TYPE') {
@@ -48,24 +87,17 @@ if (function_exists('getallheaders')) {
     }
 }
 
-// Inyección automática del token de sesión PHP si la petición no trae encabezado Authorization
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
-$has_auth = false;
-foreach ($incoming as $name => $val) {
-    if (strtolower($name) === 'authorization' && !empty(trim($val))) {
-        $has_auth = true;
-        break;
-    }
-}
-if (!$has_auth && isset($_SESSION['userSession']['token']) && !empty($_SESSION['userSession']['token'])) {
-    $incoming['Authorization'] = 'Bearer ' . $_SESSION['userSession']['token'];
-}
+
+// El cliente JS envía siempre el JWT en la cabecera Authorization (obtenido
+// bajo demanda desde api_token.php). El proxy NO inyecta tokens desde la
+// sesión PHP: hacerlo permitiría reutilizar la cookie para peticiones CSRF.
+// La cabecera recibida se reenvía tal cual en el bucle de $headers.
 
 $is_multipart = !empty($_FILES);
 $multipart_fields = [];
-
 if ($is_multipart) {
     $multipart_fields = $_POST;
     foreach ($_FILES as $field_name => $file_info) {
@@ -79,61 +111,76 @@ if ($is_multipart) {
     }
 }
 
+$headers = [];
 $has_content_type = false;
 foreach ($incoming as $name => $val) {
-    $lower = strtolower($name);
-    // Omitir host para no confundir al backend
-    if ($lower === 'host' || $lower === 'content-length') {
+    $lower = strtolower((string) $name);
+    if ($lower === 'host' || $lower === 'content-length' || $lower === 'connection' || $lower === 'transfer-encoding') {
         continue;
     }
-    // Si es multipart, cURL debe generar su propio Content-Type con el boundary correcto
     if ($is_multipart && $lower === 'content-type') {
         continue;
     }
     if ($lower === 'content-type') {
         $has_content_type = true;
     }
-    $headers[] = "$name: $val";
+    $headers[] = $name . ': ' . $val;
 }
 
-if (!$is_multipart && !$has_content_type && ($method === 'POST' || $method === 'PUT' || $method === 'PATCH')) {
+if (!$is_multipart && !$has_content_type && in_array($method, ['POST', 'PUT', 'PATCH'], true)) {
     $headers[] = 'Content-Type: application/json';
 }
 
+$ch = curl_init($target_url);
 $curl_opts = [
     CURLOPT_CUSTOMREQUEST  => $method,
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_HEADER         => true,
     CURLOPT_HTTPHEADER     => $headers,
     CURLOPT_TIMEOUT        => 120,
+    CURLOPT_CONNECTTIMEOUT => 5,
 ];
-
 if ($is_multipart) {
     $curl_opts[CURLOPT_POSTFIELDS] = $multipart_fields;
-} elseif ($method !== 'GET' && $method !== 'HEAD' && $body !== '') {
+} elseif (!in_array($method, ['GET', 'HEAD'], true) && $body !== '') {
     $curl_opts[CURLOPT_POSTFIELDS] = $body;
 }
-
 curl_setopt_array($ch, $curl_opts);
 
 $response = curl_exec($ch);
-$http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-$header_size = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+$curl_errno = curl_errno($ch);
 $curl_err = curl_error($ch);
+$http_code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+$header_size = (int) curl_getinfo($ch, CURLINFO_HEADER_SIZE);
 curl_close($ch);
+
+if ($response === false || $curl_errno !== 0) {
+    http_response_code(502);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode([
+        'error' => 'No se pudo comunicar con el backend.',
+        'code' => 'bad_gateway',
+        'details' => $curl_err ?: 'Error desconocido de conexión',
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 $raw_headers = substr($response, 0, $header_size);
 $response_body = substr($response, $header_size);
 
-http_response_code($http_code);
+http_response_code($http_code > 0 ? $http_code : 502);
 
-// Reenviar encabezados relevantes
-$lines = explode("\r\n", $raw_headers);
+$allowed = ['content-type', 'content-disposition', 'cache-control', 'pragma', 'expires'];
+$lines = preg_split("/\r\n|\n|\r/", (string) $raw_headers);
 foreach ($lines as $line) {
-    if (stripos($line, 'Content-Type:') === 0 ||
-        stripos($line, 'Content-Disposition:') === 0 ||
-        stripos($line, 'Cache-Control:') === 0) {
-        header($line);
+    if (strpos($line, ':') === false) {
+        continue;
+    }
+    [$name, $value] = explode(':', $line, 2);
+    $lower = strtolower(trim($name));
+    if (in_array($lower, $allowed, true)) {
+        header(trim($name) . ': ' . trim($value), false);
     }
 }
 

@@ -83,6 +83,7 @@ El backend escucha en `http://0.0.0.0:5000` por defecto.
 2. Asegurar que el backend Flask esté corriendo en el puerto 5000.
 3. Acceder a `http://localhost/SISTEMA-TESIS-UNHEVAL/frontend/index.php`.
 4. El `proxy.php` reenvía las peticiones a Flask evitando CORS y exposición del puerto 5000.
+5. (Opcional) Para desplegar el backend en otro host/puerto, define `BACKEND_BASE_URL` en `.env` (por defecto `http://127.0.0.1:5000`). El proxy PHP y los scripts JS usan `frontend/includes/app_config.php` y `frontend/js/config.js`.
 
 ### 3. CSS (Tailwind)
 

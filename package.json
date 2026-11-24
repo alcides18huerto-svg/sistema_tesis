@@ -2,23 +2,13 @@
   "name": "sistema-tesis-unheval",
   "version": "1.0.0",
   "private": true,
-  "description": "Sistema de gestión de tesis para la Universidad Nacional Hermilio Valdizán (UNHEVAL)",
-  "main": "backend/server.js",
+  "description": "Sistema de gestión de tesis UNHEVAL. Backend: Flask (Python). Frontend: PHP/Apache + Tailwind CSS.",
   "scripts": {
-    "start": "node backend/server.js",
-    "dev": "node backend/server.js",
-    "db:init": "node backend/database/init.js",
     "build": "npm run build:css",
     "watch": "npm run watch:css",
     "build:css": "tailwindcss -i ./frontend/assets/css/tailwind.css -o ./frontend/assets/css/app.css --minify",
-    "watch:css": "tailwindcss -i ./frontend/assets/css/tailwind.css -o ./frontend/assets/css/app.css --watch"
-  },
-  "dependencies": {
-    "bcryptjs": "^2.4.3",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.7",
-    "express": "^4.21.2",
-    "jsonwebtoken": "^9.0.2"
+    "watch:css": "tailwindcss -i ./frontend/assets/css/tailwind.css -o ./frontend/assets/css/app.css --watch",
+    "backend": "python backend/app.py"
   },
   "devDependencies": {
     "tailwindcss": "^3.4.17"

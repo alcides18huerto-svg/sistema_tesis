@@ -1,5 +1,11 @@
+// CÓDIGO LEGACY (Node/Express): el backend oficial es Flask.
+// Se mantiene solo como referencia histórica; no se despliega.
+// Nunca incluir secretos en el código fuente: la clave viene del entorno.
 const jwt = require('jsonwebtoken');
-const SECRET_KEY = process.env.JWT_SECRET || 'unheval_secret_key_2026_wal';
+const SECRET_KEY = process.env.JWT_SECRET_KEY || process.env.JWT_SECRET;
+if (!SECRET_KEY) {
+    throw new Error('JWT_SECRET_KEY no configurada (backend legacy)');
+}
 
 function authenticateToken(req, res, next) {
     const authHeader = req.headers['authorization'];

@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $page_title  = "Gestión de Tesis - Posgrado Psicología";
 $module_name = "Facultad de Psicología - Posgrado";
 
@@ -15,12 +15,12 @@ include '../includes/sidebar.php';
             <!-- Encabezado Institucional -->
             <div class="page-hero">
                 <div class="flex items-start gap-3 min-w-0">
-                    <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center font-bold text-xl shadow-md shrink-0">
+                    <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-[#14532d] to-[#166534] text-white flex items-center justify-center font-bold text-xl shadow-md shrink-0">
                         <i data-lucide="graduation-cap" class="w-6 h-6"></i>
                     </div>
                     <div class="min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
-                            <span class="eyebrow !text-blue-600 !font-bold">UNIDAD DE POSGRADO · FACULTAD DE PSICOLOGÍA</span>
+                            <span class="eyebrow !text-[#14532d] !font-bold">UNIDAD DE POSGRADO · FACULTAD DE PSICOLOGÍA</span>
                             <span class="badge badge-success text-[11px]">Sistema Oficial UNHEVAL</span>
                         </div>
                         <h1 class="page-title text-slate-900 font-extrabold tracking-tight">Gestión del Procedimiento de Tesis</h1>
@@ -35,7 +35,7 @@ include '../includes/sidebar.php';
                         <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                         <span>Actualizar</span>
                     </button>
-                    <button type="button" onclick="exportMarkdownReport()" class="btn btn-primary btn-sm bg-blue-700 hover:bg-blue-800 text-white shadow-sm">
+                    <button type="button" onclick="exportMarkdownReport()" class="btn btn-primary btn-sm bg-[#166534] hover:bg-[#166534] text-white shadow-sm">
                         <i data-lucide="file-down" class="w-4 h-4"></i>
                         <span>Descargar Reporte .md</span>
                     </button>
@@ -45,27 +45,27 @@ include '../includes/sidebar.php';
             <!-- Barra de Pestañas Jerárquicas (6 Pestañas según Manual) -->
             <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-1.5 overflow-x-auto">
                 <div class="flex items-center gap-1 min-w-[760px]" id="posgradoTabs" role="tablist">
-                    <button type="button" class="tab-btn flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold transition-all border border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50" data-tab="tab-registro" role="tab">
-                        <span class="w-5 h-5 rounded-full bg-blue-100 text-blue-700 text-[10px] flex items-center justify-center font-bold">1</span>
+                    <button type="button" class="tab-btn flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold transition-all border border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50" data-tab="tab-registro" aria-controls="tab-registro" tabindex="-1" role="tab">
+                        <span class="w-5 h-5 rounded-full bg-[#bbf7d0] text-[#166534] text-[10px] flex items-center justify-center font-bold">1</span>
                         <span>Mesa de Partes y Registro</span>
                     </button>
-                    <button type="button" class="tab-btn flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold transition-all border border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50" data-tab="tab-asignacion" role="tab">
+                    <button type="button" class="tab-btn flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold transition-all border border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50" data-tab="tab-asignacion" aria-controls="tab-asignacion" tabindex="-1" role="tab">
                         <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] flex items-center justify-center font-bold">2</span>
                         <span>Asignación y Resoluciones</span>
                     </button>
-                    <button type="button" class="tab-btn flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold transition-all border border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50" data-tab="tab-revision" role="tab">
+                    <button type="button" class="tab-btn flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold transition-all border border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50" data-tab="tab-revision" aria-controls="tab-revision" tabindex="-1" role="tab">
                         <span class="w-5 h-5 rounded-full bg-amber-100 text-amber-700 text-[10px] flex items-center justify-center font-bold">3</span>
                         <span>Revisión y Dictamen</span>
                     </button>
-                    <button type="button" class="tab-btn flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold transition-all border border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50" data-tab="tab-seguimiento" role="tab">
+                    <button type="button" class="tab-btn flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold transition-all border border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50" data-tab="tab-seguimiento" aria-controls="tab-seguimiento" tabindex="-1" role="tab">
                         <span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] flex items-center justify-center font-bold">4</span>
                         <span>Seguimiento y Plagio</span>
                     </button>
-                    <button type="button" class="tab-btn flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold transition-all border border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50" data-tab="tab-sustentaciones" role="tab">
+                    <button type="button" class="tab-btn flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold transition-all border border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50" data-tab="tab-sustentaciones" aria-controls="tab-sustentaciones" tabindex="-1" role="tab">
                         <span class="w-5 h-5 rounded-full bg-purple-100 text-purple-700 text-[10px] flex items-center justify-center font-bold">5</span>
                         <span>Sustentaciones y Actas</span>
                     </button>
-                    <button type="button" class="tab-btn flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold transition-all border border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50" data-tab="tab-reportes" role="tab">
+                    <button type="button" class="tab-btn flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-bold transition-all border border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50" data-tab="tab-reportes" aria-controls="tab-reportes" tabindex="-1" role="tab">
                         <span class="w-5 h-5 rounded-full bg-rose-100 text-rose-700 text-[10px] flex items-center justify-center font-bold">6</span>
                         <span>Reportes e Informes</span>
                     </button>
@@ -75,13 +75,13 @@ include '../includes/sidebar.php';
             <!-- ========================================================================= -->
             <!-- PESTAÑA 1: MESA DE PARTES Y REGISTRO DE SOLICITUDES -->
             <!-- ========================================================================= -->
-            <div id="tab-registro" class="tab-panel space-y-6">
+            <div id="tab-registro" class="tab-panel space-y-6" role="tabpanel" aria-labelledby="tabBtnRegistro">
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                     
                     <!-- Formulario de Registro con CUT Automático -->
                     <section class="card card-pad lg:col-span-1 border border-slate-200">
                         <div class="flex items-center gap-2 pb-3 border-b border-slate-100 mb-4">
-                            <i data-lucide="file-plus" class="w-5 h-5 text-blue-600"></i>
+                            <i data-lucide="file-plus" class="w-5 h-5 text-[#14532d]"></i>
                             <div>
                                 <h3 class="text-sm font-bold text-slate-900">Ingreso de Nuevo Expediente</h3>
                                 <p class="text-xs text-slate-500">Mesa de Partes Virtual Posgrado</p>
@@ -117,12 +117,12 @@ include '../includes/sidebar.php';
                                 </select>
                             </div>
 
-                            <div class="p-3 bg-blue-50/70 border border-blue-200 rounded-lg text-xs space-y-1">
-                                <div class="font-bold text-blue-900 flex items-center gap-1.5">
-                                    <i data-lucide="shield-check" class="w-4 h-4 text-blue-600"></i>
+                            <div class="p-3 bg-[#f0fdf4]/70 border border-[#bbf7d0] rounded-lg text-xs space-y-1">
+                                <div class="font-bold text-[#14532d] flex items-center gap-1.5">
+                                    <i data-lucide="shield-check" class="w-4 h-4 text-[#14532d]"></i>
                                     Generación de CUT Automático
                                 </div>
-                                <p class="text-blue-700 text-[11px]">
+                                <p class="text-[#166534] text-[11px]">
                                     El sistema emitirá el <strong>Código Único de Trámite (CUT)</strong> oficial y derivará a la Unidad de Posgrado.
                                 </p>
                             </div>
@@ -188,7 +188,7 @@ include '../includes/sidebar.php';
             <!-- ========================================================================= -->
             <!-- PESTAÑA 2: ASIGNACIÓN DE ASESORES, JURADOS Y RESOLUCIONES -->
             <!-- ========================================================================= -->
-            <div id="tab-asignacion" class="tab-panel hidden space-y-6">
+            <div id="tab-asignacion" class="tab-panel space-y-6" role="tabpanel" aria-labelledby="tabBtnAsignacion" hidden>
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                     
                     <!-- Matriz de Carga y Líneas de Investigación Docente -->
@@ -211,7 +211,7 @@ include '../includes/sidebar.php';
                         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                             <div>
                                 <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                                    <i data-lucide="scroll-text" class="w-4 h-4 text-blue-600"></i>
+                                    <i data-lucide="scroll-text" class="w-4 h-4 text-[#14532d]"></i>
                                     Generador de Resolución Decanal
                                 </h3>
                                 <p class="text-xs text-slate-500">Designación formal del Asesor y terna de Jurados Calificadores</p>
@@ -236,7 +236,7 @@ include '../includes/sidebar.php';
                         <div id="resolutionDocPaper" class="bg-white border border-slate-300 rounded-xl p-6 sm:p-8 shadow-sm space-y-4 font-serif text-slate-900 text-xs sm:text-sm">
                             <div class="text-center border-b-2 border-slate-900 pb-3 space-y-0.5">
                                 <p class="font-bold tracking-widest text-[11px] uppercase">UNIVERSIDAD NACIONAL HERMILIO VALDIZÁN DE HUÁNUCO</p>
-                                <p class="font-extrabold text-sm sm:text-base tracking-wide uppercase text-blue-900">FACULTAD DE PSICOLOGÍA</p>
+                                <p class="font-extrabold text-sm sm:text-base tracking-wide uppercase text-[#14532d]">FACULTAD DE PSICOLOGÍA</p>
                                 <p class="text-[11px] uppercase tracking-wider text-slate-700">UNIDAD DE POSGRADO</p>
                             </div>
 
@@ -248,7 +248,7 @@ include '../includes/sidebar.php';
                             </div>
 
                             <div class="space-y-2 text-justify text-[11.5px] leading-relaxed">
-                                <p><strong>VISTO:</strong> El expediente con Código Único de Trámite <span id="resPaperCut" class="font-mono font-bold text-blue-800">[CUT-2026-XXXX]</span> presentado por el/la maestrando(a) <strong id="resPaperAuthor">[NOMBRE DEL TESISTA]</strong>, solicitando la designación de Asesor y Jurado Evaluador para el Proyecto de Tesis titulado: <em id="resPaperTitle">"[TÍTULO DEL PROYECTO DE INVESTIGACIÓN]"</em>.</p>
+                                <p><strong>VISTO:</strong> El expediente con Código Único de Trámite <span id="resPaperCut" class="font-mono font-bold text-[#166534]">[CUT-2026-XXXX]</span> presentado por el/la maestrando(a) <strong id="resPaperAuthor">[NOMBRE DEL TESISTA]</strong>, solicitando la designación de Asesor y Jurado Evaluador para el Proyecto de Tesis titulado: <em id="resPaperTitle">"[TÍTULO DEL PROYECTO DE INVESTIGACIÓN]"</em>.</p>
                                 
                                 <p><strong>CONSIDERANDO:</strong> Que, de conformidad con la Ley Universitaria N° 30220 y el Reglamento General de Grados y Títulos de Posgrado de la UNHEVAL, corresponde a la Unidad de Posgrado validar la pertinencia académica y al Decanato formalizar la designación de las comisiones evaluadoras;</p>
 
@@ -281,7 +281,7 @@ include '../includes/sidebar.php';
             <!-- ========================================================================= -->
             <!-- PESTAÑA 3: REVISIÓN DE PROYECTOS Y DICTÁMENES DE JURADO -->
             <!-- ========================================================================= -->
-            <div id="tab-revision" class="tab-panel hidden space-y-6">
+            <div id="tab-revision" class="tab-panel space-y-6" role="tabpanel" aria-labelledby="tabBtnRevision" hidden>
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
 
                     <!-- Visualizador de Expediente y Documento -->
@@ -330,7 +330,7 @@ include '../includes/sidebar.php';
                     <section class="card card-pad border border-slate-200 lg:col-span-1 space-y-4">
                         <div class="border-b border-slate-100 pb-3">
                             <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                                <i data-lucide="list-checks" class="w-4 h-4 text-blue-600"></i>
+                                <i data-lucide="list-checks" class="w-4 h-4 text-[#14532d]"></i>
                                 Matriz de Observaciones
                             </h3>
                             <p class="text-xs text-slate-500">Registro con Línea, Página y Corrección</p>
@@ -391,7 +391,7 @@ include '../includes/sidebar.php';
             <!-- ========================================================================= -->
             <!-- PESTAÑA 4: SEGUIMIENTO, CONTROL DE ÉTICA Y ANTIPLAGIO -->
             <!-- ========================================================================= -->
-            <div id="tab-seguimiento" class="tab-panel hidden space-y-6">
+            <div id="tab-seguimiento" class="tab-panel space-y-6" role="tabpanel" aria-labelledby="tabBtnSeguimiento" hidden>
                 <!-- Selector superior -->
                 <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-4 flex-wrap">
                     <div class="flex items-center gap-3">
@@ -455,7 +455,7 @@ include '../includes/sidebar.php';
 
                         <div class="space-y-3 text-xs">
                             <label class="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer">
-                                <input type="checkbox" id="checkConsent" class="mt-0.5 rounded text-blue-600">
+                                <input type="checkbox" id="checkConsent" class="mt-0.5 rounded text-[#14532d]">
                                 <div>
                                     <span class="font-bold text-slate-800">Consentimiento / Asentimiento Informado</span>
                                     <p class="text-[11px] text-slate-500">Firmado por los participantes o tutores legales de la muestra.</p>
@@ -463,7 +463,7 @@ include '../includes/sidebar.php';
                             </label>
 
                             <label class="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer">
-                                <input type="checkbox" id="checkPrivacy" class="mt-0.5 rounded text-blue-600">
+                                <input type="checkbox" id="checkPrivacy" class="mt-0.5 rounded text-[#14532d]">
                                 <div>
                                     <span class="font-bold text-slate-800">Protección y Anonimización de Datos</span>
                                     <p class="text-[11px] text-slate-500">Confidencialidad estricta de expedientes o historias clínicas.</p>
@@ -471,7 +471,7 @@ include '../includes/sidebar.php';
                             </label>
 
                             <label class="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer">
-                                <input type="checkbox" id="checkCommittee" class="mt-0.5 rounded text-blue-600">
+                                <input type="checkbox" id="checkCommittee" class="mt-0.5 rounded text-[#14532d]">
                                 <div>
                                     <span class="font-bold text-slate-800">Dictamen Favorable del Comité de Ética</span>
                                     <p class="text-[11px] text-slate-500">Constancia institucional emitida por Posgrado Psicología.</p>
@@ -489,7 +489,7 @@ include '../includes/sidebar.php';
                     <section class="card card-pad border border-slate-200 lg:col-span-1 space-y-4">
                         <div class="border-b border-slate-100 pb-3">
                             <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                                <i data-lucide="calendar" class="w-4 h-4 text-blue-600"></i>
+                                <i data-lucide="calendar" class="w-4 h-4 text-[#14532d]"></i>
                                 Bitácora de Asesorías
                             </h3>
                             <p class="text-xs text-slate-500">Acuerdos y firmas electrónicas de avance</p>
@@ -523,7 +523,7 @@ include '../includes/sidebar.php';
             <!-- ========================================================================= -->
             <!-- PESTAÑA 5: PROGRAMACIÓN DE SUSTENTACIONES Y GENERACIÓN DE ACTAS -->
             <!-- ========================================================================= -->
-            <div id="tab-sustentaciones" class="tab-panel hidden space-y-6">
+            <div id="tab-sustentaciones" class="tab-panel space-y-6" role="tabpanel" aria-labelledby="tabBtnSustentaciones" hidden>
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
                     
                     <!-- Programación de Defensa Pública -->
@@ -623,13 +623,13 @@ include '../includes/sidebar.php';
             <!-- ========================================================================= -->
             <!-- PESTAÑA 6: REPORTES, INDICADORES E INFORMES DE SISTEMA -->
             <!-- ========================================================================= -->
-            <div id="tab-reportes" class="tab-panel hidden space-y-6">
+            <div id="tab-reportes" class="tab-panel space-y-6" role="tabpanel" aria-labelledby="tabBtnReportes" hidden>
                 
                 <!-- KPIs Principales -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <div class="card card-pad border border-slate-200 space-y-1">
                         <span class="eyebrow text-slate-500">Expedientes Activos</span>
-                        <div class="text-3xl font-extrabold text-blue-700" id="kpiActiveCount">—</div>
+                        <div class="text-3xl font-extrabold text-[#166534]" id="kpiActiveCount">—</div>
                         <p class="text-[11px] text-slate-500">En proceso de posgrado</p>
                     </div>
 
@@ -659,14 +659,14 @@ include '../includes/sidebar.php';
                         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                             <div>
                                 <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                                    <i data-lucide="bar-chart-3" class="w-4 h-4 text-blue-600"></i>
+                                    <i data-lucide="bar-chart-3" class="w-4 h-4 text-[#14532d]"></i>
                                     Desglose por Etapas de Proceso
                                 </h3>
                                 <p class="text-xs text-slate-500">Control de plazos normativos por etapa institucional</p>
                             </div>
                             <div class="flex gap-2">
                                 <button type="button" onclick="exportMarkdownReport()" class="btn btn-outline btn-sm text-xs">
-                                    <i data-lucide="file-code" class="w-4 h-4 text-blue-600"></i>
+                                    <i data-lucide="file-code" class="w-4 h-4 text-[#14532d]"></i>
                                     <span>Exportar .md</span>
                                 </button>
                                 <button type="button" onclick="exportCsvReport()" class="btn btn-outline btn-sm text-xs">
@@ -730,10 +730,10 @@ include '../includes/sidebar.php';
                             <div>
                                 <div class="flex justify-between mb-1">
                                     <span class="font-bold text-slate-800">Psicología Clínica y de la Salud</span>
-                                    <span class="font-bold text-blue-700" id="pctClinica">0%</span>
+                                    <span class="font-bold text-[#166534]" id="pctClinica">0%</span>
                                 </div>
                                 <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                                    <div class="bg-blue-600 h-2 rounded-full transition-all" id="barClinica" style="width: 0%"></div>
+                                    <div class="bg-[#15803d] h-2 rounded-full transition-all" id="barClinica" style="width: 0%"></div>
                                 </div>
                             </div>
 
@@ -785,6 +785,14 @@ include '../includes/sidebar.php';
 </div>
 
 <?php include '../includes/footer.php'; ?>
+<script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
+<script src="../js/services/documentService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/stageService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/stageService.js') ?: 1; ?>"></script>
+<script src="../js/services/thesisService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/thesisService.js') ?: 1; ?>"></script>
+<script src="../js/services/userService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/juryService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/reportService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/notificationService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
 <script src="posgrado.js?v=<?php echo @filemtime(__DIR__ . '/posgrado.js') ?: 1; ?>"></script>

@@ -24,7 +24,7 @@ include '../includes/sidebar.php';
                         <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Tesis Registradas</span>
                         <span class="text-2xl">📚</span>
                     </div>
-                    <h2 class="text-3xl font-extrabold text-blue-600" id="val-total">
+                    <h2 class="text-3xl font-extrabold text-[#14532d]" id="val-total">
                         <span class="kpi-spinner">⏳</span>
                     </h2>
                     <p class="text-xs text-slate-500" id="val-total-sub">Cargando...</p>
@@ -69,7 +69,7 @@ include '../includes/sidebar.php';
             <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-4">
                     <h3 class="font-bold text-slate-900 text-sm sm:text-base">Tesis Recientes</h3>
-                    <button type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold text-xs transition-colors" onclick="window.location.href='../tesis/listado.php'">
+                    <button type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#f0fdf4] text-[#166534] hover:bg-[#bbf7d0] font-semibold text-xs transition-colors" onclick="window.location.href='../tesis/listado.php'">
                         <span>Ver todas</span>
                         <span>→</span>
                     </button>
@@ -84,6 +84,14 @@ include '../includes/sidebar.php';
 </div>
 
 <?php include '../includes/footer.php'; ?>
+<script src="../js/config.js"></script>
 <script src="../js/api.js"></script>
+<script src="../js/services/documentService.js"></script>
+<script src="../js/services/stageService.js"></script>
+<script src="../js/services/thesisService.js"></script>
+<script src="../js/services/userService.js"></script>
+<script src="../js/services/juryService.js"></script>
+<script src="../js/services/reportService.js"></script>
+<script src="../js/services/notificationService.js"></script>
 <script src="../js/auth.js"></script>
 <script src="dashboard.js"></script>

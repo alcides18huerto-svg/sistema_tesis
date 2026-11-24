@@ -20,32 +20,22 @@ document.addEventListener('DOMContentLoaded', () => {
 /* ===================================================================== */
 
 window.switchTab = function(tabId) {
+    const btn = document.querySelector(`[data-tab="${tabId}"], [aria-controls="${tabId}"]`);
+    if (btn && window.UI && typeof UI.activateTab === 'function') {
+        UI.activateTab(btn);
+        UI.refreshIcons();
+        return;
+    }
     const tabs = ['structuresTab', 'trainingTab', 'simulatorTab'];
-    const btns = {
-        'structuresTab': 'tabBtnStructures',
-        'trainingTab': 'tabBtnTraining',
-        'simulatorTab': 'tabBtnSimulator'
-    };
-
     tabs.forEach(t => {
         const pane = document.getElementById(t);
-        const btn = document.getElementById(btns[t]);
-        if (!pane || !btn) return;
-
+        const b = document.getElementById({structuresTab:'tabBtnStructures',trainingTab:'tabBtnTraining',simulatorTab:'tabBtnSimulator'}[t]);
+        if (!pane || !b) return;
         const active = t === tabId;
-        btn.setAttribute('aria-selected', active ? 'true' : 'false');
-
-        if (active) {
-            pane.classList.remove('hidden');
-            btn.classList.add('border-indigo-600', 'text-indigo-600', 'font-bold');
-            btn.classList.remove('border-transparent', 'text-slate-500', 'font-semibold');
-        } else {
-            pane.classList.add('hidden');
-            btn.classList.remove('border-indigo-600', 'text-indigo-600', 'font-bold');
-            btn.classList.add('border-transparent', 'text-slate-500', 'font-semibold');
-        }
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+        pane.hidden = !active;
+        pane.classList.toggle('hidden', !active);
     });
-
     UI.refreshIcons();
 };
 
@@ -252,7 +242,7 @@ function renderSelectedFilesList() {
         return `
         <li class="flex items-center justify-between py-2 px-1 text-xs text-slate-700">
             <div class="flex items-center gap-2 min-w-0">
-                <i data-lucide="${isDocx ? 'file-text' : 'file'}" class="w-4 h-4 ${isDocx ? 'text-blue-500' : 'text-red-500'} shrink-0"></i>
+                <i data-lucide="${isDocx ? 'file-text' : 'file'}" class="w-4 h-4 ${isDocx ? 'text-[#15803d]' : 'text-red-500'} shrink-0"></i>
                 <span class="font-medium truncate max-w-sm sm:max-w-md">${UI.escapeHTML(file.name)}</span>
                 <span class="text-slate-400 font-mono text-[11px] shrink-0">(${kb} KB)</span>
             </div>
@@ -606,7 +596,7 @@ window.runSimulation = async function() {
 
             if (scoreEl) {
                 scoreEl.textContent = `${prob.toFixed(1)}%`;
-                scoreEl.style.color = isApproved ? '#059669' : '#d97706';
+                scoreEl.style.color = isApproved ? '#15803d' : '#d97706';
             }
 
             if (badgeEl) {

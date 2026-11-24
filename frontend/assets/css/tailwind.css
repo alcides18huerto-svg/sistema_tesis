@@ -21,8 +21,8 @@
     }
 
     body {
-        @apply text-slate-800 font-sans antialiased;
-        background-color: #FFFFFF;
+        @apply text-slate-900 font-sans antialiased;
+        background-color: #f8fafc; /* Blanco humo: las tarjetas blancas destacan */
     }
 
     /* La app ocupa la ventana; el scroll vive en <main>, no en el body. */
@@ -37,23 +37,27 @@
        Antes no estaban definidas, así que el navegador las ignoraba y los
        colores/espaciados de métricas, tesis y formularios se veían rotos. */
     :root {
-        /* Colores de marca UNHEVAL */
-        --c-primary: #2563eb;
-        --c-primary-dark: #1d4ed8;
-        --c-primary-light: #eff6ff;
+        /* Paleta institucional UNHEVAL — Verde + Blanco */
+        --c-primary: #14532d;       /* Bosque UNHEVAL */
+        --c-primary-dark: #166534;  /* Esmeralda oscuro: hover/activo */
+        --c-primary-light: #f0fdf4; /* Menta pálido */
+        --c-accent: #15803d;        /* Verde institucional: enlaces/avance */
+        --c-border-green: #bbf7d0;  /* Jade claro */
+        --c-surface: #ffffff;
+        --c-app-bg: #f8fafc;
 
         --c-slate-50: #f8fafc;
         --c-slate-100: #f1f5f9;
         --c-slate-200: #e2e8f0;
-        --c-slate-500: #64748b;
+        --c-slate-500: #475569;     /* Texto secundario */
         --c-slate-700: #334155;
-        --c-slate-900: #0f172a;
+        --c-slate-900: #0f172a;     /* Texto principal */
 
         --c-amber-50: #fffbeb;
         --c-amber-700: #a16207;
 
-        --c-emerald-50: #ecfdf5;
-        --c-emerald-700: #047857;
+        --c-emerald-50: #f0fdf4;
+        --c-emerald-700: #15803d;
 
         --c-red-600: #dc2626;
         --c-red-200: #fca5a5;
@@ -62,11 +66,11 @@
         --c-green-200: #bbf7d0;
 
         /* Colores semánticos usados por tesis.js / dashboard.js */
-        --color-primary: #2563eb;
-        --color-success: #10b981;
+        --color-primary: #14532d;
+        --color-success: #15803d;
         --color-warning: #f59e0b;
         --color-danger: #dc2626;
-        --color-text-muted: #64748b;
+        --color-text-muted: #475569;
         --color-surface-hover: #f8fafc;
 
         /* Espaciado y bordes */
@@ -81,7 +85,7 @@
     }
 
     ::selection {
-        @apply bg-blue-600 text-white;
+        @apply bg-primary text-white;
     }
 
     /* Scrollbar sobria */
@@ -119,7 +123,7 @@
 
     .card-header {
         @apply flex-wrap items-center justify-between gap-3 px-5 py-4
-               border-b border-slate-200 rounded-t-xl bg-[#E3DAC9];
+               border-b border-slate-200 rounded-t-xl bg-[#f0fdf4];
         display: flex;
     }
 
@@ -146,11 +150,11 @@
 
     /* --- Botones --- */
     .btn {
-        @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30 disabled:opacity-50 disabled:pointer-events-none;
+        @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#15803d]/30 disabled:opacity-50 disabled:pointer-events-none;
     }
 
     .btn-primary {
-        @apply bg-blue-600 text-white shadow-sm hover:bg-blue-700;
+        @apply bg-primary text-white shadow-sm hover:bg-[#166534];
     }
 
     .btn-outline {
@@ -189,7 +193,7 @@
         @apply bg-white border-slate-200 rounded-xl px-5 py-4
                flex-wrap items-center justify-between gap-4
                border-l-4 border-l-blue-600
-               bg-gradient-to-r from-blue-50/60 via-white to-white;
+               bg-gradient-to-r from-[#f0fdf4]/60 via-white to-white;
         box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 24px -16px rgba(15, 23, 42, 0.22);
     }
 
@@ -201,7 +205,7 @@
     }
 
     .badge-primary {
-        @apply bg-blue-50 text-blue-700 border-blue-200;
+        @apply bg-[#f0fdf4] text-[#166534] border-[#bbf7d0];
     }
 
     .badge-success {
@@ -249,7 +253,7 @@
         @apply w-full px-3.5 py-2 rounded-lg bg-white border border-slate-300
                text-sm text-slate-800 placeholder:text-slate-400
                transition-colors
-               focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20;
+               focus:outline-none focus:border-[#14532d] focus:ring-2 focus:ring-[#15803d]/20;
     }
 
     .textarea {
@@ -262,13 +266,13 @@
     }
 
     .nav-item-active {
-        @apply bg-blue-50 text-blue-700 border-l-blue-600;
+        @apply bg-[#f0fdf4] text-[#14532d] border-l-[#15803d];
     }
 
     /* Sidebar institucional */
     .sidebar-unheval {
-        background-color: #065F46;
-        border-right: 1px solid #047857;
+        background-color: #14532d;
+        border-right: 1px solid #166534;
     }
 
     .sidebar-unheval .nav-item {
@@ -444,12 +448,12 @@
     }
 
     .progress > span {
-        @apply block h-full rounded-full bg-blue-600 transition-all duration-500;
+        @apply block h-full rounded-full bg-[#15803d] transition-all duration-500;
     }
 
     .progress.is-warning > span { @apply bg-amber-500; }
     .progress.is-danger  > span { @apply bg-red-600; }
-    .progress.is-success > span { @apply bg-emerald-600; }
+    .progress.is-success > span { @apply bg-[#15803d]; }
 
     .status-dot {
         @apply w-1.5 h-1.5 rounded-full bg-current shrink-0;
@@ -463,7 +467,7 @@
     }
 
     .list-index {
-        @apply w-5 h-5 rounded-full bg-blue-50 text-blue-700 border-blue-100
+        @apply w-5 h-5 rounded-full bg-[#f0fdf4] text-[#14532d] border-[#bbf7d0]
                text-[11px] font-bold flex items-center justify-center shrink-0;
     }
 
@@ -477,7 +481,7 @@
                text-[11px] font-bold shrink-0;
     }
 
-    .avatar-primary { @apply bg-blue-50 text-blue-700 border-blue-100; }
+    .avatar-primary { @apply bg-[#f0fdf4] text-[#14532d] border-[#bbf7d0]; }
     .avatar-slate   { @apply bg-slate-100 text-slate-700 border-slate-200; }
 
     .user-card {
@@ -487,7 +491,7 @@
 
     /* --- Sidebar --- */
     .brand-mark {
-        @apply w-8 h-8 rounded-lg bg-blue-600 text-white
+        @apply w-8 h-8 rounded-lg bg-[#15803d] text-white
                flex items-center justify-center font-bold text-lg shadow-sm shrink-0;
     }
 
@@ -689,12 +693,12 @@
                px-5 py-8 rounded-xl cursor-pointer text-center
                bg-slate-50 border-2 border-dashed border-slate-300
                transition-colors
-               hover:border-blue-500 hover:bg-blue-50/40
-               focus:outline-none focus:ring-2 focus:ring-blue-500/30;
+               hover:border-[#15803d] hover:bg-[#f0fdf4]/40
+               focus:outline-none focus:ring-2 focus:ring-[#15803d]/30;
     }
 
     .dropzone.is-dragging {
-        @apply border-blue-500 bg-blue-50;
+        @apply border-[#15803d] bg-[#f0fdf4];
     }
 
     .dropzone.is-filled {
@@ -703,7 +707,7 @@
 
     .dropzone-icon {
         @apply w-12 h-12 rounded-xl bg-white border-slate-200
-               flex items-center justify-center text-blue-600;
+               flex items-center justify-center text-[#14532d];
     }
 
     .dropzone-title {
@@ -719,24 +723,49 @@
         @apply hidden;
     }
 
-    /* --- Pestañas (centradas y adaptables) --- */
+    /* --- Pestañas (centradas, accesibles y adaptables) --- */
     .tabs-nav {
-        @apply flex items-center justify-center gap-x-1 sm:gap-x-4 lg:gap-x-6
-               w-full max-w-full overflow-x-auto;
+        @apply flex items-center gap-1 sm:gap-2 w-full max-w-full overflow-x-auto pb-px;
         scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
     }
 
     .tabs-nav::-webkit-scrollbar { display: none; }
 
-    .tab-btn {
-        @apply inline-flex items-center justify-center gap-1 sm:gap-2
-               px-1.5 sm:px-3 py-2.5 sm:py-3 text-center whitespace-nowrap
-               transition-colors duration-150 min-w-0 self-stretch -mb-px;
+    .tabs-nav .tab-btn {
+        @apply relative inline-flex items-center justify-center gap-1.5 sm:gap-2
+               px-3 sm:px-4 py-2.5 text-sm font-medium text-slate-500 text-center whitespace-nowrap
+               rounded-t-lg border-b-2 border-transparent transition-all duration-200
+               min-w-0 select-none -mb-px;
     }
 
-    /* En pantallas estrechas la etiqueta se acorta en vez de romper el layout. */
-    .tab-btn > span:not(.badge) {
-        @apply truncate max-w-[4.5rem] sm:max-w-none;
+    .tabs-nav .tab-btn:hover {
+        @apply text-slate-800 bg-slate-50;
+    }
+
+    .tabs-nav .tab-btn:focus-visible {
+        @apply outline-none ring-2 ring-[#15803d]/40 ring-offset-1;
+    }
+
+    .tabs-nav .tab-btn[aria-selected="true"],
+    .tabs-nav .tab-btn.is-active {
+        @apply text-[#166534] bg-[#f0fdf4]/50 border-[#14532d] font-semibold;
+    }
+
+    .tabs-nav .tab-btn .badge {
+        @apply ml-0.5;
+    }
+
+    .tabs-nav .tab-btn > span:not(.badge) {
+        @apply truncate max-w-[6rem] sm:max-w-none;
+    }
+
+    .tab-panel {
+        @apply animate-fade-in;
+    }
+
+    .tab-panel[hidden] {
+        display: none !important;
     }
 }
 /* ==========================================================================
@@ -757,7 +786,7 @@
     .alert i, .alert svg { @apply shrink-0 mt-0.5; }
 
     .alert-info {
-        @apply bg-blue-50 border-blue-200 text-blue-900;
+        @apply bg-[#f0fdf4] border-[#bbf7d0] text-[#14532d];
     }
 
     .alert-warning {
@@ -807,9 +836,9 @@
     .stage-line { @apply absolute top-[18px] left-[calc(50%+22px)] right-[calc(-50%+22px)] h-0.5 bg-slate-200; }
     .stage-meta { @apply mt-2 flex flex-col items-center gap-1; }
     .stage-name { @apply text-xs font-bold text-slate-700; }
-    .stage-step.is-done .stage-dot { @apply bg-emerald-600 text-white border-emerald-600; }
-    .stage-step.is-done .stage-line { @apply bg-emerald-500; }
-    .stage-step.is-active .stage-dot { @apply bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-600/20; }
+    .stage-step.is-done .stage-dot { @apply bg-[#15803d] text-white border-[#15803d]; }
+    .stage-step.is-done .stage-line { @apply bg-[#15803d]; }
+    .stage-step.is-active .stage-dot { @apply bg-[#14532d] text-white border-[#14532d] shadow-lg shadow-[#14532d]/20; }
     .stage-step.is-review .stage-dot { @apply bg-amber-500 text-white border-amber-500; }
     .stage-step.is-pending .stage-dot { @apply bg-slate-100; }
 

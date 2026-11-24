@@ -22,7 +22,7 @@
     return `<ol class="stage-stepper">${items}</ol>
       <div class="flex items-center gap-3 mt-4">
         <div class="progress flex-1"><span style="width:${flow.progress_percent || 0}%"></span></div>
-        <strong class="text-sm text-blue-600">${flow.progress_percent || 0}%</strong></div>`;
+        <strong class="text-sm text-[#14532d]">${flow.progress_percent || 0}%</strong></div>`;
   }
   function stageCardHTML(s, role) {
     const st = STATUS[s.status] || STATUS.pendiente;
@@ -39,9 +39,14 @@
     const canSubmit = canUpload && (!cl || cl.complete) && (s.documents || []).length + ((cl && cl.items.filter(i => i.uploaded).length) || 0) > 0;
     const canReview = role === "JURADO" && s.status === "en_revision";
     const canValidate = (role === "SECRETARIA" || role === "ADMINISTRADOR") && (s.status === "en_revision" || s.status === "completado");
-    return `<section class="card card-pad stack-sm" data-stage-id="${s.id}">
+    const locked = s.status === "pendiente";
+    const plazo = window.StageDocuments && s.deadline ? window.StageDocuments.deadlineHtml(s.deadline) : "";
+    return `<section class="card card-pad stack-sm" data-stage-id="${s.id}" data-stage-code="${esc(s.code)}">
       <div class="row-between"><h3 class="section-title"><i data-lucide="${st.icon}" class="w-5 h-5"></i>${esc(s.name)}</h3>
       <span class="badge ${st.badge}">${esc(st.label)}</span></div>
+      ${plazo}
+      ${locked ? `<div class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500 flex items-center gap-2">
+        <i data-lucide="lock" class="w-4 h-4"></i>Disponible solo después de aprobar la etapa anterior.</div>` : ""}
       ${checklist ? `<h4 class="eyebrow">Documentos requeridos</h4>${checklist}` : ""}
       <ul class="stack-sm">${docs}</ul>
       ${canUpload ? `<label class="dropzone" data-dropzone><span class="dropzone-icon"><i data-lucide="upload-cloud" class="w-6 h-6"></i></span>
@@ -74,7 +79,9 @@
         <div class="row-between"><dt class="text-slate-500">Etapas completadas</dt><dd class="font-bold">${done}/3</dd></div>
         <div class="row-between"><dt class="text-slate-500">N° Mesa de Partes (CUT)</dt><dd class="font-bold">${esc(t.cut_code || t.expediente_code || "—")}</dd></div>
         <div class="row-between"><dt class="text-slate-500">Expediente</dt><dd class="font-bold">${esc(t.expediente_code || "—")}</dd></div>
-      </dl><h4 class="eyebrow">Historial de eventos</h4><ul>${events}</ul></aside>`;
+      </dl>
+      ${cur && cur.deadline && window.StageDocuments ? window.StageDocuments.deadlineHtml(cur.deadline) : ""}
+      <h4 class="eyebrow">Historial de eventos</h4><ul>${events}</ul></aside>`;
   }
   function render(root, flow, role) {
     root.innerHTML = `<section class="card card-pad stack-sm">
@@ -106,12 +113,14 @@
       const input = ev.target.closest("[data-file-input]");
       if (!input || !input.files[0]) return;
       const card = input.closest("[data-stage-id]");
+      const docType = input.dataset.docType || "PDF_TESIS";
+      if (window.StageDocuments) {
+        const check = window.StageDocuments.validateFile(card.dataset.stageCode, docType, input.files[0]);
+        if (!check.ok) { window.UI.notify(check.error, "error"); input.value = ""; return; }
+      }
       const fd = new FormData(); fd.append("file", input.files[0]);
-      const token = await getApiToken();
-      const resp = await fetch(getApiEndpointUrl(`/stages/thesis/${tid()}/stages/${card.dataset.stageId}/documents`),
-        { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: fd });
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) window.UI.notify(data.error || "Error al subir", "error"); else { window.UI.notify("PDF subido", "success"); reload(); }
+      const data = await (window.services?.stages?.uploadDocument(tid(), card.dataset.stageId, input.files[0]) || api.post(`/stages/thesis/${tid()}/stages/${card.dataset.stageId}/documents`, fd));
+      if (data && data.error) window.UI.notify(data.error || "Error al subir", "error"); else { window.UI.notify("PDF subido", "success"); reload(); }
     });
   }
   window.StageFlow = { render, bind, stepperHTML };

@@ -17,6 +17,9 @@ let pendingStudentRequests = {};
 /** Expedientes cargados para el formulario de asignación. */
 let cachedThesesForAssign = [];
 
+/** Asesor del expediente en edición: no puede integrar la terna. */
+let currentAdvisorId = null;
+
 function initSecretariaModule() {
     if (typeof checkSession === 'function') checkSession();
 
@@ -52,7 +55,7 @@ async function loadSecretariaDashboard() {
     const tbody = document.getElementById('recentThesesList');
     if (!tbody) return;
 
-    const theses = await api.get('/theses/');
+    const theses = await (window.services?.theses?.list() || api.get('/theses/'));
 
     if (!Array.isArray(theses)) {
         tbody.innerHTML = rowMessage('No se pudieron cargar los expedientes.', 'danger', 4);
@@ -129,7 +132,7 @@ async function loadExpedientes() {
     if (!tbody) return;
 
     // Siempre parte de un estado visible: si algo falla, nunca queda el spinner.
-    tbody.innerHTML = rowMessage('Cargando expedientes…', 'muted', 6, true);
+    tbody.innerHTML = rowMessage('Cargando expedientes…', 'muted', 7, true);
 
     let theses = null;
     try {
@@ -146,7 +149,7 @@ async function loadExpedientes() {
         const detail = theses && theses.error ? ` (${theses.error})` : '';
         tbody.innerHTML = rowMessage(
             'No se pudieron cargar los expedientes' + detail + '. Pulsa «Actualizar» o cierre sesión y vuelva a ingresar.',
-            'danger', 6
+            'danger', 7
         );
         UI.notify('No se pudieron cargar los expedientes.', 'error');
         return;
@@ -183,6 +186,26 @@ function applyExpFilters() {
     renderExpedientes(ExpState.filtered);
 }
 
+/** Semáforo de 15 días hábiles con días transcurridos y restantes. */
+function businessDaysInfo(thesis) {
+    const light = (thesis && thesis.traffic_light) || {};
+    const total = 15;
+    const remaining = Number(light.remaining_days || 0);
+    const overdue = Number(light.overdue_days || 0);
+    const isOverdue = !!light.is_overdue || light.state === 'VENCIDO';
+    const elapsed = isOverdue ? total + overdue : Math.max(0, total - remaining);
+    let badge = 'badge-success', tone = 'success';
+    if (isOverdue) { badge = 'badge-danger'; tone = 'danger'; }
+    else if (remaining <= 5) { badge = 'badge-warning'; tone = 'warning'; }
+    return {
+        badge, tone, elapsed, remaining,
+        label: isOverdue
+            ? `${elapsed}/15 días · vencido`
+            : `${elapsed}/15 días · quedan ${remaining}`,
+        progress: Math.min(100, Math.round((elapsed / total) * 100)),
+    };
+}
+
 function renderExpedientes(list) {
     const tbody = document.getElementById('expedientesList');
     const counter = document.getElementById('expedientesCount');
@@ -198,15 +221,24 @@ function renderExpedientes(list) {
             ExpState.all.length
                 ? `No hay expedientes con estado "${filterLabel}"${hasFilters ? ' para la búsqueda aplicada' : ''}.`
                 : 'No hay expedientes registrados.',
-            'muted', 6
+            'muted', 7
         );
         return;
     }
 
+    const STAGE_LABELS = {
+        PROYECTO: 'Etapa 1 · Proyecto',
+        BORRADOR: 'Etapa 2 · Borrador',
+        SUSTENTACION: 'Etapa 3 · Sustentación',
+    };
     tbody.innerHTML = list.map(t => {
         const dl = UI.reviewDeadline(t);
+        const days = businessDaysInfo(t);
         const isUnassigned = t.status === 'REGISTRADO';
-        const isClosed = t.status === 'APROBADO' || t.status === 'RECHAZADO';
+        const isClosed = ['APROBADO', 'RECHAZADO', 'SUSTENTADO'].includes(t.status);
+        const stageName = STAGE_LABELS[t.current_stage] || `Etapa ${t.stage || 1}`;
+        const needsFormal = (t.formal_review_status || 'PENDIENTE') === 'PENDIENTE';
+        const isSustentacion = t.current_stage === 'SUSTENTACION';
 
         return `
         <tr>
@@ -227,30 +259,36 @@ function renderExpedientes(list) {
                     ${UI.escapeHTML(t.title || 'Sin título registrado')}
                 </span>
             </td>
+            <td><span class="badge badge-neutral">${UI.escapeHTML(stageName)}</span></td>
             <td>${t.status === 'EN_REVISION'
                 ? `<button type="button" class="badge badge-primary" style="cursor:pointer" onclick="openExpedienteJurados('${encodeURIComponent(t.id)}')" title="Ver jurados asignados">En revisi&oacute;n</button>`
                 : UI.statusBadge(t.status)}</td>
             <td>
                 <div class="deadline-cell">
-                    ${dl
-                        ? `<span class="badge ${dl.badge}">
-                               <span class="status-dot"></span> ${UI.escapeHTML(dl.label)}
+                    ${isClosed
+                        ? `<span class="badge badge-success"><span class="status-dot"></span> Revisado</span>`
+                        : `<span class="badge ${days.badge}">
+                               <span class="status-dot"></span> ${UI.escapeHTML(days.label)}
                            </span>
-                           <div class="progress is-${dl.tone}"><span style="width:${dl.progress}%"></span></div>`
-                        : isClosed
-                            ? `<span class="badge badge-success">
-                                   <span class="status-dot"></span> Revisado
-                               </span>`
-                            : `<span class="text-muted" style="font-size:.75rem">Sin plazo asignado</span>`}
+                           <div class="progress is-${days.tone}"><span style="width:${days.progress}%"></span></div>
+                           ${dl ? `<span class="text-muted" style="font-size:.7rem">${UI.escapeHTML(dl.label)}</span>` : ''}`}
                 </div>
             </td>
             <td class="col-actions">
-                <div class="row gap-2">
+                <div class="row gap-2 row-wrap">
+                    ${needsFormal
+                        ? `<button type="button" class="btn btn-outline btn-sm" onclick="openSecAction('formal','${encodeURIComponent(t.id)}')" title="Aprobar o devolver requisitos formales">
+                               <i data-lucide="clipboard-check" width="14" height="14"></i><span>Requisitos</span>
+                           </button>` : ''}
                     ${isUnassigned
                         ? `<a href="asignacion-jurado.php?id=${encodeURIComponent(t.id)}" class="btn btn-primary btn-sm">
                                <i data-lucide="scale" width="14" height="14"></i><span>Asignar</span>
                            </a>`
                         : ''}
+                    ${isSustentacion && !isClosed
+                        ? `<button type="button" class="btn btn-primary btn-sm" onclick="openSecAction('sustentacion','${encodeURIComponent(t.id)}')" title="Programar sustentación y cerrar expediente">
+                               <i data-lucide="calendar-check" width="14" height="14"></i><span>Sustentación</span>
+                           </button>` : ''}
                     <a href="ver-expediente.php?id=${encodeURIComponent(t.id)}" class="btn btn-outline btn-sm">
                         <i data-lucide="eye" width="14" height="14"></i><span>Ver</span>
                     </a>
@@ -286,7 +324,7 @@ async function loadVerExpediente() {
         return;
     }
 
-    const thesis = await api.get(`/theses/${id}`);
+    const thesis = await (window.services?.theses?.get(id) || api.get(`/theses/${id}`));
 
     if (!thesis || thesis.error || !thesis.title) {
         infoBox.innerHTML = `
@@ -367,6 +405,8 @@ function buildJuradosAsignadosMarkup(juries) {
         'PRESIDENTE': 'Presidente',
         'SECRETARIO': 'Secretario',
         'VOCAL': 'Vocal',
+        'ASESOR': 'Asesor (docente auxiliar)',
+        'AUDITOR': 'Auditor',
         'VOCAL_SUPLENTE': 'Vocal suplente',
         'JURADO': 'Jurado'
     };
@@ -536,8 +576,8 @@ function initAssignView() {
 
 async function loadAsignacionJurado() {
     const [theses, teachers] = await Promise.all([
-        api.get('/theses/'),
-        api.get('/users/teachers')
+        (window.services?.theses?.list() || api.get('/theses/')),
+        (window.services?.users?.teachers() || api.get('/users/teachers'))
     ]);
 
     if (!Array.isArray(theses) || !Array.isArray(teachers)) {
@@ -556,7 +596,7 @@ async function loadAsignacionJurado() {
     thesisSelect.innerHTML = '<option value="">— Seleccione un expediente —</option>' +
         cachedThesesForAssign.map(t =>
             `<option value="${t.id}">
-                ${UI.escapeHTML(UI.expedientCode(t.id))} · ${UI.escapeHTML(t.author)}
+                ${UI.escapeHTML(UI.expedienteCode(t))} · ${UI.escapeHTML(t.author)}
                 — ${UI.escapeHTML((t.title || '').substring(0, 45))}…
              </option>`
         ).join('');
@@ -617,9 +657,12 @@ function syncTeacherOptions(selectIds) {
         const select = document.getElementById(id);
         if (!select) return;
         const mine = select.value;
+        const advisor = currentAdvisorId ? String(currentAdvisorId) : null;
         Array.from(select.options).forEach((option) => {
             if (!option.value) return;
-            option.disabled = option.value !== mine && chosen.includes(option.value);
+            const repetido = option.value !== mine && chosen.includes(option.value);
+            const esAsesor = advisor && option.value === advisor && option.value !== mine;
+            option.disabled = repetido || !!esAsesor;
         });
     });
 }
@@ -634,7 +677,7 @@ async function suggestCommittee() {
     const info = document.getElementById('committeeSuggestionInfo');
 
     UI.setLoading(button, true, 'Proponiendo…');
-    const suggestion = await api.get('/juries/committee-suggestion');
+    const suggestion = await (window.services?.juries?.suggestion() || api.get('/juries/committee-suggestion'));
     UI.setLoading(button, false);
 
     if (!suggestion || suggestion.error) {
@@ -699,7 +742,7 @@ async function showThesisDetails(id) {
         return;
     }
 
-    const thesis = await api.get(`/theses/${id}`);
+    const thesis = await (window.services?.theses?.get(id) || api.get(`/theses/${id}`));
 
     if (!thesis || thesis.error || !thesis.title) {
         info.className = 'alert alert-danger';
@@ -709,6 +752,12 @@ async function showThesisDetails(id) {
         UI.refreshIcons();
         return;
     }
+
+    // El asesor del expediente queda excluido de la terna (regla UNHEVAL).
+    currentAdvisorId = thesis.advisor_teacher_id
+        || (cachedThesesForAssign.find(t => String(t.id) === String(id)) || {}).advisor_teacher_id
+        || null;
+    syncTeacherOptions(['presidentSelect', 'secretarySelect', 'vocalSelect', 'auxiliarSelect', 'auditorSelect']);
 
     info.className = 'alert alert-info';
     info.innerHTML = `
@@ -769,6 +818,14 @@ async function assignJury() {
         return;
     }
 
+    // El asesor designado no puede ser jurado de su propia tesis.
+    const advisorId = currentAdvisorId
+        || (cachedThesesForAssign.find(t => String(t.id) === String(thesisId)) || {}).advisor_teacher_id;
+    if (advisorId && allIds.some(id => String(id) === String(advisorId))) {
+        UI.notify('El asesor del expediente no puede integrar el jurado.', 'error');
+        return;
+    }
+
     if (juries.length > 5) {
         UI.notify('La terna admite como máximo 5 jurados (3 principales + auxiliar + auditor).', 'error');
         return;
@@ -776,12 +833,7 @@ async function assignJury() {
 
     UI.setLoading(button, true, 'Asignando…');
 
-    // La solicitud del estudiante lleva carta, boleta y FUT; no requiere subir
-    // un PDF de tesis aparte para que Secretaría pueda designar la terna.
-    const response = await api.post(`/theses/${thesisId}/assign-jury`, {
-        juries,
-        solo_jurados: true
-    });
+    const response = await (window.services?.juries?.assign(thesisId, juries) || api.post(`/theses/${thesisId}/assign-jury`, { juries }));
 
     UI.setLoading(button, false);
 
@@ -893,6 +945,11 @@ function getDocumentTypeFromFile(fileName) {
     return 'PDF_TESIS';
 }
 
+/**
+ * Solicitudes del tesista aún pendientes de que Secretaría las tramite.
+ * Solo entran los estudiantes sin expediente o con expediente en REGISTRADO
+ * (validado pero todavía sin terna de jurados).
+ */
 async function loadPendingStudentRequests() {
     const select = document.getElementById('solicitudSelect');
     const container = document.getElementById('pendingRequestsContainer');
@@ -901,32 +958,43 @@ async function loadPendingStudentRequests() {
     resetForm();
 
     const [students, theses] = await Promise.all([
-        api.get('/users/students'),
-        api.get('/theses/')
+        (window.services?.users?.students() || api.get('/users/students')),
+        (window.services?.theses?.list() || api.get('/theses/'))
     ]);
 
     pendingStudentRequests = {};
 
-    if (Array.isArray(students)) {
-        const thesisList = Array.isArray(theses) ? theses : [];
-        students.forEach((student) => {
-            const thesis = thesisList.find(t => t.author === student.name)
-                || thesisList.find(t => t.student_code === student.student_code);
+    const thesisList = Array.isArray(theses) ? theses : [];
 
-            pendingStudentRequests[`req_${student.id}`] = {
-                thesis_id: thesis ? thesis.id : null,
-                code: student.student_code,
-                name: student.name,
-                email: student.email,
-                faculty: student.faculty,
-                school: student.school,
-                title: thesis ? (thesis.title || '') : '',
-                advisor: thesis ? (thesis.advisor_name || '') : '',
-                status: thesis ? thesis.status : null,
-                expediente: (thesis && thesis.expediente_code) || UI.expedientCode(student.id)
-            };
-        });
-    }
+    // El listado de expedientes incluye `members[].student_id`: por ahí se ata
+    // el tesista a su solicitud. El nombre solo queda como respaldo.
+    const thesisOf = (student) => thesisList.find(t =>
+        (Array.isArray(t.members)
+            && t.members.some(m => String(m.student_id) === String(student.id)))
+        || String(t.author || '').trim() === String(student.name || '').trim()
+    ) || null;
+
+    const pending = (Array.isArray(students) ? students : []).filter((student) => {
+        const thesis = thesisOf(student);
+        return !thesis || thesis.status === 'REGISTRADO';
+    });
+
+    pending.forEach((student) => {
+        const thesis = thesisOf(student);
+        pendingStudentRequests[`req_${student.id}`] = {
+            thesis_id: thesis ? thesis.id : null,
+            code: student.student_code,
+            name: student.name,
+            email: student.email,
+            faculty: student.faculty,
+            school: student.school,
+            title: thesis ? (thesis.title || '') : '',
+            advisor: thesis ? (thesis.advisor_name || '') : '',
+            status: thesis ? thesis.status : null,
+            state: thesis ? 'Pendiente de validación' : 'Sin expediente registrado',
+            expediente: (thesis && thesis.expediente_code) || UI.expedientCode(student.id)
+        };
+    });
 
     const keys = Object.keys(pendingStudentRequests);
     if (badge) badge.textContent = `${keys.length} pendiente${keys.length !== 1 ? 's' : ''}`;
@@ -947,7 +1015,7 @@ async function loadPendingStudentRequests() {
     if (!keys.length) {
         container.innerHTML = `
             <p class="text-muted text-center" style="font-size:.75rem;padding:.75rem">
-                No hay solicitudes pendientes.
+                No hay solicitudes pendientes de validación.
             </p>`;
         return;
     }
@@ -962,6 +1030,7 @@ async function loadPendingStudentRequests() {
                 </p>
                 <span class="text-muted" style="font-size:.6875rem">
                     ${UI.escapeHTML(req.school || 'Sin escuela')} · ${UI.escapeHTML(req.expediente)}
+                    · ${UI.escapeHTML(req.state)}
                 </span>
             </div>
             <button type="button" class="btn btn-outline btn-sm shrink-0" data-request-key="${key}">
@@ -1008,7 +1077,9 @@ function loadStudentRequestData(key) {
 
     Object.entries(fields).forEach(([elementId, property]) => {
         const el = document.getElementById(elementId);
-        if (el && request[property]) el.value = request[property];
+        // Siempre se reescribe (a vacío si no hay dato): al cambiar de solicitud
+        // no debe quedar nada de la anterior, sobre todo `thesisId`.
+        if (el) el.value = request[property] == null ? '' : request[property];
     });
 
     const select = document.getElementById('solicitudSelect');
@@ -1054,7 +1125,7 @@ async function loadSubmittedDocument(thesisId) {
         return;
     }
 
-    const thesis = await api.get(`/theses/${thesisId}`);
+    const thesis = await (window.services?.theses?.get(thesisId) || api.get(`/theses/${thesisId}`));
     if (!thesis || thesis.error) {
         UI.notify((thesis && thesis.error) || 'No se pudo consultar el expediente.', 'error');
         return;
@@ -1084,7 +1155,7 @@ async function downloadSubmittedDocument(thesisId) {
         return;
     }
 
-    const thesis = await api.get(`/theses/${thesisId}`);
+    const thesis = await (window.services?.theses?.get(thesisId) || api.get(`/theses/${thesisId}`));
     if (!thesis || thesis.error) {
         UI.notify((thesis && thesis.error) || 'No se pudo consultar el expediente.', 'error');
         return;
@@ -1140,9 +1211,9 @@ async function handleUploadSubmit(event) {
     let thesisId = existingId;
 
     if (existingId) {
-        const updated = await api.put(`/theses/${existingId}`, {
+        const updated = await (window.services?.theses?.update(existingId, {
             title, advisor_name: advisor, expediente_code: expediente
-        });
+        }));
         if (updated && updated.error) {
             UI.setLoading(button, false);
             UI.notify(`No se pudo actualizar el expediente: ${updated.error}`, 'error');
@@ -1150,9 +1221,9 @@ async function handleUploadSubmit(event) {
         }
         thesisId = existingId;
     } else {
-        const created = await api.post('/theses/', {
+        const created = await (window.services?.theses?.create({
             title, student_code: studentCode, advisor_name: advisor, expediente_code: expediente
-        });
+        }));
         if (created && created.error) {
             UI.setLoading(button, false);
             UI.notify(`No se pudo registrar el expediente: ${created.error}`, 'error');
@@ -1217,48 +1288,28 @@ function resetForm() {
 /* Utilidades locales                                                    */
 /* ===================================================================== */
 
-/**
- * Abre o descarga un documento del expediente enviando el token JWT.
- * El endpoint exige autenticación, por lo que no sirve un enlace directo.
- */
+/** Abre o descarga un documento del expediente enviando el token JWT. El endpoint exige autenticación. */
 async function openThesisDocument(documentId, asDownload) {
     if (!documentId) return;
+    const endpoint = `/documents/file/${documentId}${asDownload ? '?download=1' : ''}`;
 
-    let token = (typeof getCachedToken === 'function') ? getCachedToken() : null;
-    if (!token && typeof getApiToken === 'function') token = await getApiToken();
-
-    if (!token) {
-        UI.notify('Su sesión no tiene token válido. Vuelva a iniciar sesión.', 'error');
-        return;
-    }
-
-    const url = `${API_BASE_URL}/documents/file/${documentId}${asDownload ? '?download=1' : ''}`;
-
-    // Ver: se abre en una pestaña nueva (el navegador muestra el PDF inline).
     if (!asDownload) {
         const tab = window.open('', '_blank');
         try {
-            const response = await fetch(url, { headers: { 'Authorization': `Bearer ${token}` } });
-            if (!response.ok) throw new Error(`El servidor respondió ${response.status}`);
-            const blobUrl = window.URL.createObjectURL(await response.blob());
-            if (tab) {
-                tab.location.href = blobUrl;
-            } else {
-                window.open(blobUrl, '_blank');
-            }
+            const blob = await api.getBlob(endpoint);
+            const blobUrl = window.URL.createObjectURL(blob);
+            if (tab) tab.location.href = blobUrl;
+            else window.open(blobUrl, '_blank');
             setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60000);
         } catch (e) {
             if (tab) tab.close();
-            UI.notify(`No se pudo abrir el documento: ${e.message}`, 'error');
+            UI.notify(`No se pudo abrir el documento: ${e.message || 'Error desconocido'}`, 'error');
         }
         return;
     }
 
     try {
-        const response = await fetch(url, { headers: { 'Authorization': `Bearer ${token}` } });
-        if (!response.ok) throw new Error(`El servidor respondió ${response.status}`);
-
-        const blob = await response.blob();
+        const blob = await api.getBlob(endpoint);
         const blobUrl = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = blobUrl;
@@ -1268,11 +1319,171 @@ async function openThesisDocument(documentId, asDownload) {
         document.body.removeChild(a);
         window.URL.revokeObjectURL(blobUrl);
     } catch (e) {
-        UI.notify(`No se pudo descargar el documento: ${e.message}`, 'error');
+        UI.notify(`No se pudo descargar el documento: ${e.message || 'Error desconocido'}`, 'error');
     }
 }
 
 /** Fila de tabla con un único mensaje centrado. */
+/* ===================================================================== */
+/* Acciones de Secretaría: filtro formal y sustentación (Etapa 3)        */
+/* ===================================================================== */
+
+function closeSecActionModal() {
+    const modal = document.getElementById('secActionModal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.setAttribute('aria-hidden', 'true');
+}
+
+async function openSecAction(kind, id) {
+    const modal = document.getElementById('secActionModal');
+    const body = document.getElementById('secActionBody');
+    const title = document.getElementById('secActionTitle');
+    if (!modal || !body) return;
+
+    modal.classList.remove('hidden');
+    modal.setAttribute('aria-hidden', 'false');
+    body.innerHTML = '<p class="text-muted text-center" style="padding:1rem"><span class="spinner"></span> Cargando expediente…</p>';
+
+    const thesis = await api.get(`/theses/${id}`);
+    if (!thesis || thesis.error || !thesis.title) {
+        body.innerHTML = `<p class="text-danger">No se pudo cargar el expediente.</p>`;
+        return;
+    }
+
+    if (kind === 'formal') {
+        title.textContent = 'Revisión formal de requisitos';
+        const status = thesis.formal_review_status || 'PENDIENTE';
+        body.innerHTML = `
+            <div class="alert alert-info">
+                <i data-lucide="file-text" width="16" height="16"></i>
+                <div style="width:100%">
+                    <p class="font-bold">${UI.escapeHTML(thesis.title)}</p>
+                    <p class="text-muted" style="font-size:.8rem">
+                        ${UI.escapeHTML(thesis.author || 'Tesista')} ·
+                        Asesor: ${UI.escapeHTML(thesis.advisor_name || 'Sin asignar')}
+                    </p>
+                    <p style="font-size:.8rem">Revisión formal actual:
+                        <strong>${UI.escapeHTML(status)}</strong></p>
+                    ${thesis.formal_review_note
+                        ? `<p style="font-size:.8rem">Observación: ${UI.escapeHTML(thesis.formal_review_note)}</p>` : ''}
+                </div>
+            </div>
+            <p class="text-muted" style="font-size:.8rem">
+                Verifique legibilidad, recibo de pago y carta del asesor. Si falta algo,
+                devuelva el expediente indicando el motivo antes de asignar jurado.
+            </p>
+            <div class="field">
+                <label for="secFormalReason" class="label">Motivo (obligatorio al devolver)</label>
+                <textarea id="secFormalReason" class="textarea" rows="3"
+                          placeholder="Ej: falta la carta de aceptación del asesor"></textarea>
+            </div>
+            <div class="row gap-2 row-wrap">
+                <button type="button" class="btn btn-primary" onclick="submitFormalReview('${encodeURIComponent(id)}','approve')">
+                    <i data-lucide="check-circle-2" width="15" height="15"></i><span>Aprobar requisitos</span>
+                </button>
+                <button type="button" class="btn btn-danger" onclick="submitFormalReview('${encodeURIComponent(id)}','return')">
+                    <i data-lucide="undo-2" width="15" height="15"></i><span>Devolver al tesista</span>
+                </button>
+            </div>`;
+    } else {
+        title.textContent = 'Programar sustentación y cerrar expediente';
+        body.innerHTML = `
+            <div class="alert alert-info">
+                <i data-lucide="award" width="16" height="16"></i>
+                <div style="width:100%">
+                    <p class="font-bold">${UI.escapeHTML(thesis.title)}</p>
+                    <p class="text-muted" style="font-size:.8rem">
+                        Estado: ${UI.escapeHTML(thesis.status || '')} ·
+                        Fecha actual: ${UI.escapeHTML(thesis.defense_date || 'sin programar')}
+                    </p>
+                </div>
+            </div>
+            <div class="field">
+                <label for="secDefenseDate" class="label">Fecha y hora *</label>
+                <input type="datetime-local" id="secDefenseDate" class="input"
+                       value="${UI.escapeAttr((thesis.defense_date || '').replace(' ', 'T').slice(0, 16))}">
+            </div>
+            <div class="field">
+                <label for="secDefenseModality" class="label">Modalidad</label>
+                <select id="secDefenseModality" class="select">
+                    <option value="PRESENCIAL" ${(thesis.defense_modality || 'PRESENCIAL') === 'PRESENCIAL' ? 'selected' : ''}>Presencial</option>
+                    <option value="ZOOM" ${thesis.defense_modality === 'ZOOM' ? 'selected' : ''}>Zoom</option>
+                    <option value="TEAMS" ${thesis.defense_modality === 'TEAMS' ? 'selected' : ''}>Teams</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="secDefenseLocation" class="label">Aula o enlace</label>
+                <input type="text" id="secDefenseLocation" class="input"
+                       placeholder="Auditorio de Posgrado o https://…"
+                       value="${UI.escapeAttr(thesis.defense_location || '')}">
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="field">
+                    <label for="secDefenseResult" class="label">Resultado del acta</label>
+                    <select id="secDefenseResult" class="select">
+                        <option value="UNANIMIDAD">Aprobado por unanimidad</option>
+                        <option value="MAYORIA">Aprobado por mayoría</option>
+                        <option value="DESAPROBADO">Desaprobado</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="secDefenseScore" class="label">Nota (opcional)</label>
+                    <input type="number" id="secDefenseScore" class="input" step="0.01" min="0" max="20">
+                </div>
+            </div>
+            <div class="row gap-2 row-wrap">
+                <button type="button" class="btn btn-primary" onclick="submitSustentacion('${encodeURIComponent(id)}','schedule')">
+                    <i data-lucide="calendar-check" width="15" height="15"></i><span>Programar</span>
+                </button>
+                <button type="button" class="btn btn-outline" onclick="submitSustentacion('${encodeURIComponent(id)}','act')">
+                    <i data-lucide="file-signature" width="15" height="15"></i><span>Registrar acta</span>
+                </button>
+                <button type="button" class="btn btn-outline" onclick="submitSustentacion('${encodeURIComponent(id)}','deposit')">
+                    <i data-lucide="archive" width="15" height="15"></i><span>Depósito final</span>
+                </button>
+            </div>`;
+    }
+    UI.refreshIcons();
+}
+
+async function submitFormalReview(id, action) {
+    const reason = (document.getElementById('secFormalReason')?.value || '').trim();
+    if (action === 'return' && !reason) {
+        UI.notify('Indique el motivo de la devolución.', 'error');
+        return;
+    }
+    const res = await api.post(`/theses/${id}/formal-review`, { action, reason });
+    if (res && res.error) { UI.notify(res.error, 'error'); return; }
+    UI.notify(res.message || 'Revisión formal registrada', 'success');
+    closeSecActionModal();
+    loadExpedientes();
+}
+
+async function submitSustentacion(id, action) {
+    let res;
+    if (action === 'schedule') {
+        const date = (document.getElementById('secDefenseDate')?.value || '').trim();
+        if (!date) { UI.notify('Seleccione la fecha y hora de sustentación.', 'error'); return; }
+        res = await api.post(`/theses/${id}/schedule-defense`, {
+            defense_date: date.length === 16 ? date + ':00' : date,
+            modality: document.getElementById('secDefenseModality')?.value || 'PRESENCIAL',
+            location: document.getElementById('secDefenseLocation')?.value.trim() || 'Auditorio de Posgrado - Facultad de Psicología',
+        });
+    } else if (action === 'act') {
+        res = await api.post(`/theses/${id}/defense-act`, {
+            result: document.getElementById('secDefenseResult')?.value || 'UNANIMIDAD',
+            score: document.getElementById('secDefenseScore')?.value || null,
+        });
+    } else {
+        res = await api.post(`/theses/${id}/repository`, {});
+    }
+    if (res && res.error) { UI.notify(res.error, 'error'); return; }
+    UI.notify(res.message || 'Operación registrada', 'success');
+    closeSecActionModal();
+    loadExpedientes();
+}
+
 function rowMessage(message, tone, colspan, loading) {
     const color = tone === 'danger' ? 'var(--c-red-600)' : 'var(--c-slate-400)';
     const spinner = loading ? '<span class="spinner"></span> ' : '';

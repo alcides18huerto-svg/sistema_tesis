@@ -105,6 +105,18 @@ include '../includes/sidebar.php';
                 </section>
             </div>
 
+            <!-- Comparación de versiones: original vs. subsanada -->
+            <section id="versionComparePanel" class="panel hidden detail-viewer">
+                <div class="card-header">
+                    <div class="section-title">
+                        <i data-lucide="git-compare-arrows" width="17" height="17" style="color:var(--c-primary)"></i>
+                        Versión original vs. versión subsanada
+                    </div>
+                    <p class="page-subtitle">Compare el documento observado con la versión corregida presentada por el tesista.</p>
+                </div>
+                <div class="card-body" id="versionCompareBody"></div>
+            </section>
+
             <!-- Análisis y resumen en un único bloque visual -->
             <div class="detail-content-panel">
             <!-- Revisión con IA (sugerencia, no bloquea la evaluación) -->
@@ -172,6 +184,14 @@ include '../includes/sidebar.php';
 
 <?php include '../includes/footer.php'; ?>
 <script src="../assets/vendor/jszip/jszip.min.js?v=<?php echo @filemtime(__DIR__ . '/../assets/vendor/jszip/jszip.min.js') ?: 1; ?>"></script>
+<script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
+<script src="../js/services/documentService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/stageService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/stageService.js') ?: 1; ?>"></script>
+<script src="../js/services/thesisService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/thesisService.js') ?: 1; ?>"></script>
+<script src="../js/services/userService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/juryService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/reportService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/notificationService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
 <script src="../js/document-viewer.js?v=<?php echo @filemtime(__DIR__ . '/../js/document-viewer.js') ?: 1; ?>"></script>

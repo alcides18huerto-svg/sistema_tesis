@@ -11,22 +11,30 @@ STAGE_DEFS = [
 # El tipo debe existir en document_service.ALLOWED_TYPES.
 STAGE_REQUIRED_DOCS = {
     "PROYECTO": [
+        ("SOLICITUD_PROYECTO", "Solicitud de revisión del proyecto", False),
         ("CARTA_APROBACION", "Carta de aceptación del asesor", False),
+        ("BOLETA_PAGO", "Recibo de pago", False),
         ("CONFORMIDAD_ASESOR", "Informe de conformidad del asesor", False),
-        ("PROYECTO", "Proyecto de tesis en formato digital", False),
+        ("PROYECTO", "Proyecto de tesis (PDF o Word)", False),
+        # Condicionales: obligatorios solo cuando la etapa fue observada.
         ("PROYECTO_CORREGIDO", "Proyecto corregido (tras observaciones)", True),
+        ("MATRIZ_LEVANTAMIENTO", "Matriz de levantamiento de observaciones", True),
     ],
     "BORRADOR": [
-        ("RESOLUCION_APROBACION", "Resolución de aprobación del proyecto", False),
-        ("SOLICITUD_REVISION", "Solicitud de revisión del borrador", False),
         ("CONFORMIDAD_ASESOR", "Informe de conformidad del asesor", False),
-        ("BORRADOR", "Borrador de tesis en formato digital", False),
+        ("BORRADOR", "Borrador de tesis completo", False),
+        ("REPORTE_SIMILITUD", "Reporte de similitud (Turnitin)", False),
+        ("CONSTANCIA_SIMILITUD", "Constancia de similitud", False),
+        ("SOLICITUD_REVISION", "Solicitud de revisión del borrador", False),
         ("BORRADOR_CORREGIDO", "Borrador corregido (tras observaciones)", True),
+        ("MATRIZ_LEVANTAMIENTO", "Matriz de levantamiento de observaciones", True),
     ],
     "SUSTENTACION": [
-        ("CONSTANCIA_SIMILITUD", "Constancia de similitud", False),
-        ("REPORTE_SIMILITUD", "Reporte de Similitud (PDF)", False),
-        ("SOLICITUD_SUSTENTACION", "Solicitud de sustentación (fecha, hora, lugar)", False),
+        ("TESIS_FINAL", "Tesis final aprobada", False),
+        ("SOLICITUD_SUSTENTACION", "Solicitud de fecha y hora de sustentación", False),
+        ("RECIBO_SUSTENTACION", "Recibo de sustentación", False),
+        ("CONSTANCIA_NO_ADEUDO", "Constancia de no adeudo", False),
+        ("DIAPOSITIVAS", "Diapositivas de sustentación (PDF)", False),
         ("ACTA_SUSTENTACION", "Acta de sustentación", True),
     ],
 }

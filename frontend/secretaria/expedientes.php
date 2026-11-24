@@ -63,14 +63,15 @@ include '../includes/sidebar.php';
                                 <th>Expediente</th>
                                 <th>Tesista</th>
                                 <th>Título</th>
+                                <th>Etapa</th>
                                 <th>Estado</th>
-                                <th>Plazo</th>
+                                <th>Plazo (15 días hábiles)</th>
                                 <th class="col-actions">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="expedientesList">
                             <tr>
-                                <td colspan="6" class="text-center text-muted" style="padding:2rem">
+                                <td colspan="7" class="text-center text-muted" style="padding:2rem">
                                     <span class="spinner"></span> Cargando expedientes…
                                 </td>
                             </tr>
@@ -103,6 +104,23 @@ include '../includes/sidebar.php';
     </div>
 </div>
 
+<!-- Modal: revisión formal / programación de sustentación (Secretaría) -->
+<div id="secActionModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="secActionTitle">
+    <div class="absolute inset-0" onclick="closeSecActionModal()" aria-hidden="true"></div>
+    <div class="relative w-full max-w-lg max-h-[90vh] flex flex-col bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+            <div class="section-title min-w-0">
+                <i data-lucide="clipboard-check" width="17" height="17" style="color:var(--c-slate-500)"></i>
+                <span id="secActionTitle">Acción de Secretaría</span>
+            </div>
+            <button type="button" class="btn btn-outline btn-icon btn-sm shrink-0" onclick="closeSecActionModal()" aria-label="Cerrar">
+                <i data-lucide="x" width="16" height="16"></i>
+            </button>
+        </div>
+        <div id="secActionBody" class="p-5 overflow-y-auto space-y-4"></div>
+    </div>
+</div>
+
 <?php include '../includes/footer.php'; ?>
 <?php
 /**
@@ -120,6 +138,14 @@ if ($doc_root !== '' && strpos($frontend_dir, $doc_root) === 0) {
 $base = rtrim($base, '/');
 ?>
 <!-- Rutas absolutas + versión por fecha de modificación: nunca se sirve código viejo -->
+<script src="<?php echo htmlspecialchars($base); ?>/js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: time(); ?>"></script>
+<script src="<?php echo htmlspecialchars($base); ?>/js/services/documentService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: time(); ?>"></script>
+<script src="<?php echo htmlspecialchars($base); ?>/js/services/stageService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/stageService.js') ?: time(); ?>"></script>
+<script src="<?php echo htmlspecialchars($base); ?>/js/services/thesisService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/thesisService.js') ?: time(); ?>"></script>
+<script src="<?php echo htmlspecialchars($base); ?>/js/services/userService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: time(); ?>"></script>
+<script src="<?php echo htmlspecialchars($base); ?>/js/services/juryService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: time(); ?>"></script>
+<script src="<?php echo htmlspecialchars($base); ?>/js/services/reportService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: time(); ?>"></script>
+<script src="<?php echo htmlspecialchars($base); ?>/js/services/notificationService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: time(); ?>"></script>
 <script src="<?php echo htmlspecialchars($base); ?>/js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: time(); ?>"></script>
 <script src="<?php echo htmlspecialchars($base); ?>/js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: time(); ?>"></script>
 <script src="<?php echo htmlspecialchars($base); ?>/secretaria/secretaria.js?v=<?php echo @filemtime(__DIR__ . '/secretaria.js') ?: time(); ?>"></script>

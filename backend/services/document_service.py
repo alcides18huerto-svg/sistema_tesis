@@ -41,6 +41,12 @@ ALLOWED_TYPES = {
     'SOLICITUD_REVISION': 'Solicitud de revisión del borrador',
     'CONSTANCIA_SIMILITUD': 'Constancia de similitud',
     'SOLICITUD_SUSTENTACION': 'Solicitud de sustentación (fecha, hora, lugar)',
+    'SOLICITUD_PROYECTO': 'Solicitud de revisión del proyecto de tesis',
+    'MATRIZ_LEVANTAMIENTO': 'Matriz de levantamiento de observaciones',
+    'TESIS_FINAL': 'Tesis final aprobada (PDF)',
+    'RECIBO_SUSTENTACION': 'Recibo de sustentación',
+    'CONSTANCIA_NO_ADEUDO': 'Constancia de no adeudo',
+    'DIAPOSITIVAS': 'Diapositivas de sustentación (PDF)',
     'FICHA_INSCRIPCION': 'Ficha de Inscripción (PDF)',
     'CERTIFICADO': 'Certificado (PDF)',
     'BOLETA_PAGO': 'Boleta de pago',
@@ -50,8 +56,9 @@ ALLOWED_TYPES = {
 # Tipos que solo el jurado puede subir.
 JURY_ONLY_TYPES = {'INFORME_JURADO'}
 
-# Documentos obligatorios de la solicitud del tesista (PDF o Word).
-REQUIRED_REQUEST_TYPES = ('CARTA_APROBACION', 'BOLETA_PAGO', 'FUT')
+# Documentos obligatorios de la solicitud del tesista (carta, boleta, FUT y
+# el PDF del proyecto de tesis que Secretaría usa para asignar la terna).
+REQUIRED_REQUEST_TYPES = ('CARTA_APROBACION', 'BOLETA_PAGO', 'FUT', 'PDF_TESIS')
 
 MAX_UPLOAD_NAME_LENGTH = 120
 

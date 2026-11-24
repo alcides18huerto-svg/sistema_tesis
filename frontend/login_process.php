@@ -40,7 +40,8 @@ if (empty($email) || empty($password)) {
 $_SESSION['login_email'] = $email;
 
 // ── Llamada al Backend Flask via cURL ─────────────────────────────────────────
-$api_url = 'http://127.0.0.1:5000/api/auth/login';
+require_once __DIR__ . '/includes/app_config.php';
+$api_url = backend_api_url('/auth/login');
 $payload = json_encode(['email' => $email, 'password' => $password]);
 
 $ch = curl_init($api_url);
@@ -112,6 +113,8 @@ if ($http_code === 200 && isset($data['token'])) {
         'ESTUDIANTE' => 'TESISTA',
         'STUDENT'    => 'TESISTA',
         'ADMIN'      => 'ADMINISTRADOR',
+        'DOCENTE'    => 'JURADO',
+        'TEACHER'    => 'JURADO',
     ];
     if (isset($role_aliases[$role])) {
         $role = $role_aliases[$role];

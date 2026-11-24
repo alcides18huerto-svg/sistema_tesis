@@ -122,7 +122,7 @@ $year        = date('Y');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light">
     <meta name="robots" content="noindex, nofollow">
-    <meta name="theme-color" content="#00703c">
+    <meta name="theme-color" content="#14532d">
     <title>Iniciar sesión | UNHEVAL - Sistema de Tesis</title>
     <link rel="icon" type="image/png" href="assets/fonts/logo.png">
     <meta name="description"
@@ -140,12 +140,12 @@ $year        = date('Y');
     <style>
         /* Estilos autocontenidos: no dependen de que Tailwind haya compilado estas clases */
         :root {
-            --green: #00703c;
-            --green-dark: #004d28;
+            --green: #14532d;
+            --green-dark: #166534;
             --gold: #f2c230;
             --ink: #0f172a;
-            --muted: #64748b;
-            --line: #cbd5e1;
+            --muted: #475569;
+            --line: #e2e8f0;
         }
 
         * { box-sizing: border-box; }
@@ -275,7 +275,7 @@ $year        = date('Y');
         /* ── Panel derecho (foto) ────────────────────────────────────── */
         .panel-visual {
             position: relative; overflow: hidden;
-            background: #004d28;
+            background: #166534;
         }
         .panel-visual .scene {
             position: absolute; inset: 0;

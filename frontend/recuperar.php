@@ -109,7 +109,7 @@ $year = date('Y');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light">
     <meta name="robots" content="noindex, nofollow">
-    <meta name="theme-color" content="#00703c">
+    <meta name="theme-color" content="#14532d">
     <title>Recuperar contraseña | UNHEVAL - Sistema de Tesis</title>
     <link rel="icon" type="image/png" href="assets/fonts/logo.png">
 
@@ -121,11 +121,11 @@ $year = date('Y');
 
     <style>
         :root {
-            --green: #00703c;
-            --green-dark: #004d28;
+            --green: #14532d;
+            --green-dark: #166534;
             --ink: #0f172a;
-            --muted: #64748b;
-            --line: #cbd5e1;
+            --muted: #475569;
+            --line: #e2e8f0;
         }
         * { box-sizing: border-box; }
         .hidden { display: none !important; }
@@ -181,7 +181,7 @@ $year = date('Y');
             outline: none; background: #fff; border-color: var(--green);
             box-shadow: 0 0 0 4px rgba(0, 112, 60, .14);
         }
-        .control input:disabled { background: #eef2f6; color: #64748b; }
+        .control input:disabled { background: #eef2f6; color: #475569; }
 
         .btn-primary {
             width: 100%; height: 48px; margin-top: 4px;

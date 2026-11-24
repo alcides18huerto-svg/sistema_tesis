@@ -19,6 +19,8 @@ from backend.models.notification import Notification
 from backend.models.holiday import Holiday
 from backend.models.audit_log import AuditLog
 from backend.models.ai_prediction import AIPrediction
+from backend.models.ai_llm_config import AILLMConfig
+from backend.models.revoked_token import RevokedToken
 from backend.models.thesis_stage import ThesisStage, StageObservation, StageEvent
 
 __all__ = [
@@ -38,5 +40,7 @@ __all__ = [
     "Holiday",
     "AuditLog",
     "AIPrediction",
+    "AILLMConfig",
+    "RevokedToken",
     "ThesisStage", "StageObservation", "StageEvent",
 ]

@@ -167,7 +167,7 @@ const Etapa1Proyecto = (() => {
             const icon = state === 'completado' ? 'check-circle-2'
                 : state === 'actual' ? 'clock' : 'circle';
             const cls = state === 'completado' ? 'text-emerald-600'
-                : state === 'actual' ? 'text-blue-600' : 'text-slate-400';
+                : state === 'actual' ? 'text-[#14532d]' : 'text-slate-400';
             const pct = Math.round((doneCount / STEPS.length) * 100);
             if (bar) bar.style.width = pct + '%';
             if (counter) counter.textContent = `Paso ${step.n} de ${STEPS.length} · ${doneCount} completado${doneCount !== 1 ? 's' : ''}`;
@@ -249,7 +249,12 @@ const Etapa1Proyecto = (() => {
             default: html = `<p class="text-slate-500 text-center py-4">No hay acción pendiente.</p>`;
         }
 
-        container.innerHTML = html;
+        const plazoHtml = window.StageDocuments
+            ? window.StageDocuments.deadlineHtml(stage1 && stage1.deadline) : '';
+        const docsHtml = window.StageDocuments
+            ? window.StageDocuments.uploadFieldsHtml('PROYECTO', (thesis && thesis.documents) || [],
+                { observado: stage1 && stage1.status === 'observado' }) : '';
+        container.innerHTML = plazoHtml + html + docsHtml;
         UI.refreshIcons();
         attachActionListeners(currentStep.n);
     }
@@ -282,14 +287,14 @@ const Etapa1Proyecto = (() => {
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
             <p class="text-sm text-slate-600 mb-4">Indique si el proyecto es individual o grupal (dos tesistas).</p>
             <div class="grid sm:grid-cols-2 gap-3 mb-4">
-                <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-300 cursor-pointer hover:bg-blue-50 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-300 cursor-pointer hover:bg-[#f0fdf4] has-[:checked]:border-[#15803d] has-[:checked]:bg-[#f0fdf4]">
                     <input type="radio" name="e1Modality" value="INDIVIDUAL" class="mt-1" ${!isGroup ? 'checked' : ''}>
                     <span class="min-w-0">
                         <span class="block text-sm font-semibold text-slate-900">Individual</span>
                         <span class="block text-xs text-slate-500">Un solo tesista</span>
                     </span>
                 </label>
-                <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-300 cursor-pointer hover:bg-blue-50 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-300 cursor-pointer hover:bg-[#f0fdf4] has-[:checked]:border-[#15803d] has-[:checked]:bg-[#f0fdf4]">
                     <input type="radio" name="e1Modality" value="GRUPAL" class="mt-1" ${isGroup ? 'checked' : ''}>
                     <span class="min-w-0">
                         <span class="block text-sm font-semibold text-slate-900">Grupal</span>
@@ -297,9 +302,9 @@ const Etapa1Proyecto = (() => {
                     </span>
                 </label>
             </div>
-            <div id="e1s3Coauthor" class="${isGroup ? '' : 'hidden'} rounded-xl border border-blue-200 bg-blue-50/40 p-4 stack">
+            <div id="e1s3Coauthor" class="${isGroup ? '' : 'hidden'} rounded-xl border border-[#bbf7d0] bg-[#f0fdf4]/40 p-4 stack">
                 <p class="text-sm font-semibold text-slate-900 flex items-center gap-2 mb-3">
-                    <i data-lucide="user-plus" class="w-4 h-4 text-blue-600"></i>
+                    <i data-lucide="user-plus" class="w-4 h-4 text-[#14532d]"></i>
                     Datos del segundo tesista
                 </p>
                 <div class="form-grid">
@@ -376,7 +381,7 @@ const Etapa1Proyecto = (() => {
             <p class="text-sm text-slate-600 mb-4">Adjunte la carta de aceptación firmada por el docente asesor.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
-                    <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-blue-600"></i></div>
+                    <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Carta de aceptación del asesor</p>
                     <p class="dropzone-hint">PDF, DOC o DOCX · Máx. 20 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="CARTA_APROBACION">
@@ -389,8 +394,8 @@ const Etapa1Proyecto = (() => {
     function renderStep7Action() {
         const hasAdvisor = thesis && thesis.advisor_name;
         return `
-        <div class="bg-blue-50 rounded-xl p-5 border border-blue-100">
-            <p class="text-sm text-blue-800 mb-4">
+        <div class="bg-[#f0fdf4] rounded-xl p-5 border border-[#bbf7d0]">
+            <p class="text-sm text-[#166534] mb-4">
                 Una vez tenga el asesor designado y la carta de aceptación adjunta,
                 genere la solicitud formal de designación de asesor.
             </p>
@@ -398,7 +403,7 @@ const Etapa1Proyecto = (() => {
             <button type="button" class="btn btn-primary w-full" id="e1s7SendBtn">
                 <i data-lucide="send" class="w-4 h-4"></i><span>Enviar solicitud de designación de asesor</span>
             </button>
-            <p class="text-[10px] text-blue-600 mt-3 text-center">
+            <p class="text-[10px] text-[#14532d] mt-3 text-center">
                 La solicitud será derivada a Secretaría para su trámite ante el Decanato.
             </p>` : `
             <span class="badge badge-neutral">Primero debe designar un asesor (Paso 5)</span>
@@ -457,7 +462,7 @@ const Etapa1Proyecto = (() => {
             <p class="text-sm text-slate-600 mb-4">Adjunte el informe de conformidad del asesor (documento firmado por el docente asesor).</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
-                    <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-blue-600"></i></div>
+                    <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Informe de conformidad del asesor</p>
                     <p class="dropzone-hint">PDF, DOC o DOCX · Máx. 20 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="CONFORMIDAD_ASESOR">
@@ -474,7 +479,7 @@ const Etapa1Proyecto = (() => {
             <p class="text-sm text-slate-600 mb-4">Adjunte el proyecto de tesis en formato digital.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
-                    <div class="dropzone-icon"><i data-lucide="file-text" class="w-5 h-5 text-blue-600"></i></div>
+                    <div class="dropzone-icon"><i data-lucide="file-text" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Proyecto de tesis digital</p>
                     <p class="dropzone-hint">PDF o Word · Máx. 20 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="PROYECTO">
@@ -633,7 +638,7 @@ const Etapa1Proyecto = (() => {
         <div class="mt-3 list-item">
             <div class="flex items-center justify-between gap-3 min-w-0">
                 <div class="flex items-center gap-3 min-w-0">
-                    <i data-lucide="file-text" class="w-4 h-4 shrink-0 text-blue-600"></i>
+                    <i data-lucide="file-text" class="w-4 h-4 shrink-0 text-[#14532d]"></i>
                     <div class="min-w-0">
                         <p class="truncate text-xs font-semibold text-slate-700" title="${esc(doc.name)}">${esc(doc.name)}</p>
                         <span class="text-[10px] text-slate-40">${esc(doc.type || 'PDF')} · ${esc(doc.uploaded_at || '')}</span>
@@ -665,7 +670,7 @@ const Etapa1Proyecto = (() => {
             <li class="list-item">
                 <div class="flex items-center justify-between gap-3 min-w-0">
                     <div class="flex items-center gap-3 min-w-0">
-                        <i data-lucide="file-text" class="w-4 h-4 shrink-0 text-blue-600"></i>
+                        <i data-lucide="file-text" class="w-4 h-4 shrink-0 text-[#14532d]"></i>
                         <div class="min-w-0">
                             <p class="truncate text-xs font-semibold text-slate-700" title="${esc(d.name)}">${esc(d.name)}</p>
                             <span class="text-[10px] text-slate-400">${esc(d.type || 'PDF')} · ${esc(d.uploaded_at || '')}</span>
@@ -719,7 +724,7 @@ const Etapa1Proyecto = (() => {
         if (evts.length) {
             itemsHtml = evts.map(e => `
             <li class="flex gap-3">
-                <span class="shrink-0 mt-1"><span class="flex w-4 h-4 rounded-full bg-blue-500 items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-white"></span></span></span>
+                <span class="shrink-0 mt-1"><span class="flex w-4 h-4 rounded-full bg-[#15803d] items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-white"></span></span></span>
                 <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <p class="text-xs font-bold text-slate-800">${esc(e.description)}</p>
@@ -787,6 +792,13 @@ const Etapa1Proyecto = (() => {
             input.onchange = async () => {
                 if (!input.files[0]) return;
                 const docType = input.dataset.docType || 'PDF_TESIS';
+                const validacion = window.StageDocuments
+                    ? window.StageDocuments.validateFile('PROYECTO', docType, input.files[0]) : null;
+                if (validacion && !validacion.ok) {
+                    UI.notify(validacion.error, 'error');
+                    input.value = '';
+                    return;
+                }
                 const fd = new FormData();
                 fd.append('file', input.files[0]);
                 fd.append('thesis_id', thesisId);
@@ -795,14 +807,8 @@ const Etapa1Proyecto = (() => {
                 const btn = input.closest('.dropzone');
                 UI.setLoading(btn, true, 'Subiendo…');
                 try {
-                    const token = await window.getApiToken();
-                    const resp = await fetch(window.getApiEndpointUrl('/documents/upload'), {
-                        method: 'POST',
-                        headers: token ? { Authorization: `Bearer ${token}` } : {},
-                        body: fd
-                    });
-                    const data = await resp.json().catch(() => ({}));
-                    if (!resp.ok) { UI.notify(data.error || 'Error al subir', 'error'); }
+                    const data = await (window.services?.documents?.upload(thesisId, input.files[0], { name: input.files[0].name, type: docType }) || api.post('/documents/upload', fd));
+                    if (data && data.error) { UI.notify(data.error || 'Error al subir', 'error'); }
                     else { UI.notify('Documento subido', 'success'); input.value = ''; await reload(); }
                 } finally { UI.setLoading(btn, false); }
             };
@@ -823,6 +829,10 @@ const Etapa1Proyecto = (() => {
         if (btn12) {
             btn12.onclick = async () => {
                 if (!stage1) { UI.notify('No se encontró la etapa', 'error'); return; }
+                const faltan = window.StageDocuments.missingForStage(
+                    'PROYECTO', (thesis && thesis.documents) || [],
+                    { observado: stage1.status === 'observado' });
+                if (faltan.length) { UI.notify('Faltan documentos: ' + faltan.join(', '), 'error'); return; }
                 UI.setLoading(btn12, true, 'Enviando a revisión…');
                 try {
                     const res = await api.post(`/stages/thesis/${thesisId}/stages/${stage1.id}/submit`, {});
@@ -836,6 +846,9 @@ const Etapa1Proyecto = (() => {
         if (btn14) {
             btn14.onclick = async () => {
                 if (!stage1) { UI.notify('No se encontró la etapa', 'error'); return; }
+                const faltan = window.StageDocuments.missingForStage(
+                    'PROYECTO', (thesis && thesis.documents) || [], { observado: true });
+                if (faltan.length) { UI.notify('Faltan documentos: ' + faltan.join(', '), 'error'); return; }
                 UI.setLoading(btn14, true, 'Re-enviando a revisión…');
                 try {
                     const res = await api.post(`/stages/thesis/${thesisId}/stages/${stage1.id}/submit`, {});

@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $page_title  = "Historial de Solicitudes";
 $module_name = "Historial de Solicitudes y Revisiones";
 
@@ -37,14 +37,14 @@ include '../includes/sidebar.php';
             <!-- Resumen -->
             <div id="historySummary" class="grid grid-3">
                 <div class="metric">
-                    <div class="metric-icon" style="background:#eff6ff;color:#2563eb"><i data-lucide="files" class="w-4 h-4"></i></div>
+                    <div class="metric-icon" style="background:#f0fdf4;color:#14532d"><i data-lucide="files" class="w-4 h-4"></i></div>
                     <div>
                         <p class="metric-value" id="historyTotal">—</p>
                         <p class="metric-label">Solicitudes enviadas</p>
                     </div>
                 </div>
                 <div class="metric">
-                    <div class="metric-icon" style="background:#ecfdf5;color:#059669"><i data-lucide="check-circle-2" class="w-4 h-4"></i></div>
+                    <div class="metric-icon" style="background:#f0fdf4;color:#15803d"><i data-lucide="check-circle-2" class="w-4 h-4"></i></div>
                     <div>
                         <p class="metric-value" id="historyApproved">—</p>
                         <p class="metric-label">Revisiones aprobadas</p>
@@ -131,7 +131,7 @@ include '../includes/sidebar.php';
                     <div class="mt-4">
                         <div class="flex items-center justify-between mb-1.5">
                             <span class="eyebrow">Avance de las revisiones</span>
-                            <span class="text-xs font-bold text-blue-600" id="hdProgressPct">0%</span>
+                            <span class="text-xs font-bold text-[#14532d]" id="hdProgressPct">0%</span>
                         </div>
                         <div class="progress"><span id="hdProgressBar" style="width:0%"></span></div>
                     </div>
@@ -192,6 +192,14 @@ include '../includes/sidebar.php';
 </div>
 
 <?php include '../includes/footer.php'; ?>
+<script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
+<script src="../js/services/documentService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/stageService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/stageService.js') ?: 1; ?>"></script>
+<script src="../js/services/thesisService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/thesisService.js') ?: 1; ?>"></script>
+<script src="../js/services/userService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/juryService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/reportService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/notificationService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
 <script src="tesista.js?v=<?php echo @filemtime(__DIR__ . '/tesista.js') ?: 1; ?>"></script>

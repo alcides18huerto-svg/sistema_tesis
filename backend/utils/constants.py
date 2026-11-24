@@ -72,10 +72,12 @@ EVAL_STAGE_SUSTENTACION = 'SUSTENTACION'
 EVAL_STAGES = (EVAL_STAGE_PROYECTO, EVAL_STAGE_BORRADOR, EVAL_STAGE_SUSTENTACION)
 
 # Días hábiles de plazo por etapa de evaluación.
+# Regla normativa UNHEVAL: TODOS los plazos de revisión/subsanación son de
+# exactamente 15 días hábiles (excluye sábados, domingos y feriados).
 STAGE_DEADLINE_DAYS = {
     EVAL_STAGE_PROYECTO: 15,
     EVAL_STAGE_BORRADOR: 15,
-    EVAL_STAGE_SUSTENTACION: 5,
+    EVAL_STAGE_SUSTENTACION: 15,
 }
 
 # Reglas de Negocio UNHEVAL

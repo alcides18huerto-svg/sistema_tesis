@@ -3,6 +3,7 @@ from backend.extensions import db
 from flask import request
 from flask_jwt_extended import get_jwt_identity
 import logging
+import os
 
 logger = logging.getLogger(__name__)
 
@@ -22,10 +23,16 @@ class AuditService:
                 except Exception:
                     user_id = None
 
-            # IP real detrás de proxy (solo si el header es de confianza en red local)
-            ip_address = request.headers.get('X-Forwarded-For', request.remote_addr) if request else "127.0.0.1"
-            if ip_address and ',' in ip_address:
-                ip_address = ip_address.split(',')[0].strip()
+            # La IP del cliente solo se toma de X-Forwarded-For si el despliegue
+            # lo declara explícitamente; de lo contrario el header es spoofable.
+            ip_address = (request.remote_addr or "127.0.0.1") if request else "127.0.0.1"
+            trust_forwarded = os.environ.get(
+                'TRUST_X_FORWARDED_FOR', '0'
+            ).strip().lower() in ('1', 'true', 'yes', 'si', 'sí')
+            if trust_forwarded and request:
+                forwarded = request.headers.get('X-Forwarded-For', '')
+                if forwarded:
+                    ip_address = forwarded.split(',')[0].strip()
 
             entry = AuditLog(
                 user_id=user_id,

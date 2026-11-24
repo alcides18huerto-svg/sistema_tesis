@@ -9,6 +9,8 @@ flask-marshmallow==1.2.0
 marshmallow-sqlalchemy==1.0.0
 flask-cors>=6.0.0
 flask-limiter>=3.5.0
+# API key del asistente IA cifrada en la BD (panel de administración)
+cryptography>=42.0.0
 
 # Data Science / AI
 pandas

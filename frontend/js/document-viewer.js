@@ -37,7 +37,7 @@ async function renderDocumentContent(container, doc) {
         }
     } catch (e) {
         console.error('[DocumentViewer] Error mostrando documento:', e);
-        container.innerHTML = feedbackHtml('⚠️', 'No se pudo previsualizar el documento', e.message || 'Error desconocido.', true);
+        container.innerHTML = feedbackHtml('⚠️', 'No se pudo previsualizar el documento', escapeHTMLCompat(e.message || 'Error desconocido.'), true);
     }
 }
 
@@ -67,7 +67,7 @@ async function renderWord(container, doc, ext) {
     const paragraphs = text.split(/\n{2,}/).filter(p => p.trim());
     container.innerHTML = `
         <div class="w-full h-full overflow-auto bg-white rounded-lg border-slate-200 p-6 sm:p-8 text-left">
-            <p class="text-[11px] uppercase tracking-wider font-bold text-blue-600 mb-4">
+            <p class="text-[11px] uppercase tracking-wider font-bold text-[#14532d] mb-4">
                 Vista previa de ${escapeHTMLCompat(doc.file_name)}
             </p>
             <div class="prose prose-sm max-w-none text-slate-700 leading-relaxed space-y-3">
@@ -86,7 +86,7 @@ async function renderFolder(container, doc) {
     const files = res.files || [];
     container.innerHTML = `
         <div class="w-full h-full overflow-auto bg-white rounded-lg border-slate-200 p-6 text-left">
-            <p class="text-[11px] uppercase tracking-wider font-bold text-blue-600 mb-1">
+            <p class="text-[11px] uppercase tracking-wider font-bold text-[#14532d] mb-1">
                 Carpeta: ${escapeHTMLCompat(doc.file_name)}
             </p>
             <p class="text-xs text-slate-500 mb-4">${files.length} archivo(s) incluido(s) en la carpeta de adjuntos.</p>
@@ -111,7 +111,7 @@ function renderUnsupported(container, doc, ext, reason) {
     window.__docFileNames[doc.id] = doc.file_name || '';
     container.innerHTML = `
         <div class="text-center">
-            <div class="w-16 h-16 rounded-2xl bg-white border-slate-200 shadow-sm flex items-center justify-center text-blue-600 mx-auto mb-4">
+            <div class="w-16 h-16 rounded-2xl bg-white border-slate-200 shadow-sm flex items-center justify-center text-[#14532d] mx-auto mb-4">
                 <span class="text-3xl">${iconForExtension(ext)}</span>
             </div>
             <h3 class="text-sm font-bold text-slate-800">${escapeHTMLCompat(doc.file_name)}</h3>
@@ -129,13 +129,7 @@ function renderUnsupported(container, doc, ext, reason) {
 /* Helpers de red                                                      */
 /* ------------------------------------------------------------------ */
 async function fetchDocumentBlob(documentId) {
-    let token = (typeof getCachedToken === 'function') ? getCachedToken() : null;
-    if (!token && typeof getApiToken === 'function') token = await getApiToken();
-    const response = await fetch(`${API_BASE_URL}/documents/file/${documentId}`, {
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {}
-    });
-    if (!response.ok) throw new Error(`El servidor respondió ${response.status}`);
-    return response.blob();
+    return (window.services?.documents?.getBlob(documentId) || api.getBlob(`/documents/file/${documentId}`));
 }
 
 async function fetchDocumentObjectUrl(documentId) {

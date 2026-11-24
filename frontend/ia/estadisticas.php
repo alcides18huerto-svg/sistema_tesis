@@ -90,6 +90,14 @@ include '../includes/header.php';
             </div>
 
 <?php include '../includes/footer.php'; ?>
+<script src="../js/config.js"></script>
 <script src="../js/api.js"></script>
+<script src="../js/services/documentService.js"></script>
+<script src="../js/services/stageService.js"></script>
+<script src="../js/services/thesisService.js"></script>
+<script src="../js/services/userService.js"></script>
+<script src="../js/services/juryService.js"></script>
+<script src="../js/services/reportService.js"></script>
+<script src="../js/services/notificationService.js"></script>
 <script src="../js/auth.js"></script>
 <script src="ia.js"></script>

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Módulo Tesista — Estado, seguimiento y mesa de partes.
  * ---------------------------------------------------------
  * La vista se detecta por los elementos presentes en el DOM. La presentación
@@ -49,7 +49,7 @@ const THESIS_MODULES = [
         n: 1, code: 'PROYECTO', short: 'Proyecto',
         title: 'Elaboración y Aprobación del Proyecto de Tesis',
         desc: 'Registro del proyecto, tesistas, asesor, jurados y resolución de aprobación.',
-        icon: 'file-text', color: '#2563eb', soft: '#eff6ff',
+        icon: 'file-text', color: '#14532d', soft: '#f0fdf4',
         link: 'etapa1-proyecto.php'
     },
     {
@@ -63,7 +63,7 @@ const THESIS_MODULES = [
         n: 3, code: 'SUSTENTACION', short: 'Sustentación',
         title: 'Sustentación de Tesis',
         desc: 'Programación de la defensa pública, calificación, acta y trámite de grado.',
-        icon: 'award', color: '#059669', soft: '#ecfdf5',
+        icon: 'award', color: '#15803d', soft: '#f0fdf4',
         link: 'etapa3-sustentacion.php'
     }
 ];
@@ -166,12 +166,12 @@ function renderStageStepper(container, currentModule, completed) {
                     : stage.n === currentModule ? 'current' : 'pending')
                 : 'pending';
         const circleStyle = state === 'done'
-            ? 'background:#059669;color:#fff;'
+            ? 'background:#15803d;color:#fff;'
             : state === 'current'
-                ? 'background:#2563eb;color:#fff;'
+                ? 'background:#14532d;color:#fff;'
                 : 'background:#e2e8f0;color:#94a3b8;';
         const labelClass = state === 'pending' ? 'text-slate-400'
-            : state === 'current' ? 'text-blue-700' : 'text-slate-600';
+            : state === 'current' ? 'text-[#166534]' : 'text-slate-600';
         const inner = state === 'done'
             ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>'
             : String(stage.n);
@@ -280,7 +280,7 @@ async function loadStudentDashboard() {
         greeting.textContent = `Hola, ${String(session.name).trim().split(/\s+/)[0]}`;
     }
 
-    const theses = await api.get('/theses/');
+    const theses = await (window.services?.theses?.list() || api.get('/theses/'));
     const current = (Array.isArray(theses) && theses.length) ? theses[0] : null;
 
     if (!current) {
@@ -309,7 +309,7 @@ async function loadStudentDashboard() {
     }
 
     // Una sola consulta al detalle sirve para etapas, documentos y jurados.
-    const detailed = await api.get(`/theses/${current.id}`);
+    const detailed = await (window.services?.theses?.get(current.id) || api.get(`/theses/${current.id}`));
     const thesis = Object.assign({}, current,
         (detailed && !detailed.error) ? detailed : {});
 
@@ -374,7 +374,7 @@ function renderStudentDocuments(list, documents) {
         <li class="list-item">
             <div class="flex items-center gap-3 min-w-0">
                 <i data-lucide="${isFolder ? 'folder' : 'file-text'}"
-                   class="w-4 h-4 shrink-0 ${isFolder ? 'text-amber-600' : 'text-blue-600'}"></i>
+                   class="w-4 h-4 shrink-0 ${isFolder ? 'text-amber-600' : 'text-[#14532d]'}"></i>
                 <span class="truncate text-xs font-semibold text-slate-700"
                       title="${UI.escapeAttr(doc.file_name)}">
                     ${UI.escapeHTML(doc.file_name)}
@@ -428,7 +428,7 @@ function accentForStatus(status) {
         APROBADO: 'bg-emerald-500',
         OBSERVADO: 'bg-amber-500',
         RECHAZADO: 'bg-red-500',
-        EN_REVISION: 'bg-blue-500',
+        EN_REVISION: 'bg-[#15803d]',
         REGISTRADO: 'bg-slate-400'
     }[status] || 'bg-amber-500';
 }
@@ -447,7 +447,7 @@ async function loadStudentSeguimiento() {
     const approvedValEl = document.getElementById('approvedJuriesVal');
     const approvedBarEl = document.getElementById('approvedJuriesBar');
 
-    const theses = await api.get('/theses/');
+    const theses = await (window.services?.theses?.list() || api.get('/theses/'));
     const thesis = (Array.isArray(theses) && theses.length) ? theses[0] : null;
 
     if (!thesis) {
@@ -479,7 +479,7 @@ async function loadStudentSeguimiento() {
     }
 
     // Métricas
-    const detailed = await api.get(`/theses/${thesis.id}`);
+    const detailed = await (window.services?.theses?.get(thesis.id) || api.get(`/theses/${thesis.id}`));
     const juries = (detailed && Array.isArray(detailed.juries)) ? detailed.juries : [];
     const approvedCount = juries.filter(
         j => String(j.evaluation_status || '').toUpperCase() === 'APROBADO'
@@ -580,17 +580,37 @@ const REQUEST_DOC_MAX_MB = 20;
 /** Extensiones aceptadas para los adjuntos de la solicitud. */
 const REQUEST_DOC_EXTENSIONS = ['.pdf', '.doc', '.docx'];
 
-/** Adjuntos administrativos obligatorios de la solicitud (id dropzone -> tipo backend). */
+/** Extensiones y MIME del PDF de tesis (solo PDF). */
+const THESIS_DOC_EXTENSIONS = ['.pdf'];
+const THESIS_DOC_MIMES = ['application/pdf'];
+
+const REQUEST_DOC_MIMES = ['application/pdf', 'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+
+/** Adjuntos obligatorios de la solicitud (id dropzone -> tipo backend). */
 const REQUEST_DOC_FIELDS = [
-    { dropzone: 'dropZoneBoleta', input: 'reqBoletaInput', label: 'boletaFileName', text: 'boletaFileNameText', type: 'BOLETA_PAGO', title: 'la boleta de pago' },
-    { dropzone: 'dropZoneFut',    input: 'reqFutInput',    label: 'futFileName',    text: 'futFileNameText',    type: 'FUT',         title: 'el FUT' },
+    { dropzone: 'dropZoneCarta',  input: 'reqCartaInput',  label: 'cartaFileName',  text: 'cartaFileNameText',  type: 'CARTA_APROBACION', title: 'la carta de aceptación' },
+    { dropzone: 'dropZoneBoleta', input: 'reqBoletaInput', label: 'boletaFileName', text: 'boletaFileNameText', type: 'BOLETA_PAGO',      title: 'la boleta de pago' },
+    { dropzone: 'dropZoneFut',    input: 'reqFutInput',    label: 'futFileName',    text: 'futFileNameText',    type: 'FUT',              title: 'el FUT' },
+    {
+        dropzone: 'dropZoneTesis', input: 'reqTesisInput', label: 'tesisFileName', text: 'tesisFileNameText',
+        type: 'PDF_TESIS', title: 'el PDF del proyecto de tesis',
+        extensions: THESIS_DOC_EXTENSIONS, mimes: THESIS_DOC_MIMES
+    },
 ];
 
-function isAcceptedRequestDoc(file) {
+/** Texto legible de las extensiones admitidas por un adjunto. */
+function acceptedFormats(field) {
+    const extensions = (field && field.extensions) || REQUEST_DOC_EXTENSIONS;
+    return extensions.map(ext => ext.replace('.', '').toUpperCase()).join(', ');
+}
+
+function isAcceptedRequestDoc(file, field) {
+    const extensions = (field && field.extensions) || REQUEST_DOC_EXTENSIONS;
+    const mimes = (field && field.mimes) || REQUEST_DOC_MIMES;
     const name = (file.name || '').toLowerCase();
-    const byExt = REQUEST_DOC_EXTENSIONS.some(ext => name.endsWith(ext));
-    const byMime = ['application/pdf', 'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(file.type);
+    const byExt = extensions.some(ext => name.endsWith(ext));
+    const byMime = mimes.includes(file.type);
     return byExt || byMime;
 }
 
@@ -648,7 +668,7 @@ function setupCoauthorLookup() {
         nameInput.value = '';
         if (!value) return;
         timer = setTimeout(async () => {
-            const students = await api.get('/users/students');
+            const students = await (window.services?.users?.students() || api.get('/users/students'));
             if (!Array.isArray(students)) return;
             const found = students.find(
                 s => (s.student_code || '').toUpperCase() === value.toUpperCase()
@@ -658,7 +678,7 @@ function setupCoauthorLookup() {
     });
 }
 
-/** Zonas de arrastre de los adjuntos administrativos obligatorios. */
+/** Zonas de arrastre de los cuatro adjuntos obligatorios. */
 function setupRequestDropZones() {
     for (const field of REQUEST_DOC_FIELDS) {
         const dropZone = document.getElementById(field.dropzone);
@@ -709,8 +729,8 @@ function applyRequestFile(file, fileInput, field) {
         dropZone?.classList.remove('is-filled');
     };
 
-    if (!isAcceptedRequestDoc(file)) {
-        reject(`Formato no permitido para ${field.title}. Use PDF, DOC o DOCX.`);
+    if (!isAcceptedRequestDoc(file, field)) {
+        reject(`Formato no permitido para ${field.title}. Use ${acceptedFormats(field)}.`);
         return;
     }
     if (file.size > REQUEST_DOC_MAX_MB * 1024 * 1024) {
@@ -754,8 +774,8 @@ async function submitRequest(event) {
             UI.notify(`Adjunte ${field.title} antes de enviar la solicitud.`, 'error');
             return;
         }
-        if (!isAcceptedRequestDoc(file)) {
-            UI.notify(`El formato de ${field.title} no es válido. Use PDF, DOC o DOCX.`, 'error');
+        if (!isAcceptedRequestDoc(file, field)) {
+            UI.notify(`El formato de ${field.title} no es válido. Use ${acceptedFormats(field)}.`, 'error');
             return;
         }
         if (file.size > REQUEST_DOC_MAX_MB * 1024 * 1024) {
@@ -780,7 +800,7 @@ async function submitRequest(event) {
         return;
     }
 
-    // 2) Adjunta la boleta de pago y el FUT a la solicitud recién creada.
+    // 2) Adjunta los cuatro documentos a la solicitud recién creada.
     const failed = [];
     for (const { file, field } of attached) {
         const formData = new FormData();
@@ -941,7 +961,7 @@ function renderHistoryList() {
         return `
         <button type="button" data-thesis-id="${t.id}"
                 class="w-full text-left rounded-lg border p-3 transition-colors
-                       ${active ? 'border-blue-300 bg-blue-50/60' : 'border-slate-200 hover:bg-slate-50'}">
+                       ${active ? 'border-[#bbf7d0] bg-[#f0fdf4]/60' : 'border-slate-200 hover:bg-slate-50'}">
             <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                     <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">
@@ -1058,7 +1078,7 @@ function renderHistoryDocuments(documents) {
         <li class="list-item">
             <div class="flex items-center gap-3 min-w-0">
                 <i data-lucide="${doc.extension === 'pdf' ? 'file-text' : 'file'}"
-                   class="w-4 h-4 shrink-0 text-blue-600"></i>
+                   class="w-4 h-4 shrink-0 text-[#14532d]"></i>
                 <div class="min-w-0">
                     <p class="truncate text-xs font-semibold text-slate-700">${UI.escapeHTML(doc.name)}</p>
                     <span class="text-[10px] text-slate-400">
@@ -1172,24 +1192,8 @@ function renderHistoryObservations(observations) {
 
 /** Descarga el archivo del documento enviando el token JWT (endpoint protegido). */
 async function downloadDocument(documentId, fileName) {
-    let token = (typeof getCachedToken === 'function') ? getCachedToken() : null;
-    if (!token && typeof getApiToken === 'function') token = await getApiToken();
-
-    if (!token) {
-        UI.notify('Su sesión no tiene token válido. Vuelva a iniciar sesión.', 'error');
-        return;
-    }
-
     try {
-        const response = await fetch(
-            `${API_BASE_URL}/documents/file/${documentId}?download=1`,
-            { headers: { 'Authorization': `Bearer ${token}` } }
-        );
-        if (!response.ok) {
-            throw new Error(`El servidor respondió ${response.status}`);
-        }
-
-        const blob = await response.blob();
+        const blob = await api.getBlob(`/documents/file/${documentId}?download=1`);
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -1199,7 +1203,7 @@ async function downloadDocument(documentId, fileName) {
         document.body.removeChild(a);
         window.URL.revokeObjectURL(url);
     } catch (e) {
-        UI.notify(`No se pudo descargar el documento: ${e.message}`, 'error');
+        UI.notify(`No se pudo descargar el documento: ${e.message || 'Error desconocido'}`, 'error');
     }
 }
 
@@ -1214,7 +1218,7 @@ function renderHistoryTimeline(events) {
 
     list.innerHTML = events.map(e => `
         <li class="flex gap-3">
-            <span class="shrink-0 mt-1"><span class="flex w-4 h-4 rounded-full bg-blue-500 items-center justify-center">
+            <span class="shrink-0 mt-1"><span class="flex w-4 h-4 rounded-full bg-[#15803d] items-center justify-center">
                 <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
             </span></span>
             <div class="min-w-0 flex-1">

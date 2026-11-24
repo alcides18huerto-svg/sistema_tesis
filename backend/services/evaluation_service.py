@@ -7,6 +7,7 @@ from backend.services.notification_service import NotificationService
 from backend.services.business_days_service import BusinessDaysService
 from backend.services.thesis_state_machine import ThesisStateMachine
 from backend.utils.constants import (
+    STAGE_DEADLINE_DAYS,
     THESIS_STATUS_APROBADO,
     THESIS_STATUS_OBSERVADO,
     THESIS_STATUS_RECHAZADO,
@@ -16,12 +17,7 @@ from backend.extensions import db
 # Estados terminales: una evaluación en estos estados no se reescribe.
 TERMINAL_EVAL_STATUSES = ("APROBADO", "RECHAZADO")
 
-# Días hábiles de plazo por etapa.
-STAGE_DEADLINE_DAYS = {
-    "PROYECTO": 15,
-    "BORRADOR": 15,
-    "SUSTENTACION": 5,
-}
+# STAGE_DEADLINE_DAYS se importa desde constants (15 días hábiles en todas las etapas).
 
 
 def _next_stage(current_stage):

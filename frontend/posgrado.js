@@ -26,13 +26,20 @@ const Posgrado = (() => {
         renderTeachersMatrix();
         renderExpedientesTable();
         renderKpis();
+        switchTab(activeTab);
     }
 
     function setupTabs() {
-        document.querySelectorAll('[data-tab]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const tab = btn.dataset.tab;
-                switchTab(tab);
+        const tabs = Array.from(document.querySelectorAll('[data-tab]'));
+        tabs.forEach((btn, idx) => {
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+            btn.addEventListener('keydown', (e) => {
+                let next = null;
+                if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = tabs[(idx + 1) % tabs.length];
+                if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = tabs[(idx - 1 + tabs.length) % tabs.length];
+                if (e.key === 'Home') next = tabs[0];
+                if (e.key === 'End') next = tabs[tabs.length - 1];
+                if (next) { e.preventDefault(); switchTab(next.dataset.tab); next.focus(); }
             });
         });
     }
@@ -41,17 +48,19 @@ const Posgrado = (() => {
         // Ocultar todos los paneles
         document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
         document.querySelectorAll('[data-tab]').forEach(b => {
-            b.classList.remove('border-blue-600', 'text-blue-700');
-            b.classList.add('border-transparent', 'text-slate-600');
+            const active = b.dataset.tab === tabId;
+            b.classList.toggle('border-[#14532d]', active);
+            b.classList.toggle('text-[#166534]', active);
+            b.classList.toggle('border-transparent', !active);
+            b.classList.toggle('text-slate-600', !active);
+            b.setAttribute('aria-selected', active ? 'true' : 'false');
+            b.setAttribute('tabindex', active ? '0' : '-1');
         });
-        // Mostrar el seleccionado
+        document.querySelectorAll('.tab-panel').forEach(p => p.setAttribute('aria-hidden', p.id === tabId ? 'false' : 'true'));
         const panel = document.getElementById(tabId);
         const btn = document.querySelector(`[data-tab="${tabId}"]`);
         if (panel) panel.classList.remove('hidden');
-        if (btn) {
-            btn.classList.remove('border-transparent', 'text-slate-600');
-            btn.classList.add('border-blue-600', 'text-blue-700');
-        }
+        if (btn) { try { btn.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' }); } catch (_) {} }
         activeTab = tabId;
         if (tabId === 'tab-asignacion') renderTeachersMatrix();
         if (tabId === 'tab-reportes') renderKpis();
@@ -437,7 +446,7 @@ const Posgrado = (() => {
             '',
             `## Resumen`,
             `- Total de tesis: ${theses.length}`,
-            `- Por etapa: ${theses.reduce((acc, t) => { acc[t.stage] = (acc[t.stage] || 0) + 1; return acc; }, {}).join(', ')}`,
+            `- Por etapa: ${Object.entries(theses.reduce((acc, t) => { acc[t.stage] = (acc[t.stage] || 0) + 1; return acc; }, {})).map(([k,v]) => `Etapa ${k}: ${v}`).join(', ')}`,
             '',
             '## Expedientes',
             '| CUT | Tesista | Título | Etapa | Estado |',

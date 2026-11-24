@@ -144,11 +144,11 @@ const NotificationsPanel = {
         listEl.innerHTML = items.slice(0, 50).map(n => {
             const unread = n.is_read === false || n.is_read === 0;
             return `
-            <div class="px-3 py-2 hover:bg-slate-50/80 transition-colors flex items-start gap-2.5 ${unread ? 'bg-blue-50/40' : ''}">
+            <div class="px-3 py-2 hover:bg-slate-50/80 transition-colors flex items-start gap-2.5 ${unread ? 'bg-[#f0fdf4]/40' : ''}">
                 <div class="mt-0.5 shrink-0">
                     <i data-lucide="${unread ? 'circle-dot' : 'check-circle-2'}"
                        width="16" height="16"
-                       class="${unread ? 'text-blue-600' : 'text-slate-400'}"></i>
+                       class="${unread ? 'text-[#14532d]' : 'text-slate-400'}"></i>
                 </div>
                 <div class="flex-1 min-w-0">
                     <p class="text-xs text-slate-800 leading-snug whitespace-pre-line break-words">

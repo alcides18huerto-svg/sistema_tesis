@@ -10,20 +10,24 @@ module.exports = {
     theme: {
         extend: {
             colors: {
+                /* Paleta institucional Verde + Blanco (UNHEVAL) */
                 primary: {
-                    DEFAULT: '#2563eb',
-                    dark: '#1d4ed8',
-                    light: '#eff6ff',
+                    DEFAULT: '#14532d', /* Bosque UNHEVAL */
+                    dark: '#166534',    /* Esmeralda oscuro (hover/activo) */
+                    light: '#f0fdf4',   /* Menta pálido (fondo suave) */
                 },
                 brand: {
-                    50: '#eff6ff',
-                    100: '#dbeafe',
-                    600: '#2563eb',
-                    700: '#1d4ed8',
+                    50: '#f0fdf4',
+                    100: '#bbf7d0',    /* Jade claro (bordes) */
+                    600: '#14532d',
+                    700: '#166534',
                 },
                 unheval: {
-                    green: '#00703c',
-                    dark: '#004d28',
+                    green: '#14532d',
+                    dark: '#166534',
+                    accent: '#15803d',
+                    soft: '#f0fdf4',
+                    border: '#bbf7d0',
                     gold: '#e5b338',
                 },
             },

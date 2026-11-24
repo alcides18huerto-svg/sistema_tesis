@@ -19,6 +19,7 @@ from backend.services.audit_service import AuditService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
 from backend.utils.constants import (
     canonical_role_name,
+    ROLE_ADMIN,
     ROLE_JURADO,
     CATEGORY_EXTRA_ROLE,
     PRINCIPAL_JURY_ROLES,
@@ -188,6 +189,9 @@ def list_theses():
             "author": author_name,
             "student_code": (t.author.student_code if t.author else None),
             "advisor_name": t.advisor_name,
+            "advisor_teacher_id": getattr(t, 'advisor_teacher_id', None),
+            "formal_review_status": getattr(t, 'formal_review_status', 'PENDIENTE') or 'PENDIENTE',
+            "formal_review_note": getattr(t, 'formal_review_note', None),
             "expediente_code": t.expediente_code or cut or f"EXP-{t.submission_date.year if t.submission_date else ''}-{str(t.id).zfill(3)}",
             "letter_number": t.letter_number,
             "members": _thesis_members_payload(t),
@@ -482,7 +486,7 @@ def assign_jury(thesis_id):
     }), 200
 
 # Documentos obligatorios que el tesista adjunta a la solicitud.
-REQUEST_REQUIRED_DOC_TYPES = ("CARTA_APROBACION", "BOLETA_PAGO", "FUT")
+REQUEST_REQUIRED_DOC_TYPES = ("CARTA_APROBACION", "BOLETA_PAGO", "FUT", "PDF_TESIS")
 
 # Extensiones aceptadas en los adjuntos de la solicitud.
 REQUEST_DOC_EXTENSIONS = (".pdf", ".doc", ".docx")
@@ -678,15 +682,26 @@ def update_thesis(thesis_id):
     data = request.get_json() or {}
 
     # El asesor se cambia por ID; `advisor_name` queda como etiqueta derivada.
-    if 'advisor_teacher_id' in data or 'advisor_name' in data:
+    if 'advisor_teacher_id' in data:
         advisor_teacher, advisor_error = _resolve_advisor(data)
         if advisor_error:
             return advisor_error
         thesis.advisor_teacher_id = advisor_teacher.id if advisor_teacher else None
         thesis.advisor_name = (
             _teacher_display_name(advisor_teacher) if advisor_teacher
-            else (sanitize_string(data.get('advisor_name')) or None)
+            else (sanitize_string(data.get('advisor_name')) or thesis.advisor_name)
         )
+    elif 'advisor_name' in data:
+        # Solo llegó la etiqueta (Secretaría confirma el nombre ya cargado en el
+        # expediente). Nunca se desvincula al asesor por este camino: solo se
+        # re-enlaza si el nombre coincide exactamente con un docente del directorio.
+        label = sanitize_string(data.get('advisor_name')) or None
+        matched = _find_teacher_by_name(label)
+        if matched:
+            thesis.advisor_teacher_id = matched.id
+            thesis.advisor_name = _teacher_display_name(matched)
+        elif label:
+            thesis.advisor_name = label
     if 'expediente_code' in data:
         thesis.expediente_code = sanitize_string(data.get('expediente_code')) or None
     if 'letter_number' in data:
@@ -746,6 +761,23 @@ def _teacher_display_name(teacher):
     return f"{user.first_name} {user.last_name}".strip() or teacher.teacher_code
 
 
+def _find_teacher_by_name(name):
+    """Resuelve un docente por nombre completo (insensible a mayúsculas).
+
+    Se usa cuando el cliente solo envía `advisor_name` (etiqueta libre): si el
+    texto coincide con alguien del directorio se recupera el vínculo por ID;
+    si no coincide, no se crea ningún vínculo (solo se actualiza la etiqueta).
+    """
+    target = (sanitize_string(name or '') or '').strip().lower()
+    if not target:
+        return None
+    for teacher in Teacher.query.all():
+        display = _teacher_display_name(teacher)
+        if display and display.strip().lower() == target:
+            return teacher
+    return None
+
+
 def _resolve_advisor(data):
     """Valida y resuelve el asesor de un expediente a partir del payload.
 
@@ -767,6 +799,16 @@ def _resolve_advisor(data):
 
 def request_user_is_secretaria_or_admin():
     return user_is_staff(get_request_role())
+
+
+def _thesis_access_or_403(thesis_id):
+    """Anti-IDOR: el usuario debe ser dueño, jurado/asesor o personal de Secretaría.
+
+    Devuelve una respuesta 403 cuando no tiene permiso; None cuando sí.
+    """
+    if not can_access_thesis_id(get_request_user(), get_request_role(), thesis_id):
+        return jsonify({"error": "No tiene permiso para acceder a este expediente"}), 403
+    return None
 
 
 @thesis_bp.route('/history', methods=['GET'])
@@ -847,8 +889,42 @@ def get_teachers_matrix():
     return jsonify(matrix), 200
 
 
+@thesis_bp.route('/<int:thesis_id>/formal-review', methods=['POST'])
+@role_required(ROLE_SECRETARIA, ROLE_ADMIN)
+def formal_review(thesis_id):
+    """Filtro administrativo: aprobar requisitos formales o devolver el expediente."""
+    t = Thesis.query.get_or_404(thesis_id)
+    data = request.get_json() or {}
+    action = (data.get('action') or '').strip().lower()
+    if action not in ('approve', 'return'):
+        return jsonify({"error": "action debe ser 'approve' o 'return'"}), 400
+
+    reason = sanitize_string(data.get('reason', ''))[:500]
+    if action == 'return' and not reason:
+        return jsonify({"error": "Debe indicar el motivo de la devolución"}), 400
+
+    t.formal_review_status = 'VALIDADO' if action == 'approve' else 'OBSERVADO'
+    t.formal_review_note = reason or None
+    t.formal_review_by = get_request_user().id
+    t.formal_review_at = datetime.utcnow()
+    db.session.commit()
+
+    AuditService.log(
+        f"Revisión formal de expediente {thesis_id}: {t.formal_review_status}"
+        + (f" — {reason}" if reason else ""),
+        entity_type="THESIS", entity_id=thesis_id,
+    )
+    return jsonify({
+        "message": ("Requisitos formales aprobados; puede asignar jurado."
+                    if action == 'approve' else
+                    "Expediente devuelto al tesista para subsanar."),
+        "formal_review_status": t.formal_review_status,
+        "formal_review_note": t.formal_review_note,
+    }), 200
+
+
 @thesis_bp.route('/<int:thesis_id>/stage', methods=['PUT'])
-@token_required
+@role_required(ROLE_SECRETARIA, ROLE_ADMIN)
 def update_thesis_stage(thesis_id):
     """Actualiza la etapa del flujo del procedimiento (1 a 6)."""
     t = Thesis.query.get_or_404(thesis_id)
@@ -856,6 +932,23 @@ def update_thesis_stage(thesis_id):
     new_stage = data.get('stage')
     if not new_stage or int(new_stage) < 1 or int(new_stage) > 6:
         return jsonify({"error": "La etapa debe ser un número entero entre 1 y 6"}), 400
+
+    # Validación normativa de avance (documentos + conformidad de 3 jurados).
+    # El stage legacy va de 1 a 6; las 3 etapas de negocio se mapean así:
+    # 1-2 -> Proyecto, 3-4 -> Borrador, 5-6 -> Sustentación.
+    def _etapa_negocio(n):
+        return 1 if n <= 2 else (2 if n <= 4 else 3)
+
+    from backend.services.stage_transition_service import (
+        StageTransitionService, StageTransitionError,
+    )
+    etapa_actual = _etapa_negocio(t.stage or 1)
+    etapa_nueva = _etapa_negocio(int(new_stage))
+    if etapa_nueva > etapa_actual:
+        try:
+            StageTransitionService.validate_advance(t, etapa_actual, etapa_nueva)
+        except StageTransitionError as exc:
+            return jsonify({"error": exc.message}), exc.status
 
     t.stage = int(new_stage)
     if t.stage == 4 and t.status in ('EN_REVISION', 'REGISTRADO'):
@@ -872,7 +965,7 @@ def update_thesis_stage(thesis_id):
 
 
 @thesis_bp.route('/<int:thesis_id>/turnitin', methods=['POST'])
-@token_required
+@role_required(ROLE_SECRETARIA, ROLE_ADMIN)
 def update_turnitin(thesis_id):
     """Módulo de carga de informes de similitud/antiplagio Turnitin (Pestaña 4)."""
     t = Thesis.query.get_or_404(thesis_id)
@@ -904,7 +997,7 @@ def update_turnitin(thesis_id):
 
 
 @thesis_bp.route('/<int:thesis_id>/ethics', methods=['POST'])
-@token_required
+@role_required(ROLE_SECRETARIA, ROLE_ADMIN)
 def update_ethics(thesis_id):
     """Check-list de validación ética para investigaciones en Psicología (Pestaña 4)."""
     import json
@@ -930,6 +1023,9 @@ def update_ethics(thesis_id):
 def get_resolution_data(thesis_id):
     """Generador automático de plantilla de Resolución Decanal (Pestaña 2)."""
     t = Thesis.query.get_or_404(thesis_id)
+    denied = _thesis_access_or_403(thesis_id)
+    if denied:
+        return denied
     juries_list = []
     for j in t.juries:
         teacher = j.teacher or Teacher.query.get(j.teacher_id)
@@ -969,6 +1065,9 @@ def get_resolution_data(thesis_id):
 def get_thesis_meetings(thesis_id):
     """Bitácora digital de reuniones Asesor-Tesista (Pestaña 4)."""
     from backend.models.thesis_meeting import ThesisMeeting
+    denied = _thesis_access_or_403(thesis_id)
+    if denied:
+        return denied
     meetings = ThesisMeeting.query.filter_by(thesis_id=thesis_id).order_by(ThesisMeeting.meeting_date.desc()).all()
     return jsonify([m.to_dict() for m in meetings]), 200
 
@@ -979,6 +1078,9 @@ def create_thesis_meeting(thesis_id):
     """Registra una sesión de asesoría en la bitácora digital (Pestaña 4)."""
     from backend.models.thesis_meeting import ThesisMeeting
     t = Thesis.query.get_or_404(thesis_id)
+    denied = _thesis_access_or_403(thesis_id)
+    if denied:
+        return denied
     data = request.get_json() or {}
     agreement = sanitize_string(data.get('agreement', ''))
     if not agreement:
@@ -1013,6 +1115,9 @@ def create_thesis_meeting(thesis_id):
 def sign_thesis_meeting(thesis_id, meeting_id):
     """Firma electrónica de conformidad en la bitácora de asesoría."""
     from backend.models.thesis_meeting import ThesisMeeting
+    denied = _thesis_access_or_403(thesis_id)
+    if denied:
+        return denied
     m = ThesisMeeting.query.filter_by(id=meeting_id, thesis_id=thesis_id).first_or_404()
     role = canonical_role_name(get_request_role())
     if role == ROLE_JURADO:
@@ -1028,7 +1133,7 @@ def sign_thesis_meeting(thesis_id, meeting_id):
 
 
 @thesis_bp.route('/<int:thesis_id>/schedule-defense', methods=['POST'])
-@token_required
+@role_required(ROLE_SECRETARIA, ROLE_ADMIN)
 def schedule_defense(thesis_id):
     """Programación de la sustentación pública del grado (Pestaña 5)."""
     t = Thesis.query.get_or_404(thesis_id)
@@ -1063,7 +1168,7 @@ def schedule_defense(thesis_id):
 
 
 @thesis_bp.route('/<int:thesis_id>/defense-act', methods=['POST'])
-@token_required
+@role_required(ROLE_SECRETARIA, ROLE_ADMIN)
 def save_defense_act(thesis_id):
     """Módulo de deliberación y firma del Acta de Sustentación (Pestaña 5)."""
     t = Thesis.query.get_or_404(thesis_id)
@@ -1104,7 +1209,7 @@ def save_defense_act(thesis_id):
 
 
 @thesis_bp.route('/<int:thesis_id>/repository', methods=['POST'])
-@token_required
+@role_required(ROLE_SECRETARIA, ROLE_ADMIN)
 def register_repository(thesis_id):
     """Registro de depósito en Repositorio Institucional SUNEDU/RENATI (Etapa 6)."""
     t = Thesis.query.get_or_404(thesis_id)

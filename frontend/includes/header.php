@@ -22,6 +22,17 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+// ── Cabeceras de seguridad (defensa en profundidad) ─────────────────────────
+if (!headers_sent()) {
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: no-referrer');
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
+}
+
 // ?? Detecci?n de p?gina p?blica: usa SCRIPT_NAME (nunca PATH_INFO/PHP_SELF) ??
 $current_file   = basename($_SERVER['SCRIPT_NAME'] ?? '');
 $public_pages   = ['index.php', 'login.php'];
@@ -42,6 +53,9 @@ if (isset($_SESSION['userSession']) && is_array($_SESSION['userSession'])) {
     }
     if ($session_role === 'ADMIN') {
         $session_role = 'ADMINISTRADOR';
+    }
+    if ($session_role === 'DOCENTE' || $session_role === 'TEACHER') {
+        $session_role = 'JURADO';
     }
     if ($session_role !== '') {
         $_SESSION['userSession']['role'] = $session_role;
@@ -84,9 +98,12 @@ $roles_por_modulo = [
     'jurado'        => ['JURADO', 'SECRETARIA', 'ADMINISTRADOR'],
     'tesista'       => ['TESISTA'],
     'reportes'      => ['ADMINISTRADOR', 'SECRETARIA'],
-    'tesis'         => null,   // cualquier usuario autenticado
-    'dashboard'     => null,   // cualquier usuario autenticado
-    'ia'            => null,   // cualquier usuario autenticado
+    // Módulos institucionales: contienen designación de jurados, actas e IA.
+    'posgrado'      => ['SECRETARIA', 'ADMINISTRADOR'],
+    'ia'            => ['ADMINISTRADOR', 'SECRETARIA', 'JURADO'],
+    // El detalle de tesis se valida por recurso en el backend (anti-IDOR).
+    'tesis'         => null,
+    'dashboard'     => null,
 ];
 
 if (isset($_SESSION['userSession']) && isset($roles_por_modulo[$modulo]) && is_array($roles_por_modulo[$modulo])) {
@@ -190,7 +207,7 @@ $tab_title = $tab_segments
     <meta name="color-scheme" content="light">
     <title><?php echo $tab_title; ?></title>
     <link rel="icon" type="image/png" href="<?php echo $asset_prefix; ?>assets/fonts/logo.png">
-    <meta name="theme-color" content="#2563eb">
+    <meta name="theme-color" content="#14532d">
     <meta name="description" content="<?php echo htmlspecialchars($module_name ?? 'Sistema de Tesis'); ?> — Universidad Nacional Hermilio Valdizán.">
     <?php if (isset($_SESSION['userSession'])): ?>
     <meta name="user-session" content="<?php echo urlencode(json_encode([

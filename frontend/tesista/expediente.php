@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $page_title  = "Solicitar Trámite";
 $module_name = "Mesa de Partes Virtual";
 
@@ -15,7 +15,7 @@ include '../includes/sidebar.php';
             <!-- Encabezado -->
             <div class="page-hero">
                 <div class="flex items-start gap-3 min-w-0">
-                    <div class="metric-icon bg-blue-50 text-blue-600 shrink-0">
+                    <div class="metric-icon bg-[#f0fdf4] text-[#14532d] shrink-0">
                         <i data-lucide="file-plus-2" class="w-5 h-5"></i>
                     </div>
                     <div class="min-w-0">
@@ -56,14 +56,14 @@ include '../includes/sidebar.php';
                     <div class="field">
                         <span class="label">Modalidad de presentación *</span>
                         <div class="grid sm:grid-cols-2 gap-3">
-                            <label class="flex items-start gap-3 p-3 rounded-lg border border-slate-300 cursor-pointer hover:bg-blue-50 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                            <label class="flex items-start gap-3 p-3 rounded-lg border border-slate-300 cursor-pointer hover:bg-[#f0fdf4] has-[:checked]:border-[#15803d] has-[:checked]:bg-[#f0fdf4]">
                                 <input type="radio" name="reqModality" value="INDIVIDUAL" class="mt-1" checked>
                                 <span class="min-w-0">
                                     <span class="block text-sm font-semibold text-slate-900">Individual</span>
                                     <span class="block text-xs text-slate-500">Un solo tesista</span>
                                 </span>
                             </label>
-                            <label class="flex items-start gap-3 p-3 rounded-lg border border-slate-300 cursor-pointer hover:bg-blue-50 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                            <label class="flex items-start gap-3 p-3 rounded-lg border border-slate-300 cursor-pointer hover:bg-[#f0fdf4] has-[:checked]:border-[#15803d] has-[:checked]:bg-[#f0fdf4]">
                                 <input type="radio" name="reqModality" value="GRUPAL" class="mt-1">
                                 <span class="min-w-0">
                                     <span class="block text-sm font-semibold text-slate-900">Grupal</span>
@@ -74,9 +74,9 @@ include '../includes/sidebar.php';
                     </div>
 
                     <!-- Segundo tesista (solo visible en modalidad grupal) -->
-                    <div id="coauthorFields" class="hidden rounded-lg border border-blue-200 bg-blue-50/40 p-4 stack">
+                    <div id="coauthorFields" class="hidden rounded-lg border border-[#bbf7d0] bg-[#f0fdf4]/40 p-4 stack">
                         <p class="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                            <i data-lucide="user-plus" class="w-4 h-4 text-blue-600"></i>
+                            <i data-lucide="user-plus" class="w-4 h-4 text-[#14532d]"></i>
                             Datos del segundo tesista
                         </p>
                         <div class="form-grid">
@@ -105,10 +105,10 @@ include '../includes/sidebar.php';
 
                     <!-- Adjuntos administrativos; el PDF de tesis se presenta después de la revisión. -->
                     <div class="stack">
-                        <span class="label">Documentos administrativos obligatorios *</span>
+                        <span class="label">Documentos obligatorios *</span>
                         <p class="text-xs text-slate-500 -mt-2">
-                            Adjunte la boleta de pago y el FUT. Formatos aceptados: PDF, DOC y DOCX · Máx 20 MB c/u.
-                            El documento de tesis se cargará en PDF al finalizar la revisión.
+                            Adjunte los cuatro documentos. Carta, boleta y FUT en PDF, DOC o DOCX;
+                            el PDF de la tesis solo en PDF · Máx 20 MB c/u.
                         </p>
 
                         <div class="field">
@@ -138,13 +138,33 @@ include '../includes/sidebar.php';
                                 <i data-lucide="check-circle-2" class="w-4 h-4"></i><span id="futFileNameText"></span>
                             </div>
                         </div>
+
+                        <div class="field">
+                            <span class="label text-xs">Proyecto / tesis en PDF *</span>
+                            <div id="dropZoneTesis" class="dropzone" tabindex="0" role="button"
+                                 aria-label="Seleccionar el PDF del proyecto de tesis">
+                                <div class="dropzone-icon"><i data-lucide="file-text" class="w-5 h-5"></i></div>
+                                <p class="dropzone-title">Proyecto o informe de tesis</p>
+                                <p class="dropzone-hint">Solo PDF · Nombre sugerido: PROYECTO_TESIS.pdf</p>
+                                <input type="file" id="reqTesisInput" accept=".pdf,application/pdf" required>
+                            </div>
+                            <div id="tesisFileName" class="alert alert-success hidden" style="margin-top:.5rem">
+                                <i data-lucide="check-circle-2" class="w-4 h-4"></i><span id="tesisFileNameText"></span>
+                            </div>
+                            <p class="text-xs text-slate-500">
+                                Secretaría validará este documento y lo adjuntará oficialmente al
+                                expediente antes de designar la terna de jurados.
+                            </p>
+                        </div>
                     </div>
 
                     <div class="alert alert-info">
                         <i data-lucide="info" class="w-5 h-5"></i>
                         <p>
-                            La solicitud se envía con la boleta de pago y el FUT. Una vez finalizada la revisión,
-                            el tesista presentará el documento de tesis en formato PDF.
+                            <strong>Nota normativa:</strong> la solicitud se envía con la carta de aceptación,
+                            la boleta de pago, el FUT y el PDF del proyecto de tesis. Secretaría Académica
+                            revisará los requisitos, registrará oficialmente el expediente y procederá con
+                            la designación del docente asesor y la asignación de la terna de jurados.
                         </p>
                     </div>
 
@@ -161,6 +181,14 @@ include '../includes/sidebar.php';
 </div>
 
 <?php include '../includes/footer.php'; ?>
+<script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
+<script src="../js/services/documentService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/stageService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/stageService.js') ?: 1; ?>"></script>
+<script src="../js/services/thesisService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/thesisService.js') ?: 1; ?>"></script>
+<script src="../js/services/userService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/juryService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/reportService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/notificationService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
 <script src="tesista.js?v=<?php echo @filemtime(__DIR__ . '/tesista.js') ?: 1; ?>"></script>

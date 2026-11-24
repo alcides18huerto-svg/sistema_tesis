@@ -71,15 +71,21 @@ include '../includes/sidebar.php';
                         </tbody>
                     </table>
                 </div>
+
+                <!-- Paginación: mantiene la tarjeta con altura controlada -->
+                <div class="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50/50">
+                    <span id="usersPageInfo" class="text-xs text-slate-500" aria-live="polite"></span>
+                    <div id="usersPagination" class="flex flex-wrap items-center gap-1"></div>
+                </div>
             </section>
 
         </div>
     </main>
 
     <!-- ===== Modal: Nuevo / Editar Usuario ===== -->
-    <div id="userModal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
-         aria-labelledby="userModalTitle">
-        <div class="modal-panel">
+    <div id="userModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+         role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="userModalTitle">
+        <div class="modal-panel w-full max-w-lg max-h-[90vh] overflow-y-auto">
             <div class="modal-header">
                 <h2 id="userModalTitle" class="modal-title">Nuevo usuario</h2>
                 <button type="button" id="userModalClose" class="modal-close" aria-label="Cerrar">&times;</button>
@@ -118,7 +124,8 @@ include '../includes/sidebar.php';
                         <label for="uf_password" class="label">
                             Contraseña <span id="uf_password_hint" class="text-muted" style="text-transform:none">*</span>
                         </label>
-                        <input type="text" id="uf_password" class="input" placeholder="Mínimo 6 caracteres">
+                        <input type="password" id="uf_password" class="input" autocomplete="new-password"
+                               minlength="8" pattern=".{8,}" placeholder="Mínimo 8 caracteres">
                     </div>
                 </div>
 
@@ -189,6 +196,14 @@ include '../includes/sidebar.php';
 </div>
 
 <?php include '../includes/footer.php'; ?>
+<script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
+<script src="../js/services/documentService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/stageService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/stageService.js') ?: 1; ?>"></script>
+<script src="../js/services/thesisService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/thesisService.js') ?: 1; ?>"></script>
+<script src="../js/services/userService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/juryService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/reportService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/notificationService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
 <script src="administrador.js?v=<?php echo @filemtime(__DIR__ . '/administrador.js') ?: 1; ?>"></script>

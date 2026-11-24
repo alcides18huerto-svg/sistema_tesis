@@ -34,12 +34,14 @@ if (!$csrf_ok) {
 $action = isset($_POST['action']) ? (string) $_POST['action'] : '';
 $email  = isset($_POST['email']) ? trim($_POST['email']) : '';
 
+require_once __DIR__ . '/includes/app_config.php';
+
 /**
  * Llama a la API Flask y devuelve [http_code, data, curl_error].
  */
 function call_api($path, array $payload)
 {
-    $ch = curl_init('http://127.0.0.1:5000' . $path);
+    $ch = curl_init(backend_api_url($path));
     curl_setopt_array($ch, [
         CURLOPT_POST           => true,
         CURLOPT_POSTFIELDS     => json_encode($payload),

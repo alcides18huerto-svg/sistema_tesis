@@ -6,6 +6,7 @@ if _root_dir not in sys.path:
     sys.path.insert(0, _root_dir)
 
 import logging
+from datetime import datetime
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from flask_limiter import Limiter
@@ -16,9 +17,10 @@ from backend.extensions import db, migrate, ma, jwt, cors
 
 logger = logging.getLogger(__name__)
 
-# Blocklist de JWT revocados (logout / desactivación). En producción multi-proceso
-# usar Redis; aquí alcanza para el despliegue XAMPP/Flask único.
-_REVOKED_JTI = set()
+# Blocklist de JWT revocados (logout / desactivación). La fuente de verdad es la
+# tabla persistente `revoked_tokens`; el set en memoria es solo un fallback ante
+# un error de BD (por ejemplo, una migración aún no aplicada).
+_REVOKED_JTI_FALLBACK = set()
 
 
 def create_app(config_class=Config):
@@ -54,14 +56,47 @@ def create_app(config_class=Config):
     # ── Seguridad: revocación de tokens ─────────────────────────────────────
     @jwt.token_in_blocklist_loader
     def check_if_token_revoked(jwt_header, jwt_payload):
-        return jwt_payload.get('jti') in _REVOKED_JTI
+        jti = jwt_payload.get('jti')
+        if not jti:
+            return False
+        try:
+            from backend.models.revoked_token import RevokedToken
+            return db.session.get(RevokedToken, jti) is not None
+        except Exception:  # noqa: BLE001 — la BD puede no tener aún la tabla
+            logger.warning("Blocklist persistente no disponible; usando fallback en memoria")
+            return jti in _REVOKED_JTI_FALLBACK
 
     def revoke_token(jti: str):
-        if jti:
-            _REVOKED_JTI.add(jti)
+        if not jti:
+            return
+        _REVOKED_JTI_FALLBACK.add(jti)
+        try:
+            from backend.models.revoked_token import RevokedToken
+            # La fecha de caducidad es informativa: si no hay contexto JWT,
+            # se omite igualmente y la revocación se persiste.
+            expires_at = None
+            try:
+                claims = get_jwt() or {}
+                exp = claims.get('exp')
+                if exp:
+                    expires_at = datetime.utcfromtimestamp(exp)
+            except Exception:  # noqa: BLE001
+                pass
+            if not db.session.get(RevokedToken, jti):
+                db.session.add(RevokedToken(jti=jti, expires_at=expires_at))
+                db.session.commit()
+        except Exception:  # noqa: BLE001
+            db.session.rollback()
+            logger.warning("No se pudo persistir el token revocado %s", jti)
 
     def clear_revoked_tokens():
-        _REVOKED_JTI.clear()
+        _REVOKED_JTI_FALLBACK.clear()
+        try:
+            from backend.models.revoked_token import RevokedToken
+            db.session.query(RevokedToken).delete()
+            db.session.commit()
+        except Exception:  # noqa: BLE001
+            db.session.rollback()
 
     app.revoke_token = revoke_token
     app.clear_revoked_tokens = clear_revoked_tokens

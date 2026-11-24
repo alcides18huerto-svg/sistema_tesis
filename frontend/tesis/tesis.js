@@ -61,7 +61,7 @@ async function loadTheses() {
     const grid = document.getElementById('theses-grid');
 
     try {
-        const data = await api.get('/theses/');
+        const data = await (window.services?.theses?.list() || api.get('/theses/'));
         if (data.error) throw new Error(data.error);
         
         allTheses = data;
@@ -158,7 +158,7 @@ async function loadThesisDetail() {
     }
 
     try {
-        const data = await api.get(`/theses/${thesisId}`);
+        const data = await (window.services?.theses?.get(thesisId) || api.get(`/theses/${thesisId}`));
         if (data.error) throw new Error(data.error);
         renderThesisDetails(data);
     } catch (e) {
@@ -216,11 +216,11 @@ function renderThesisDetails(t) {
         const roleLabels = { 'PRESIDENTE': 'Presidente', 'SECRETARIO': 'Secretario', 'VOCAL': 'Vocal' };
         const roleIcons  = { 'PRESIDENTE': '👨‍🏫',        'SECRETARIO': '👨‍🏫',         'VOCAL': '👩‍🏫' };
         juryUl.innerHTML = t.juries.map(j => {
-            const role = roleLabels[j.role] || j.role;
+            const role = escapeHTML(roleLabels[j.role] || j.role || '');
             const icon = roleIcons[j.role] || '👤';
             return `<li style="padding:var(--space-2) 0; border-bottom:1px solid var(--glass-border);">
                 ${icon} <b>${role}:</b> ${escapeHTML(j.teacher_name)}
-                <span style="font-size:0.75rem; color:var(--color-text-muted);">(${j.evaluation_status || 'Pendiente'})</span>
+                <span style="font-size:0.75rem; color:var(--color-text-muted);">(${escapeHTML(j.evaluation_status || 'Pendiente')})</span>
             </li>`;
         }).join('');
     } else {
@@ -302,15 +302,7 @@ async function downloadDocument(documentId, fileName) {
     fileName = fileName || `documento_${documentId}.pdf`;
 
     try {
-        const response = await fetch(`${API_BASE_URL}/documents/file/${documentId}`, {
-            headers: { 'Authorization': `Bearer ${token}` }
-        });
-
-        if (!response.ok) {
-            throw new Error(`El servidor respondió ${response.status}`);
-        }
-
-        const blob = await response.blob();
+        const blob = await api.getBlob(`/documents/file/${documentId}`);
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;

@@ -20,8 +20,10 @@ $role_subtitle = [
 $menus = [
     'ADMINISTRADOR' => [
         ['administrador/dashboard.php',      'layout-dashboard', 'Panel Central'],
+        ['administrador/supervision.php',    'activity',         'Supervisión Global'],
         ['administrador/usuarios.php',       'users',            'Usuarios'],
         ['administrador/jurados.php',        'graduation-cap',   'Catálogo Jurados'],
+        ['administrador/feriados.php',       'calendar-days',    'Feriados y Plazos'],
         ['administrador/modelos-ia.php',     'sparkles',         'Modelos y Estructuras IA'],
         ['administrador/auditoria.php',      'shield-check',     'Logs de Auditoría'],
     ],
@@ -54,6 +56,8 @@ $items = $menus[$role] ?? [['dashboard/dashboard.php', 'layout-dashboard', 'Dash
 /** Etiquetas cortas para la barra inferior móvil. */
 $mobile_labels = [
     'Panel Central' => 'Panel',      'Usuarios' => 'Usuarios',
+    'Supervisión Global' => 'Supervis.',
+    'Feriados y Plazos' => 'Feriados',
     'Catálogo Jurados' => 'Jurados',
     'Modelos y Estructuras IA' => 'Modelos IA',
     'Logs de Auditoría' => 'Logs',   'Mi Estado' => 'Estado',
@@ -96,7 +100,7 @@ function nav_url($file) {
            class="flex-1 flex flex-col items-center justify-center gap-0.5 py-1
                   text-[10px] font-semibold rounded-lg transition-colors
                   <?php echo $active
-                        ? 'text-[#00703c] bg-green-50'
+                        ? 'text-[#14532d] bg-[#f0fdf4]'
                         : 'text-slate-500 hover:text-slate-900'; ?>">
             <i data-lucide="<?php echo $icon; ?>" class="w-[18px] h-[18px]"></i>
             <span><?php echo htmlspecialchars($mobile_labels[$label] ?? $label); ?></span>
@@ -107,10 +111,10 @@ function nav_url($file) {
 <!-- ============================================================
      Sidebar — fijo. Nunca se desplaza: el scroll vive en <main>.
      ============================================================ -->
-<aside class="sidebar-unheval hidden lg:flex fixed inset-y-0 left-0 z-50 w-64 flex-col text-white border-r border-[#047857]">
+<aside class="sidebar-unheval hidden lg:flex fixed inset-y-0 left-0 z-50 w-64 flex-col text-white border-r border-[#166534]">
 
     <!-- Marca -->
-    <div class="h-16 shrink-0 flex items-center gap-3 px-5 border-b border-[#047857] bg-[#065F46]">
+    <div class="h-16 shrink-0 flex items-center gap-3 px-5 border-b border-[#166534] bg-[#14532d]">
         <div class="w-8 h-8 rounded-lg bg-white border border-white/30 flex items-center justify-center overflow-hidden shadow-sm shrink-0 p-0.5">
             <img src="<?php echo $prefix; ?>assets/fonts/logo.png" alt="UNHEVAL" class="w-full h-full object-contain">
         </div>

@@ -51,6 +51,8 @@
             host.id = 'toastHost';
             host.className = 'fixed top-4 right-4 z-[100] flex-col gap-2 pointer-events-none';
             host.setAttribute('aria-live', 'polite');
+            host.setAttribute('aria-atomic', 'false');
+            host.setAttribute('role', 'status');
             document.body.appendChild(host);
         }
         return host;
@@ -79,9 +81,9 @@
         const tone = {
             success: 'text-emerald-600',
             error:   'text-red-600',
-            info:    'text-blue-600',
+            info:    'text-[#14532d]',
             warning: 'text-amber-500'
-        }[type] || 'text-blue-600';
+        }[type] || 'text-[#14532d]';
 
         const toast = document.createElement('div');
         toast.className = 'pointer-events-auto flex items-start gap-2.5 min-w-[16rem] max-w-sm ' +
@@ -213,6 +215,49 @@
         return `EXP-${new Date().getFullYear()}-${String(id).padStart(4, '0')}`;
     }
 
+    /** Código de expediente real del backend con respaldo local. */
+    function expedienteCode(thesis) {
+        const t = thesis || {};
+        return t.expediente_code || expedientCode(t.id);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Etapas del procedimiento                                            */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Claves de las 3 etapas (coincide con STAGE_DEFS del backend).
+     * El backend expone `stage` (1-6) y estas vistas trabajan con la etapa
+     * agrupada: 1-2 → PROYECTO, 3-4 → BORRADOR, 5-6 → SUSTENTACION.
+     */
+    const STAGE_CODES = ['PROYECTO', 'BORRADOR', 'SUSTENTACION'];
+
+    /**
+     * Etapa vigente de un expediente a partir de su `stage` normativo (1-6).
+     * Se refuerza con los hitos ya registrados para no retroceder la vista.
+     * Sustituye a los campos `current_stage`/`stage_status` que el listado
+     * de `/theses/` nunca envió.
+     * @returns {'PROYECTO'|'BORRADOR'|'SUSTENTACION'}
+     */
+    function currentStage(thesis) {
+        const t = thesis || {};
+        let stage = parseInt(t.stage, 10);
+        if (!stage || stage < 1) stage = 1;
+
+        const status = String(t.status || '').toUpperCase();
+        if (status === 'SUSTENTADO') stage = Math.max(stage, 6);
+        if (t.repository_status === 'DEPOSITADO') stage = Math.max(stage, 6);
+        if (t.defense_result && String(t.defense_result).toUpperCase() !== 'PENDIENTE') {
+            stage = Math.max(stage, 6);
+        }
+        if (t.defense_date) stage = Math.max(stage, 5);
+        if (t.turnitin_status === 'APROBADO' || t.ethics_approved) stage = Math.max(stage, 4);
+        if (status === 'APROBADO') stage = Math.max(stage, 4);
+
+        stage = Math.min(Math.max(stage, 1), 6);
+        return STAGE_CODES[Math.min(Math.ceil(stage / 2), STAGE_CODES.length) - 1];
+    }
+
     /** Inserta el contenido de un estado "vacío" dentro de un contenedor. */
     function emptyState(container, icon, title, hint) {
         if (!container) return;
@@ -223,6 +268,13 @@
                 ${hint ? `<p class="empty-hint">${escapeHTML(hint)}</p>` : ''}
             </div>`;
         refreshIcons();
+    }
+
+    /** Enfoca el primer elemento interactivo dentro de un contenedor (accesibilidad). */
+    function focusFirst(container) {
+        if (!container) return;
+        const focusable = container.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+        if (focusable) focusable.focus();
     }
 
     /** Marca/saca el estado de carga de un botón. */
@@ -252,14 +304,82 @@
         return null;
     }
 
+    /* ------------------------------------------------------------------ */
+    /* Pestañas accesibles                                                */
+    /* ------------------------------------------------------------------ */
+
+    function getTabPanels(tab, root) {
+        const ctrl = tab.getAttribute('aria-controls') || tab.dataset.tabTarget || tab.dataset.tab;
+        if (!ctrl) return [];
+        return Array.from((root || document).querySelectorAll(`#${CSS.escape(ctrl)}, [data-tab-panel="${CSS.escape(ctrl)}"]`));
+    }
+
+    function activateTab(tab, { focus = false, emit = true } = {}) {
+        if (!tab) return;
+        const list = tab.closest('[role="tablist"], .tabs-nav, [data-tabs]');
+        const root = list ? (list.closest('[data-tabs-root]') || document) : document;
+        const tabs = list ? Array.from(list.querySelectorAll('[role="tab"], .tab-btn, [data-tab]')) : [tab];
+
+        tabs.forEach(t => {
+            const selected = t === tab;
+            t.setAttribute('aria-selected', selected ? 'true' : 'false');
+            t.setAttribute('tabindex', selected ? '0' : '-1');
+            t.classList.toggle('is-active', selected);
+            getTabPanels(t, root).forEach(p => {
+                p.hidden = !selected;
+                p.classList.toggle('hidden', !selected);
+                p.setAttribute('aria-hidden', selected ? 'false' : 'true');
+            });
+        });
+
+        if (focus) tab.focus();
+        try { tab.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' }); } catch (_) {}
+        if (emit) tab.dispatchEvent(new CustomEvent('ui:tabchange', { bubbles: true, detail: { tab, id: tab.dataset.tab || tab.getAttribute('aria-controls') } }));
+    }
+
+    function initTabs(scope = document) {
+        const rootScope = scope || document;
+        const explicit = Array.from(rootScope.querySelectorAll('[data-tabs="auto"], [data-ui-tabs="auto"]'));
+        const roots = explicit.length ? explicit : Array.from(rootScope.querySelectorAll('[data-tabs="auto"]'));
+        roots.forEach(list => {
+            if (list.dataset.tabsReady === '1') return;
+            list.dataset.tabsReady = '1';
+            const tabs = Array.from(list.querySelectorAll('[role="tab"], .tab-btn, [data-tab]'));
+            if (!tabs.length) return;
+
+            tabs.forEach((tab, i) => {
+                if (!tab.hasAttribute('role')) tab.setAttribute('role', 'tab');
+                if (!tab.hasAttribute('tabindex')) tab.setAttribute('tabindex', i === 0 ? '0' : '-1');
+                tab.addEventListener('click', () => activateTab(tab));
+                tab.addEventListener('keydown', (e) => {
+                    const idx = tabs.indexOf(tab);
+                    let next = null;
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = tabs[(idx + 1) % tabs.length];
+                    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = tabs[(idx - 1 + tabs.length) % tabs.length];
+                    if (e.key === 'Home') next = tabs[0];
+                    if (e.key === 'End') next = tabs[tabs.length - 1];
+                    if (next) { e.preventDefault(); activateTab(next, { focus: true }); }
+                });
+            });
+
+            const selected = tabs.find(t => t.getAttribute('aria-selected') === 'true') || tabs[0];
+            activateTab(selected, { emit: false });
+        });
+    }
+
     // API pública
     window.UI = {
         escapeHTML, escapeAttr, refreshIcons, notify, toastHost,
         normalizeTrafficLight, deadlineState, reviewDeadline, statusBadge,
-        initials, formatDate, formatDateTime, expedientCode,
-        emptyState, setLoading, session
+        initials, formatDate, formatDateTime, expedientCode, expedienteCode,
+        currentStage, STAGE_CODES,
+        emptyState, setLoading, session,
+        initTabs, activateTab, focusFirst
     };
 
-    // Inicialización: iconos al cargar y tras cualquier render dinámico.
-    document.addEventListener('DOMContentLoaded', refreshIcons);
+    // Inicialización: iconos y pestañas opt-in al cargar.
+    document.addEventListener('DOMContentLoaded', () => {
+        refreshIcons();
+        initTabs(document);
+    });
 })(window);

@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 async function loadOverview() {
     try {
-        const data = await api.get('/reports/overview');
+        const data = await (window.services?.reports?.overview() || api.get('/reports/overview'));
         if (data.error || data.isOffline) throw new Error(data.error || 'No se pudo conectar con la API de métricas.');
 
         const byStatus = data.by_status || {};
@@ -34,7 +34,7 @@ async function loadRecentTheses() {
     if (!container) return;
 
     try {
-        const data = await api.get('/theses/');
+        const data = await (window.services?.reports?.theses() || api.get('/theses/'));
         if (data.error) throw new Error(data.error);
         if (!Array.isArray(data)) throw new Error('Formato de respuesta inválido de la API.');
 

@@ -59,6 +59,14 @@ include '../includes/sidebar.php';
 </div>
 
 <?php include '../includes/footer.php'; ?>
+<script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
+<script src="../js/services/documentService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/stageService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/stageService.js') ?: 1; ?>"></script>
+<script src="../js/services/thesisService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/thesisService.js') ?: 1; ?>"></script>
+<script src="../js/services/userService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/juryService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/reportService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/notificationService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
 <script>
@@ -71,6 +79,10 @@ include '../includes/sidebar.php';
 
         async function cargar() {
             if (!thesisId) return;
+            // Esc obligatorio antes de interpolar datos del backend en innerHTML.
+            const esc = (v) => (window.UI && typeof window.UI.escapeHTML === 'function')
+                ? window.UI.escapeHTML(String(v ?? ''))
+                : String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
             try {
                 const thesis = await window.api.get('/theses/' + thesisId);
                 if (thesis && thesis.error) throw new Error(thesis.error);
@@ -81,19 +93,19 @@ include '../includes/sidebar.php';
                     listaEl.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Sin documentos adjuntos en este expediente.</p>';
                 } else {
                     const token = await window.getApiToken();
-                    const auth = token ? { Authorization: 'Bearer ' + token } : {};
                     listaEl.innerHTML = docs.map(function (d) {
                         const ext = ((d.extension || (d.file_name || '').split('.').pop() || 'pdf')).toLowerCase();
                         const icon = { pdf: '📕', doc: '📘', docx: '📘', zip: '🗂️' }[ext] || '📄';
-                        const fileUrl = '../proxy.php?path=/api/documents/file/' + d.id + (token ? '&download=0' : '');
-                        const downUrl = '../proxy.php?path=/api/documents/file/' + d.id + '?download=1';
+                        const safeId = encodeURIComponent(String(d.id ?? ''));
+                        const fileUrl = '../proxy.php?path=/api/documents/file/' + safeId + (token ? '&download=0' : '');
+                        const downUrl = '../proxy.php?path=/api/documents/file/' + safeId + '?download=1';
                         return `
                         <div class="list-item">
                             <div class="min-w-0 flex items-center gap-3">
                                 <span class="text-lg">${icon}</span>
                                 <div class="min-w-0">
-                                    <p class="text-xs font-semibold text-slate-700 truncate" title="${window.UI ? window.UI.escapeHTML(d.file_name || '') : (d.file_name || '')}">${d.file_name || 'Documento'}</p>
-                                    <p class="text-[10px] text-slate-400">${d.type || 'Documento'} · ${ext.toUpperCase()}</p>
+                                    <p class="text-xs font-semibold text-slate-700 truncate" title="${esc(d.file_name || '')}">${esc(d.file_name || 'Documento')}</p>
+                                    <p class="text-[10px] text-slate-400">${esc(d.type || 'Documento')} · ${esc(ext.toUpperCase())}</p>
                                 </div>
                             </div>
                             <div class="flex items-center gap-2 shrink-0">
@@ -111,7 +123,7 @@ include '../includes/sidebar.php';
                 estadoEl.style.display = 'none';
                 contenidoEl.style.display = 'block';
             } catch (e) {
-                estadoEl.innerHTML = '<p class="text-red-600">No se pudieron cargar los documentos: ' + (e.message || 'error') + '</p>';
+                estadoEl.innerHTML = '<p class="text-red-600">No se pudieron cargar los documentos: ' + esc(e.message || 'error') + '</p>';
             }
         }
 

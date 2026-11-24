@@ -17,7 +17,7 @@ include '../includes/header.php';
                             <label class="form-label">Rango de fechas</label>
                             <div style="display:flex; gap:var(--space-2);"><input type="date" class="form-input"><input type="date" class="form-input"></div>
                         </div>
-                        <button class="btn btn-primary" style="width:100%;">Generar PDF</button>
+                        <button class="btn btn-primary" style="width:100%;" data-report="expedientes">Generar PDF</button>
                     </div>
 
                     <div class="card" style="padding:var(--space-6);">
@@ -29,7 +29,7 @@ include '../includes/header.php';
                                 <option>2026-I</option><option>2025-II</option><option>2025-I</option>
                             </select>
                         </div>
-                        <button class="btn btn-primary" style="width:100%;">Generar PDF</button>
+                        <button class="btn btn-primary" style="width:100%;" data-report="estadisticas">Generar PDF</button>
                     </div>
 
                     <div class="card" style="padding:var(--space-6);">
@@ -41,7 +41,7 @@ include '../includes/header.php';
                                 <option>Todos</option><option>Vencidos</option><option>Próximos a vencer</option><option>Dentro de plazo</option>
                             </select>
                         </div>
-                        <button class="btn btn-primary" style="width:100%;">Generar PDF</button>
+                        <button class="btn btn-primary" style="width:100%;" data-report="plazos">Generar PDF</button>
                     </div>
 
                     <div class="card" style="padding:var(--space-6);">
@@ -53,13 +53,21 @@ include '../includes/header.php';
                                 <option>Todos los usuarios</option><option>Administradores</option><option>Secretaría</option>
                             </select>
                         </div>
-                        <button class="btn btn-primary" style="width:100%;">Generar PDF</button>
+                        <button class="btn btn-primary" style="width:100%;" data-report="auditoria">Generar PDF</button>
                     </div>
                 </div>
             </div>
         
 <?php include '../includes/footer.php'; ?>
+<script src="../js/config.js"></script>
 <script src="../js/api.js"></script>
+<script src="../js/services/documentService.js"></script>
+<script src="../js/services/stageService.js"></script>
+<script src="../js/services/thesisService.js"></script>
+<script src="../js/services/userService.js"></script>
+<script src="../js/services/juryService.js"></script>
+<script src="../js/services/reportService.js"></script>
+<script src="../js/services/notificationService.js"></script>
 <script src="../js/auth.js"></script>
 <script src="reportes.js"></script>
 

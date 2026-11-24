@@ -1,122 +1,56 @@
-
 /**
- * Módulo de Reportes Institucionales UNHEVAL — versión real
- * Genera PDFs con jsPDF usando datos de la API Flask (PostgreSQL).
+ * Módulo de Reportes Institucionales UNHEVAL.
+ * Los PDF se generan en el backend (/api/reports/pdf/<tipo>) con datos reales
+ * de PostgreSQL. Antes se invocaba un jsPDF que nunca se cargaba.
  */
 document.addEventListener('DOMContentLoaded', () => {
     if (typeof checkSession === 'function') checkSession();
 
-    const reportCards = document.querySelectorAll('.card');
-    reportCards.forEach((card, index) => {
-        const btn = card.querySelector('button');
-        if (!btn) return;
+    // Orden de las tarjetas (compatible con el HTML actual).
+    const tipos = ['expedientes', 'estadisticas', 'plazos', 'auditoria'];
 
+    document.querySelectorAll('.card button').forEach((btn, index) => {
         btn.addEventListener('click', async () => {
+            const tipo = btn.dataset.report || tipos[index];
+            if (!tipo) return;
+
+            const original = btn.textContent;
             btn.disabled = true;
-            btn.textContent = 'Obteniendo datos de la API...';
+            btn.textContent = 'Generando PDF…';
 
             try {
-                let data = null;
-                let reportType = "Reporte";
-                let columns = [];
-
-                if (index === 0) {
-                    reportType = "Expedientes de Tesis";
-                    data = await api.get('/theses/');
-                    columns = ['ID', 'Título', 'Tesista', 'Estado', 'Fecha'];
-                } else if (index === 1) {
-                    reportType = "Estadísticas de Evaluaciones";
-                    data = await api.get('/reports/evaluations');
-                } else if (index === 2) {
-                    reportType = "Control de Plazos Normativos";
-                    data = await api.get('/reports/traffic-light');
-                    columns = ['ID', 'Título', 'Tesista', 'Estado', 'Semáforo'];
-                } else if (index === 3) {
-                    reportType = "Auditoría de Sistema";
-                    data = await api.get('/reports/audit-logs');
-                    columns = ['Fecha', 'Usuario', 'Acción', 'Entidad', 'IP'];
+                const blob = await window.api.getBlob(`/reports/pdf/${encodeURIComponent(tipo)}`);
+                if (!(blob instanceof Blob)) {
+                    throw new Error('Respuesta inesperada del servidor.');
                 }
-
-                if (!data || data.error || data.isOffline) {
-                    throw new Error(data?.error || 'No se pudo conectar con la API de reportes.');
+                const fecha = new Date().toISOString().slice(0, 10);
+                downloadBlob(blob, `reporte_${tipo}_${fecha}.pdf`);
+                if (window.UI && typeof window.UI.notify === 'function') {
+                    window.UI.notify('Reporte PDF generado correctamente.', 'success');
                 }
-
-                generatePdf(reportType, data, columns);
-
             } catch (err) {
                 console.error('Error al generar reporte:', err);
-                alert('⚠️ No se pudo generar el reporte: ' + (err.message || 'servidor no disponible'));
+                const msg = (err && (err.message || err.error)) || 'servidor no disponible';
+                if (window.UI && typeof window.UI.notify === 'function') {
+                    window.UI.notify(`No se pudo generar el reporte: ${msg}`, 'error');
+                } else {
+                    alert(`No se pudo generar el reporte: ${msg}`);
+                }
             } finally {
                 btn.disabled = false;
-                btn.textContent = 'Generar PDF';
+                btn.textContent = original || 'Generar PDF';
             }
         });
     });
 });
 
-/**
- * Genera un PDF con los datos reales obtenidos de la API.
- */
-function generatePdf(reportType, data, columns) {
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-    const dateStr = new Date().toLocaleString('es-PE');
-    const user = (typeof getStoredSession === 'function') ? (getStoredSession() || {}) : {};
-
-    doc.setFontSize(16);
-    doc.text('UNHEVAL - Sistema de Tesis', 14, 15);
-    doc.setFontSize(11);
-    doc.text(`Reporte: ${reportType}`, 14, 23);
-    doc.setFontSize(8);
-    doc.text(`Generado: ${dateStr} · Usuario: ${user.name || user.email || 'N/A'}`, 14, 29);
-    doc.line(14, 33, 196, 33);
-
-    const startY = 40;
-
-    if (Array.isArray(data) && columns && columns.length) {
-        const rows = data.map(item => {
-            if (reportType === 'Auditoría de Sistema') {
-                return [item.timestamp, item.user, item.action, `${item.entity_type || ''} #${item.entity_id ?? ''}`, item.ip_address || 'Local'];
-            }
-            if (reportType === 'Control de Plazos Normativos') {
-                const tl = item.traffic_light && typeof item.traffic_light === 'object'
-                    ? (item.traffic_light.badge || item.traffic_light.color)
-                    : (item.traffic_light || '—');
-                return [String(item.id), String(item.title || '').substring(0, 50), item.author || 'N/A', item.status || '', String(tl)];
-            }
-            // Expedientes de tesis (listado general)
-            return [
-                String(item.id),
-                String(item.title || '').substring(0, 50),
-                item.author || 'N/A',
-                item.status || '',
-                item.submission_date || ''
-            ];
-        });
-        doc.setFontSize(8);
-        if (doc.autoTable) {
-            doc.autoTable({ head: [columns], body: rows, startY: startY, styles: { fontSize: 7 } });
-        } else {
-            rows.forEach((r, i) => doc.text(r.join(' | '), 14, startY + i * 5));
-        }
-    } else if (data && typeof data === 'object') {
-        doc.setFontSize(10);
-        let y = startY;
-        Object.entries(data).forEach(([k, v]) => {
-            if (typeof v === 'object' && v !== null) {
-                doc.setFont(undefined, 'bold');
-                doc.text(`${k}:`, 14, y); y += 6;
-                doc.setFont(undefined, 'normal');
-                Object.entries(v).forEach(([k2, v2]) => {
-                    doc.text(`   ${k2}: ${v2}`, 20, y); y += 5;
-                });
-            } else {
-                doc.text(`${k}: ${v}`, 14, y); y += 5;
-            }
-        });
-    } else {
-        doc.text('Sin datos disponibles.', 14, startY);
-    }
-
-    doc.save(`Reporte_${reportType.replace(/\s+/g, '_')}_${Date.now()}.pdf`);
+function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
 }

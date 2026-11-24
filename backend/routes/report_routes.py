@@ -145,6 +145,90 @@ def get_audit_logs():
 
 
 # =========================================================================
+# EXPORTACIÓN PDF (generación local, sin dependencias externas)
+# =========================================================================
+
+@report_bp.route('/pdf/<string:report_type>', methods=['GET'])
+@role_required(ROLE_ADMIN, ROLE_SECRETARIA)
+def export_pdf(report_type):
+    """Genera un PDF institucional con datos reales (expedientes/estadísticas/
+    plazos/auditoría). Sustituye al jsPDF que no estaba cargado en el frontend.
+    """
+    from flask import Response
+    from datetime import datetime
+    from backend.services.pdf_service import build_pdf
+    from backend.models.audit_log import AuditLog
+    from backend.utils.decorators import get_request_role
+
+    tipo = (report_type or '').strip().lower()
+    lines = []
+
+    if tipo == 'expedientes':
+        titulo = 'Reporte de Expedientes de Tesis'
+        lines.append(f"{'ID':<6}{'ESTADO':<14}{'FECHA':<12}TITULO")
+        lines.append('-' * 90)
+        for t in Thesis.query.order_by(Thesis.id).all():
+            fecha = t.submission_date.strftime('%Y-%m-%d') if t.submission_date else '-'
+            lines.append(f"{t.id:<6}{(t.status or '-'):<14}{fecha:<12}{(t.title or '')[:55]}")
+
+    elif tipo == 'estadisticas':
+        titulo = 'Reporte Estadistico de Evaluaciones'
+        evaluations = Evaluation.query.all()
+        lines.append(f"Total de evaluaciones: {len(evaluations)}")
+        for estado in ('PENDIENTE', 'EN_CURSO', 'APROBADO', 'OBSERVADO', 'RECHAZADO'):
+            lines.append(f"  {estado:<12}: {sum(1 for e in evaluations if e.status == estado)}")
+        lines.append('')
+        lines.append(f"Total de tesis: {Thesis.query.count()}")
+        lines.append(f"Total de estudiantes: {Student.query.count()}")
+        lines.append(f"Total de docentes: {Teacher.query.count()}")
+
+    elif tipo == 'plazos':
+        titulo = 'Reporte de Control de Plazos Normativos'
+        lines.append(f"{'ID':<6}{'ESTADO':<14}{'SEMAFORO':<12}TITULO")
+        lines.append('-' * 90)
+        for t in Thesis.query.filter(Thesis.status.in_(['EN_REVISION', 'REGISTRADO'])).all():
+            light = '-'
+            for jury in t.juries:
+                ev = (jury.evaluations or [None])[0]
+                if ev and ev.due_date:
+                    info = BusinessDaysService.get_traffic_light_status(ev.due_date.date())
+                    if isinstance(info, dict):
+                        light = info.get('badge') or info.get('color') or info.get('label') or str(info)
+                    else:
+                        light = str(info)
+                    break
+            lines.append(f"{t.id:<6}{(t.status or '-'):<14}{str(light):<12}{(t.title or '')[:50]}")
+
+    elif tipo == 'auditoria':
+        if get_request_role() != ROLE_ADMIN:
+            return jsonify({"error": "El reporte de auditoría es exclusivo del administrador"}), 403
+        titulo = 'Reporte de Auditoria del Sistema'
+        lines.append(f"{'FECHA':<18}{'USUARIO':<26}{'ACCION'}")
+        lines.append('-' * 90)
+        for log in AuditLog.query.order_by(AuditLog.timestamp.desc()).limit(200).all():
+            fecha = log.timestamp.strftime('%d/%m/%Y %H:%M') if log.timestamp else '-'
+            user = 'Sistema'
+            if log.user_id:
+                u = User.query.get(log.user_id)
+                if u:
+                    user = u.email
+            lines.append(f"{fecha:<18}{user[:24]:<26}{(log.action or '')[:45]}")
+
+    else:
+        return jsonify({
+            "error": "Tipo de reporte no válido. Use: expedientes, estadisticas, plazos o auditoria"
+        }), 400
+
+    payload = build_pdf(titulo, lines, 'Universidad Nacional Hermilio Valdizan - UNHEVAL')
+    filename = f"reporte_{tipo}_{datetime.utcnow().strftime('%Y%m%d')}.pdf"
+    return Response(
+        payload,
+        mimetype='application/pdf',
+        headers={'Content-Disposition': f'attachment; filename="{filename}"'},
+    )
+
+
+# =========================================================================
 # REPORTES Y EXPORTACIÓN POSGRADO PSICOLOGÍA (.MD / CSV / JSON)
 # Cumple con la Sección 4 del Manual de Procedimientos
 # =========================================================================
@@ -262,7 +346,7 @@ def _compute_posgrado_stats():
 
 
 @report_bp.route('/posgrado-kpis', methods=['GET'])
-@token_required
+@role_required(ROLE_ADMIN, ROLE_SECRETARIA)
 def get_posgrado_kpis():
     """Retorna las métricas JSON de posgrado psicología (Pestaña 6)."""
     stats = _compute_posgrado_stats()
@@ -270,7 +354,7 @@ def get_posgrado_kpis():
 
 
 @report_bp.route('/posgrado-markdown', methods=['GET'])
-@token_required
+@role_required(ROLE_ADMIN, ROLE_SECRETARIA)
 def export_posgrado_markdown():
     """
     Exporta el informe de estado del sistema en formato Markdown (.md).
@@ -316,7 +400,7 @@ def export_posgrado_markdown():
 
 ## 4. Distribución por Líneas de Investigación en Psicología
 - **Psicología Clínica y de la Salud:** {lp.get('Psicología Clínica y de la Salud', 0)}%
-- **Psicología Educativa y Desarrollo Humanidad:** {lp.get('Psicología Educativa y Desarrollo Humano', 0)}%
+- **Psicología Educativa y Desarrollo Humano:** {lp.get('Psicología Educativa y Desarrollo Humano', 0)}%
 - **Psicología Social, Comunitaria y Organizacional:** {lp.get('Psicología Social, Comunitaria y Organizacional', 0)}%
 - **Neurociencias y Psicología Cognitiva:** {lp.get('Neurociencias y Psicología Cognitiva', 0)}%
 """
@@ -329,7 +413,7 @@ def export_posgrado_markdown():
     )
 
 @report_bp.route('/posgrado-csv', methods=['GET'])
-@token_required
+@role_required(ROLE_ADMIN, ROLE_SECRETARIA)
 def export_posgrado_csv():
     """Exporta el resumen en formato CSV para hojas de cálculo."""
     import io

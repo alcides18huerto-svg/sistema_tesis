@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $page_title  = "Modelos de IA y Estructuras de Tesis";
 $module_name = "Administración de Inteligencia Artificial";
 
@@ -60,7 +60,7 @@ include '../includes/sidebar.php';
                 </div>
 
                 <div class="card p-4 border border-slate-200 bg-white shadow-sm flex items-center gap-3.5">
-                    <div class="h-12 w-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <div class="h-12 w-12 rounded-xl bg-[#f0fdf4] text-[#14532d] flex items-center justify-center shrink-0">
                         <i data-lucide="database" class="w-6 h-6"></i>
                     </div>
                     <div class="min-w-0">
@@ -84,24 +84,24 @@ include '../includes/sidebar.php';
 
             <!-- Navegación por pestañas (centrada y adaptable) -->
             <div class="border-b border-slate-200">
-                <nav class="tabs-nav" role="tablist" aria-label="Pestañas de IA">
-                    <button type="button" role="tab" aria-selected="true" onclick="switchTab('structuresTab')" id="tabBtnStructures"
-                            class="tab-btn text-xs sm:text-sm font-bold border-b-2 border-indigo-600 text-indigo-600">
+                <nav class="tabs-nav" role="tablist" aria-label="Pestañas de IA" data-tabs="auto">
+                    <button type="button" role="tab" aria-selected="true" aria-controls="structuresTab" id="tabBtnStructures"
+                            class="tab-btn" data-tab="structuresTab">
                         <i data-lucide="file-up" class="w-4 h-4 shrink-0"></i>
-                        <span class="truncate">Subir Estructuras de Tesis</span>
-                        <span class="badge badge-neutral text-[10px] shrink-0" id="tabBadgeStructures">0</span>
+                        <span>Subir Estructuras de Tesis</span>
+                        <span class="badge badge-neutral text-[10px]" id="tabBadgeStructures">0</span>
                     </button>
 
-                    <button type="button" role="tab" aria-selected="false" onclick="switchTab('trainingTab')" id="tabBtnTraining"
-                            class="tab-btn text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+                    <button type="button" role="tab" aria-selected="false" aria-controls="trainingTab" id="tabBtnTraining"
+                            class="tab-btn" data-tab="trainingTab" tabindex="-1">
                         <i data-lucide="brain-circuit" class="w-4 h-4 shrink-0"></i>
-                        <span class="truncate">Entrenar por Modelos</span>
+                        <span>Entrenar por Modelos</span>
                     </button>
 
-                    <button type="button" role="tab" aria-selected="false" onclick="switchTab('simulatorTab')" id="tabBtnSimulator"
-                            class="tab-btn text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+                    <button type="button" role="tab" aria-selected="false" aria-controls="simulatorTab" id="tabBtnSimulator"
+                            class="tab-btn" data-tab="simulatorTab" tabindex="-1">
                         <i data-lucide="gauge" class="w-4 h-4 shrink-0"></i>
-                        <span class="truncate">Simulador Predictivo</span>
+                        <span>Simulador Predictivo</span>
                     </button>
                 </nav>
             </div>
@@ -109,7 +109,7 @@ include '../includes/sidebar.php';
             <!-- ============================================================== -->
             <!-- PESTAÑA 1: SUBIR ESTRUCTURAS DE TESIS (CORPUS NLP)             -->
             <!-- ============================================================== -->
-            <div id="structuresTab" class="tab-pane space-y-6">
+            <div id="structuresTab" class="tab-panel space-y-6" role="tabpanel" aria-labelledby="tabBtnStructures">
                 <!-- Tarjeta explicativa y subida -->
                 <div class="card p-6 bg-white border border-slate-200 shadow-sm space-y-5">
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
@@ -207,7 +207,7 @@ include '../includes/sidebar.php';
             <!-- ============================================================== -->
             <!-- PESTAÑA 2: ENTRENAR POR MODELOS (RANDOM FOREST)                -->
             <!-- ============================================================== -->
-            <div id="trainingTab" class="tab-pane hidden space-y-6">
+            <div id="trainingTab" class="tab-panel space-y-6" role="tabpanel" aria-labelledby="tabBtnTraining" hidden>
 
                 <!-- Métodos de entrenamiento -->
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -215,7 +215,7 @@ include '../includes/sidebar.php';
                     <!-- Modalidad 1: Entrenar con Histórico de la Base de Datos -->
                     <div class="card p-6 bg-white border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
                         <div class="space-y-3">
-                            <div class="h-10 w-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center font-bold">
+                            <div class="h-10 w-10 rounded-xl bg-[#bbf7d0] text-[#14532d] flex items-center justify-center font-bold">
                                 <i data-lucide="server" class="w-5 h-5"></i>
                             </div>
                             <h3 class="text-base font-bold text-slate-900">Entrenamiento con Histórico del Sistema</h3>
@@ -223,10 +223,10 @@ include '../includes/sidebar.php';
                                 Utiliza los dictámenes registrados (APROBADO, OBSERVADO, RECHAZADO) junto con el número de observaciones y días transcurridos de las evaluaciones reales en la base de datos PostgreSQL de la UNHEVAL.
                             </p>
 
-                            <div class="bg-blue-50/60 border border-blue-200 rounded-xl p-3.5 space-y-2">
+                            <div class="bg-[#f0fdf4]/60 border border-[#bbf7d0] rounded-xl p-3.5 space-y-2">
                                 <div class="flex items-center justify-between text-xs">
                                     <span class="text-slate-600 font-semibold">Tesis con dictamen disponibles:</span>
-                                    <span class="font-bold text-blue-700" id="histTesisCount">0</span>
+                                    <span class="font-bold text-[#166534]" id="histTesisCount">0</span>
                                 </div>
                                 <div class="flex items-center justify-between text-xs">
                                     <span class="text-slate-600 font-semibold">Mínimo normativo para entrenar:</span>
@@ -330,7 +330,7 @@ include '../includes/sidebar.php';
             <!-- ============================================================== -->
             <!-- PESTAÑA 3: SIMULADOR DE PREDICCIÓN                             -->
             <!-- ============================================================== -->
-            <div id="simulatorTab" class="tab-pane hidden space-y-6">
+            <div id="simulatorTab" class="tab-panel space-y-6" role="tabpanel" aria-labelledby="tabBtnSimulator" hidden>
                 <div class="card p-6 bg-white border border-slate-200 shadow-sm space-y-6">
                     <div class="border-b border-slate-100 pb-3">
                         <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -418,6 +418,14 @@ include '../includes/sidebar.php';
 </div>
 
 <?php include '../includes/footer.php'; ?>
+<script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
+<script src="../js/services/documentService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/stageService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/stageService.js') ?: 1; ?>"></script>
+<script src="../js/services/thesisService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/thesisService.js') ?: 1; ?>"></script>
+<script src="../js/services/userService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/juryService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/reportService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/services/notificationService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/ui.js?v=<?php echo @filemtime(__DIR__ . '/../js/ui.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>

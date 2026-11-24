@@ -26,6 +26,7 @@ from backend.services.text_extraction import (
 )
 from backend.services.document_service import DocumentService, UPLOAD_FOLDER
 from backend.services.audit_service import AuditService
+from backend.services import llm_service
 from backend.models.thesis import Thesis
 from backend.models.dictamen import Dictamen
 from backend.models.jury import Jury
@@ -244,41 +245,14 @@ def _prediction_report(thesis) -> dict:
     return predict_approval_probability(num_obs, days, area_id=1)
 
 
-@ai_bp.route('/review/<int:thesis_id>', methods=['POST'])
-@token_required
-def review_thesis(thesis_id):
+def _local_review(thesis, stage='BORRADOR') -> dict:
+    """Análisis local de la tesis: extracción, estructura, palabras clave,
+    similitud con el corpus y predicción. Compartido por la revisión local
+    y por la revisión con el asistente IA externo.
+
+    `stage` ajusta el análisis al momento del procedimiento (PROYECTO,
+    BORRADOR o SUSTENTACION).
     """
-    Revisión completa de una tesis: estructura académica, palabras clave,
-    similitud con otras tesis y predicción de aprobación.
-
-    Adaptada por etapa (?stage=PROYECTO|BORRADOR|SUSTENTACION):
-    - PROYECTO: evalúa estructura del plan y matriz de consistencia.
-    - BORRADOR: evalúa tesis completa, resultados y similitud.
-    - SUSTENTACION: sugiere preguntas clave de defensa.
-
-    Pensada como sugerencia para el jurado/docente: no bloquea ni registra
-    cambios sobre la evaluación.
-    """
-    user, role = get_request_user(), get_request_role()
-    stage = request.args.get('stage')
-    if not stage:
-        body = request.get_json(silent=True)
-        if isinstance(body, dict):
-            stage = body.get('stage', 'BORRADOR')
-        else:
-            stage = 'BORRADOR'
-    if isinstance(stage, str):
-        stage = stage.strip().upper()
-    if stage not in ('PROYECTO', 'BORRADOR', 'SUSTENTACION'):
-        stage = 'BORRADOR'
-
-    thesis = db_get_thesis(thesis_id)
-    if not thesis:
-        return jsonify({"error": "Tesis no encontrada"}), 404
-
-    if not can_access_thesis_id(user, role, thesis_id):
-        return jsonify({"error": "No tiene permiso para revisar esta tesis"}), 403
-
     warnings = []
     doc = _pick_analysis_document(thesis)
     extraction = {"text": "", "characters": 0, "method": "none", "warning": None}
@@ -310,7 +284,7 @@ def review_thesis(thesis_id):
     similarity = _similarity_report(thesis, analysis_text)
     prediction = _prediction_report(thesis)
 
-    # Ajuste din?mico: la probabilidad debe reflejar se?ales reales del an?lisis
+    # Ajuste dinámico: la probabilidad debe reflejar señales reales del análisis
     # (estructura, similitud, disponibilidad de texto), no solo el modelo base.
     try:
         base_prob = float(prediction.get("probability_approval", 0) or 0)
@@ -372,11 +346,10 @@ def review_thesis(thesis_id):
             ]
             stage_analysis["suggested_questions"] = [q for q in stage_analysis["suggested_questions"] if q]
 
-    return jsonify({
-        "thesis_id": thesis.id,
-        "title": thesis.title,
-        "stage": stage,
+    return {
         "document": document_info,
+        "text": text,
+        "has_text": has_text,
         "extraction": {
             "characters": extraction.get("characters", 0),
             "method": extraction.get("method", "none"),
@@ -388,6 +361,223 @@ def review_thesis(thesis_id):
         "prediction": prediction,
         "stage_analysis": stage_analysis,
         "warnings": warnings,
+    }
+
+
+def _thesis_metadata(thesis) -> str:
+    """Línea de contexto del expediente para el prompt del asistente."""
+    try:
+        author = thesis.author
+        author_name = (f"{author.user.first_name} {author.user.last_name}"
+                       if author and author.user else "No registrado")
+    except Exception:  # noqa: BLE001
+        author_name = "No registrado"
+
+    bits = [
+        f"Autor: {author_name}",
+        f"Estado: {getattr(thesis, 'status', None) or 'N/D'}",
+        f"Etapa: {getattr(thesis, 'stage', None) or 'N/D'}",
+        f"Línea de investigación: {getattr(thesis, 'research_line', None) or 'N/D'}",
+        f"Código de expediente: {getattr(thesis, 'expediente_code', None) or 'N/D'}",
+    ]
+    if getattr(thesis, 'submission_date', None):
+        bits.append(f"Fecha de ingreso: {thesis.submission_date.strftime('%Y-%m-%d')}")
+    return "; ".join(bits)
+
+
+@ai_bp.route('/review/<int:thesis_id>', methods=['POST'])
+@token_required
+def review_thesis(thesis_id):
+    """
+    Revisión completa de una tesis: estructura académica, palabras clave,
+    similitud con otras tesis y predicción de aprobación.
+
+    Adaptada por etapa (?stage=PROYECTO|BORRADOR|SUSTENTACION):
+    - PROYECTO: evalúa estructura del plan y matriz de consistencia.
+    - BORRADOR: evalúa tesis completa, resultados y similitud.
+    - SUSTENTACION: sugiere preguntas clave de defensa.
+
+    Pensada como sugerencia para el jurado/docente: no bloquea ni registra
+    cambios sobre la evaluación.
+    """
+    user, role = get_request_user(), get_request_role()
+
+    stage = request.args.get('stage')
+    if not stage:
+        body = request.get_json(silent=True)
+        if isinstance(body, dict):
+            stage = body.get('stage', 'BORRADOR')
+        else:
+            stage = 'BORRADOR'
+    if isinstance(stage, str):
+        stage = stage.strip().upper()
+    if stage not in ('PROYECTO', 'BORRADOR', 'SUSTENTACION'):
+        stage = 'BORRADOR'
+
+    thesis = db_get_thesis(thesis_id)
+    if not thesis:
+        return jsonify({"error": "Tesis no encontrada"}), 404
+
+    if not can_access_thesis_id(user, role, thesis_id):
+        return jsonify({"error": "No tiene permiso para revisar esta tesis"}), 403
+
+    local = _local_review(thesis, stage)
+
+    return jsonify({
+        "thesis_id": thesis.id,
+        "title": thesis.title,
+        "stage": stage,
+        "document": local["document"],
+        "extraction": local["extraction"],
+        "structure": local["structure"],
+        "keywords": local["keywords"],
+        "similarity": local["similarity"],
+        "prediction": local["prediction"],
+        "stage_analysis": local.get("stage_analysis"),
+        "warnings": local["warnings"],
+        "generated_at": datetime.utcnow().isoformat(timespec='seconds'),
+    }), 200
+
+
+# =====================================================================
+# Asistente externo (LLM OpenAI-compatible): configuración y revisión
+# =====================================================================
+
+@ai_bp.route('/llm/config', methods=['GET'])
+@role_required('ADMINISTRADOR')
+def get_llm_config():
+    """Configuración de conexión del asistente IA (key solo enmascarada)."""
+    return jsonify(llm_service.get_public_config()), 200
+
+
+@ai_bp.route('/llm/config', methods=['PUT'])
+@role_required('ADMINISTRADOR')
+def update_llm_config():
+    """
+    Guarda la conexión con el proveedor IA compatible con OpenAI.
+    Body: { base_url, model, api_key?, enabled }
+    Si api_key viene vacío, se conserva la clave ya guardada.
+    """
+    data = request.get_json(silent=True) or {}
+    base_url = (data.get('base_url') or '').strip()
+    model_name = (data.get('model') or '').strip()
+    api_key = (data.get('api_key') or '').strip()
+    enabled = bool(data.get('enabled', False))
+
+    if not base_url.startswith(('http://', 'https://')):
+        return jsonify({"error": "La URL base debe comenzar con http:// o https://"}), 400
+    if len(base_url) > 255:
+        return jsonify({"error": "La URL base no puede superar 255 caracteres."}), 400
+    if not model_name or len(model_name) > 120:
+        return jsonify({"error": "Indique un modelo válido (máx. 120 caracteres)."}), 400
+    if api_key and not (6 <= len(api_key) <= 500):
+        return jsonify({"error": "La API key debe tener entre 6 y 500 caracteres."}), 400
+
+    current = llm_service.get_public_config()
+    if enabled and not api_key and not current.get('api_key_set'):
+        return jsonify({"error": "Debe registrar una API key antes de habilitar el asistente."}), 400
+
+    user = get_request_user()
+    config = llm_service.save_config(
+        base_url=base_url,
+        model_name=model_name,
+        api_key=api_key,
+        enabled=enabled,
+        updated_by=getattr(user, 'id', None),
+    )
+
+    AuditService.log(
+        f"Conexión del asistente IA actualizada ({config['model']} @ "
+        f"{config['base_url']}, {'activa' if config['enabled'] else 'inactiva'})",
+        entity_type="AI_LLM_CONFIG",
+        entity_id=1,
+    )
+    return jsonify({
+        "message": "Configuración del asistente IA guardada",
+        "config": config,
+    }), 200
+
+
+@ai_bp.route('/llm/test', methods=['POST'])
+@role_required('ADMINISTRADOR')
+def test_llm_connection():
+    """Verifica URL + API key + modelo con una llamada mínima al proveedor."""
+    try:
+        result = llm_service.test_connection()
+    except llm_service.LLMError as exc:
+        AuditService.log(f"Prueba de conexión con el proveedor IA fallida: {exc}",
+                         entity_type="AI_LLM_CONFIG", entity_id=1)
+        return jsonify({"error": str(exc)}), 502
+
+    AuditService.log(
+        f"Conexión con el proveedor IA verificada (modelo {result['model']}, "
+        f"{result['latency_ms']} ms)",
+        entity_type="AI_LLM_CONFIG", entity_id=1,
+    )
+    return jsonify(result), 200
+
+
+@ai_bp.route('/llm-review/<int:thesis_id>', methods=['POST'])
+@token_required
+def llm_review_thesis(thesis_id):
+    """
+    Revisión asistida por IA externa (LLM) + análisis local del sistema.
+
+    Body opcional: { instructions: "instrucciones extra del evaluador" }
+    Devuelve el análisis local completo más el dictamen del asistente.
+    """
+    user, role = get_request_user(), get_request_role()
+
+    thesis = db_get_thesis(thesis_id)
+    if not thesis:
+        return jsonify({"error": "Tesis no encontrada"}), 404
+    if not can_access_thesis_id(user, role, thesis_id):
+        return jsonify({"error": "No tiene permiso para revisar esta tesis"}), 403
+
+    if not llm_service.is_enabled():
+        return jsonify({
+            "error": ("El asistente IA no está configurado. Un administrador "
+                      "debe registrar la API key en el panel.")
+        }), 400
+
+    data = request.get_json(silent=True) or {}
+    instructions = str(data.get('instructions') or '')[:500]
+
+    local = _local_review(thesis)
+    local_report = {k: v for k, v in local.items() if k != 'text'}
+
+    try:
+        llm_result = llm_service.review_with_llm(
+            title=thesis.title or '',
+            metadata=_thesis_metadata(thesis),
+            document_text=local["text"],
+            local_report=local_report,
+            extra_instructions=instructions,
+        )
+    except llm_service.LLMError as exc:
+        return jsonify({
+            "error": str(exc),
+            "local": local_report,
+        }), 502
+
+    AuditService.log(
+        f"Asistente IA revisó la tesis '{(thesis.title or '')[:60]}'",
+        entity_type="THESIS", entity_id=thesis.id,
+    )
+
+    return jsonify({
+        "thesis_id": thesis.id,
+        "title": thesis.title,
+        "document": local["document"],
+        "extraction": local["extraction"],
+        "structure": local["structure"],
+        "keywords": local["keywords"],
+        "similarity": local["similarity"],
+        "prediction": local["prediction"],
+        "warnings": local["warnings"],
+        "assistant": llm_result["review"],
+        "model": llm_result.get("model"),
+        "usage": llm_result.get("usage", {}),
         "generated_at": datetime.utcnow().isoformat(timespec='seconds'),
     }), 200
 

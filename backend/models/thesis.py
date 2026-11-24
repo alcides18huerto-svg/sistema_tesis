@@ -24,6 +24,11 @@ class Thesis(db.Model):
     current_stage = db.Column(db.String(20), default='PROYECTO')
     # Estado de la etapa actual (EN_REVISION, OBSERVADO, APROBADO, RECHAZADO)
     stage_status = db.Column(db.String(20), default='EN_REVISION')
+    # Filtro administrativo de Secretaría (requisitos formales, antes del jurado)
+    formal_review_status = db.Column(db.String(20), default='PENDIENTE')
+    formal_review_note = db.Column(db.Text, nullable=True)
+    formal_review_by = db.Column(db.Integer, nullable=True)
+    formal_review_at = db.Column(db.DateTime, nullable=True)
     # Código Único de Trámite (CUT)
     cut_code = db.Column(db.String(50), nullable=True)
     # Programa de posgrado: 'Maestría en Psicología' o 'Doctorado en Psicología'

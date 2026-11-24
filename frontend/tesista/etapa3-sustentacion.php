@@ -17,7 +17,7 @@ include '../includes/sidebar.php';
 
             <!-- Cabecera del expediente -->
             <section class="card card-pad relative overflow-hidden">
-                <div class="absolute inset-y-0 right-0 w-8 bg-blue-50/60"></div>
+                <div class="absolute inset-y-0 right-0 w-8 bg-[#f0fdf4]/60"></div>
                 <div class="card-body">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div class="min-w-0">
@@ -29,13 +29,13 @@ include '../includes/sidebar.php';
                             <span id="e3StatusBadge" class="badge badge-neutral shrink-0">
                                 <span class="status-dot"></span> Cargando…
                             </span>
-                            <span id="e3ProgressText" class="text-sm font-bold text-blue-600 hidden">0%</span>
+                            <span id="e3ProgressText" class="text-sm font-bold text-[#14532d] hidden">0%</span>
                         </div>
                     </div>
                     <div class="mt-4">
                         <div class="flex items-center justify-between mb-1">
                             <span class="eyebrow text-[10px]">Progreso general del expediente</span>
-                            <span class="text-xs font-bold text-blue-600" id="e3ProgressPct">0%</span>
+                            <span class="text-xs font-bold text-[#14532d]" id="e3ProgressPct">0%</span>
                         </div>
                         <div class="progress h-2"><span id="e3ProgressBar" class="is-primary" style="width:0%"></span></div>
                     </div>
@@ -102,7 +102,7 @@ include '../includes/sidebar.php';
                     <div class="mb-6">
                         <div class="flex items-center justify-between mb-2">
                             <span class="text-[10px] font-bold text-slate-500 uppercase">Avance de pasos</span>
-                            <span class="text-xs font-bold text-blue-600" id="e3StepsPct">0%</span>
+                            <span class="text-xs font-bold text-[#14532d]" id="e3StepsPct">0%</span>
                         </div>
                         <div class="progress h-2"><span id="e3StepsBar" style="width:0%"></span></div>
                     </div>
@@ -249,10 +249,19 @@ include '../includes/sidebar.php';
     </main>
 
     <?php include '../includes/footer.php'; ?>
+    <script src="../js/config.js?v=2026111001"></script>
     <script src="../js/api.js?v=2026111001"></script>
+    <script src="../js/services/documentService.js?v=2026111001"></script>
+    <script src="../js/services/stageService.js?v=2026111001"></script>
+    <script src="../js/services/thesisService.js?v=2026111001"></script>
+<script src="../js/services/userService.js?v=2026111001"></script>
+<script src="../js/services/juryService.js?v=2026111001"></script>
+<script src="../js/services/reportService.js?v=2026111001"></script>
+<script src="../js/services/notificationService.js?v=2026111001"></script>
     <script src="../js/auth.js?v=2026111001"></script>
     <script src="../js/ui.js?v=2026111001"></script>
     <script src="../js/checklist.js?v=2026111001"></script>
+    <script src="../js/stage-documents.js?v=2026111001"></script>
     <script src="etapa3-sustentacion.js?v=2026111001"></script>
     <script>
     document.addEventListener('DOMContentLoaded', () => {

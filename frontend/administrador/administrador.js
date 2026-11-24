@@ -10,9 +10,20 @@
 
 /** Caché de usuarios para el buscador y el filtro por rol. */
 let usersCache = [];
+let usersFiltered = [];
+let usersPage = 1;
 
 /** Caché de logs para el filtrado por rango de fechas. */
 let auditLogsCache = [];
+let auditFiltered = [];
+let auditPage = 1;
+
+/** Caché y página actual del calendario de feriados. */
+let holidaysCache = [];
+let holidaysPage = 1;
+
+/** Página actual de la supervisión global. */
+let supervisionPage = 1;
 
 /** Plantilla de opciones de docente (evita reconsultar la API). */
 let teacherOptionsHtml = '';
@@ -45,6 +56,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // Auditoría
     if (document.getElementById('auditList')) initAuditView();
 
+    // Feriados / días no laborables
+    if (document.getElementById('holidaysTbody')) initFeriadosView();
+
+    // Supervisión global de expedientes
+    if (document.getElementById('supervisionTbody')) initSupervisionView();
+
     setupUserModal();
 });
 
@@ -53,7 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
 /* ===================================================================== */
 
 async function loadOverview() {
-    const data = await api.get('/reports/overview');
+    const data = await (window.services?.reports?.overview() || api.get('/reports/overview'));
 
     if (data && !data.error && !data.isOffline) {
         setText('totalUsersCount', String((data.total_students || 0) + (data.total_teachers || 0)));
@@ -68,7 +85,7 @@ async function loadOverview() {
 }
 
 async function renderRecentLogs(tbody) {
-    const logs = await api.get('/reports/audit-logs');
+    const logs = await (window.services?.reports?.auditLogs() || api.get('/reports/audit-logs'));
 
     if (!Array.isArray(logs)) {
         tbody.innerHTML = rowMessage('No se pudieron cargar los registros.', 'danger', 3);
@@ -80,13 +97,16 @@ async function renderRecentLogs(tbody) {
         return;
     }
 
-    tbody.innerHTML = logs.slice(0, 5).map(log => `
+    tbody.innerHTML = logs.slice(0, 5).map(log => {
+        const action = String(log.action || '');
+        const shortAction = action.length > 36 ? action.slice(0, 36) + '…' : action;
+        return `
         <tr>
             <td class="text-muted" style="font-size:.75rem;white-space:nowrap">
                 ${UI.escapeHTML(UI.formatDateTime(log.timestamp))}
             </td>
-            <td>
-                <span class="badge ${actionTone(log.action)}">${UI.escapeHTML(log.action)}</span>
+            <td style="max-width:28rem;overflow:hidden">
+                <span class="badge ${actionTone(log.action)}" title="${UI.escapeAttr(action)}">${UI.escapeHTML(shortAction)}</span>
                 <span style="margin-left:.4rem;color:var(--c-slate-700)">
                     ${UI.escapeHTML(log.user || 'Sistema')}
                 </span>
@@ -94,10 +114,11 @@ async function renderRecentLogs(tbody) {
                     · ${UI.escapeHTML(log.entity_type || '')} #${UI.escapeHTML(log.entity_id || '')}
                 </span>
             </td>
-            <td class="col-actions mono text-muted" style="font-size:.75rem">
+            <td class="col-actions mono text-muted" style="font-size:.75rem;white-space:nowrap">
                 ${UI.escapeHTML(log.ip_address || 'Local')}
             </td>
-        </tr>`).join('');
+        </tr>`;
+    }).join('');
 }
 
 /* ===================================================================== */
@@ -109,8 +130,9 @@ function initUsersView() {
 
     const search = document.getElementById('userSearch');
     const roleFilter = document.getElementById('roleFilter');
-    if (search) search.addEventListener('input', filterUsers);
-    if (roleFilter) roleFilter.addEventListener('change', filterUsers);
+    // Cualquier cambio de filtro vuelve a la primera página.
+    if (search) search.addEventListener('input', () => { usersPage = 1; filterUsers(); });
+    if (roleFilter) roleFilter.addEventListener('change', () => { usersPage = 1; filterUsers(); });
 
     document.getElementById('addUserBtn')?.addEventListener('click', () => openUserModal());
 }
@@ -120,8 +142,8 @@ async function loadUsers() {
     if (!tbody) return;
 
     const [users, teachers] = await Promise.all([
-        api.get('/users/'),
-        api.get('/users/teachers')
+        (window.services?.users?.list() || api.get('/users/')),
+        (window.services?.users?.teachers() || api.get('/users/teachers'))
     ]);
 
     // Índice de categorías docentes para no perderla al editar un usuario.
@@ -144,6 +166,7 @@ async function loadUsers() {
     }
 
     usersCache = users;
+    usersPage = 1;
     filterUsers();
 }
 
@@ -151,12 +174,12 @@ function filterUsers() {
     const term = (document.getElementById('userSearch')?.value || '').trim().toLowerCase();
     const role = document.getElementById('roleFilter')?.value || '';
 
-    const filtered = usersCache.filter(user => {
+    usersFiltered = usersCache.filter(user => {
         const haystack = `${user.first_name} ${user.last_name} ${user.email}`.toLowerCase();
         return haystack.includes(term) && (!role || user.role === role);
     });
 
-    renderUsers(filtered);
+    renderUsers(usersFiltered);
 }
 
 function renderUsers(users) {
@@ -173,10 +196,16 @@ function renderUsers(users) {
                 : 'No hay usuarios registrados.',
             'muted', 6
         );
+        setText('usersPageInfo', '');
+        renderPagination(document.getElementById('usersPagination'), 1, 1, () => {});
         return;
     }
 
-    tbody.innerHTML = users.map(u => `
+    // Paginación en cliente: la tarjeta conserva una altura fija.
+    const pageData = paginateList(users, usersPage, 10);
+    usersPage = pageData.page;
+
+    tbody.innerHTML = pageData.items.map(u => `
         <tr>
             <td class="mono text-muted" style="font-size:.75rem">${UI.escapeHTML(u.id)}</td>
             <td>
@@ -203,7 +232,7 @@ function renderUsers(users) {
                     </button>
                     ${needsReactivation(u) ? `
                     <button type="button" class="btn btn-outline btn-sm" data-action="unlock" data-user-id="${u.id}"
-                            style="color:var(--c-green-700,#00703c);border-color:var(--c-green-200,#bbf7d0)"
+                            style="color:var(--c-green-700,#15803d);border-color:var(--c-green-200,#bbf7d0)"
                             title="${u.suspended ? 'Reactivar cuenta suspendida' : (u.locked ? 'Quitar bloqueo temporal' : 'Reactivar cuenta')}">
                         <i data-lucide="user-check" width="13" height="13"></i>
                         <span>${u.suspended ? 'Reactivar' : (u.locked ? 'Desbloquear' : 'Habilitar')}</span>
@@ -229,6 +258,12 @@ function renderUsers(users) {
         } else {
             button.addEventListener('click', () => deactivateUser(id));
         }
+    });
+
+    setText('usersPageInfo', `Mostrando ${pageData.from}–${pageData.to} de ${pageData.total} usuarios`);
+    renderPagination(document.getElementById('usersPagination'), pageData.page, pageData.totalPages, (page) => {
+        usersPage = page;
+        renderUsers(usersFiltered);
     });
 }
 
@@ -274,7 +309,7 @@ async function unlockUser(id) {
         : `¿Desbloquear la cuenta de ${user.first_name} ${user.last_name}?`;
     if (!window.confirm(label)) return;
 
-    const result = await api.post(`/users/${id}/unlock`);
+    const result = await (window.services?.users?.unlock(id) || api.post(`/users/${id}/unlock`));
 
     if (result && result.error) {
         UI.notify(`No se pudo desbloquear el usuario: ${result.error}`, 'error');
@@ -336,15 +371,24 @@ function openUserModal(user) {
 
     toggleRoleFields();
 
+    // El contenedor es fijo a viewport y usa flex (nunca block).
     modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('overflow-hidden');
     UI.refreshIcons();
 
     // El foco entra en el modal (accesibilidad básica).
-    document.getElementById('uf_first_name')?.focus();
+    UI.focusFirst(modal);
 }
 
 function closeUserModal() {
-    document.getElementById('userModal')?.classList.add('hidden');
+    const modal = document.getElementById('userModal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('overflow-hidden');
 }
 
 /** Muestra u oculta los campos de perfil según el rol seleccionado. */
@@ -404,8 +448,8 @@ async function submitUserForm(event) {
     UI.setLoading(submitBtn, true, 'Guardando…');
 
     const result = id
-        ? await api.put(`/users/${id}`, payload)
-        : await api.post('/users/', payload);
+        ? await (window.services?.users?.update(id, payload) || api.put(`/users/${id}`, payload))
+        : await (window.services?.users?.create(payload) || api.post('/users/', payload));
 
     UI.setLoading(submitBtn, false);
 
@@ -431,7 +475,7 @@ async function deactivateUser(id) {
     const confirmed = window.confirm(`¿Desactivar la cuenta de ${user.first_name} ${user.last_name}?`);
     if (!confirmed) return;
 
-    const result = await api.delete(`/users/${id}`);
+    const result = await (window.services?.users?.delete(id) || api.delete(`/users/${id}`));
 
     if (result && result.error) {
         UI.notify(`No se pudo desactivar el usuario: ${result.error}`, 'error');
@@ -450,7 +494,7 @@ async function loadTeachers() {
     const grid = document.getElementById('juradosGrid');
     if (!grid) return;
 
-    const teachers = await api.get('/users/teachers');
+    const teachers = await (window.services?.users?.teachers() || api.get('/users/teachers'));
 
     if (!Array.isArray(teachers)) {
         grid.innerHTML = `<p class="text-muted" style="padding:.75rem">No se pudieron cargar los docentes.</p>`;
@@ -524,14 +568,17 @@ async function loadTeachers() {
 
 function initAuditView() {
     loadAuditLogs();
-    document.getElementById('auditFilterBtn')?.addEventListener('click', filterAuditLogs);
+    document.getElementById('auditFilterBtn')?.addEventListener('click', () => {
+        auditPage = 1;
+        filterAuditLogs();
+    });
 }
 
 async function loadAuditLogs() {
     const tbody = document.getElementById('auditList');
     if (!tbody) return;
 
-    const logs = await api.get('/reports/audit-logs');
+    const logs = await (window.services?.reports?.auditLogs() || api.get('/reports/audit-logs'));
 
     if (!Array.isArray(logs)) {
         tbody.innerHTML = rowMessage('No se pudieron cargar los registros.', 'danger', 5);
@@ -540,6 +587,8 @@ async function loadAuditLogs() {
     }
 
     auditLogsCache = logs;
+    auditFiltered = logs;
+    auditPage = 1;
     renderAuditLogs(logs);
 }
 
@@ -557,25 +606,43 @@ function renderAuditLogs(logs) {
                 : 'No hay registros de auditoría.',
             'muted', 5
         );
+        setText('auditPageInfo', '');
+        renderPagination(document.getElementById('auditPagination'), 1, 1, () => {});
         return;
     }
 
-    tbody.innerHTML = logs.map(log => `
+    // Paginación en cliente para que el historial no estire la página.
+    const pageData = paginateList(logs, auditPage, 10);
+    auditPage = pageData.page;
+
+    tbody.innerHTML = pageData.items.map(log => {
+        const action = String(log.action || '');
+        const shortAction = action.length > 42 ? action.slice(0, 42) + '…' : action;
+        return `
         <tr>
             <td class="text-muted" style="font-size:.75rem;white-space:nowrap">
                 ${UI.escapeHTML(UI.formatDateTime(log.timestamp))}
             </td>
-            <td class="font-semibold" style="color:var(--c-slate-800)">
+            <td class="font-semibold" style="color:var(--c-slate-800);max-width:10rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${UI.escapeAttr(log.user || 'Sistema')}">
                 ${UI.escapeHTML(log.user || 'Sistema')}
             </td>
-            <td><span class="badge ${actionTone(log.action)}">${UI.escapeHTML(log.action)}</span></td>
-            <td class="text-muted">
+            <td style="max-width:14rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${UI.escapeAttr(action)}">
+                <span class="badge ${actionTone(log.action)}">${UI.escapeHTML(shortAction)}</span>
+            </td>
+            <td class="text-muted" style="max-width:8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${UI.escapeAttr((log.entity_type || '—') + ' #' + (log.entity_id || ''))}">
                 ${UI.escapeHTML(log.entity_type || '—')} #${UI.escapeHTML(log.entity_id || '')}
             </td>
-            <td class="col-actions mono text-muted" style="font-size:.75rem">
+            <td class="col-actions mono text-muted" style="font-size:.75rem;white-space:nowrap">
                 ${UI.escapeHTML(log.ip_address || 'Local')}
             </td>
-        </tr>`).join('');
+        </tr>`;
+    }).join('');
+
+    setText('auditPageInfo', `Mostrando ${pageData.from}–${pageData.to} de ${pageData.total} eventos`);
+    renderPagination(document.getElementById('auditPagination'), pageData.page, pageData.totalPages, (page) => {
+        auditPage = page;
+        renderAuditLogs(auditFiltered);
+    });
 }
 
 function filterAuditLogs() {
@@ -583,14 +650,14 @@ function filterAuditLogs() {
     const to = document.getElementById('auditTo')?.value || '';
     const action = document.getElementById('auditAction')?.value || '';
 
-    const filtered = auditLogsCache.filter(log => {
+    auditFiltered = auditLogsCache.filter(log => {
         const date = normalizeLogDate(log.timestamp);
         return (!from || date >= from)
             && (!to || date <= to)
             && (!action || String(log.action || '').toUpperCase().includes(action));
     });
 
-    renderAuditLogs(filtered);
+    renderAuditLogs(auditFiltered);
 }
 
 /** Convierte un timestamp de auditoría (dd/mm/yyyy HH:MM o ISO) a yyyy-mm-dd. */
@@ -650,4 +717,342 @@ function setText(elementId, value) {
 function setValue(elementId, value) {
     const el = document.getElementById(elementId);
     if (el) el.value = value;
+}
+
+/* --------------------------------------------------------------------- */
+/* Paginación reutilizable para las tablas del panel                     */
+/* --------------------------------------------------------------------- */
+
+/**
+ * Corta una lista y devuelve solo la página solicitada.
+ * También normaliza la página a un rango válido (1..totalPages).
+ */
+function paginateList(items, page, pageSize = 8) {
+    const list = Array.isArray(items) ? items : [];
+    const size = Math.max(1, Number(pageSize) || 8);
+    const total = list.length;
+    const totalPages = Math.max(1, Math.ceil(total / size));
+    const current = Math.min(Math.max(1, Number(page) || 1), totalPages);
+    const start = (current - 1) * size;
+
+    return {
+        items: list.slice(start, start + size),
+        page: current,
+        pageSize: size,
+        totalPages,
+        total,
+        from: total ? start + 1 : 0,
+        to: Math.min(start + size, total),
+    };
+}
+
+/**
+ * Dibuja los controles «« 1 2 3 … »» dentro de un contenedor.
+ * `onChange(page)` se invoca al pulsar un control habilitado.
+ */
+function renderPagination(container, page, totalPages, onChange) {
+    if (!container) return;
+
+    if (totalPages <= 1) {
+        container.innerHTML = '';
+        return;
+    }
+
+    const chunks = [];
+    const addButton = (label, target, { disabled = false, active = false, aria = '' } = {}) => {
+        chunks.push(
+            `<button type="button"
+                     class="btn ${active ? 'btn-primary' : 'btn-outline'} btn-sm"
+                     data-page="${target}"
+                     aria-label="${UI.escapeAttr(aria || label)}"
+                     ${active ? 'aria-current="page"' : ''}
+                     ${disabled ? 'disabled' : ''}>${label}</button>`
+        );
+    };
+
+    // Siempre visibles: primera, última y vecinas de la actual.
+    const pages = new Set([1, totalPages]);
+    for (let p = page - 1; p <= page + 1; p += 1) {
+        if (p >= 1 && p <= totalPages) pages.add(p);
+    }
+    const ordered = Array.from(pages).sort((a, b) => a - b);
+
+    addButton('&laquo;', page - 1, { disabled: page <= 1, aria: 'Página anterior' });
+
+    let previous = 0;
+    ordered.forEach((p) => {
+        if (previous && p - previous > 1) {
+            chunks.push('<span class="px-1 text-xs text-slate-400" aria-hidden="true">…</span>');
+        }
+        addButton(String(p), p, { active: p === page, aria: `Página ${p}` });
+        previous = p;
+    });
+
+    addButton('&raquo;', page + 1, { disabled: page >= totalPages, aria: 'Página siguiente' });
+
+    container.innerHTML = chunks.join('');
+    container.querySelectorAll('button[data-page]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const target = Number(button.dataset.page);
+            if (target >= 1 && target <= totalPages && target !== page) onChange(target);
+        });
+    });
+}
+
+/* ===================================================================== */
+/* Feriados / días no laborables (alimentan el motor de 15 días hábiles) */
+/* ===================================================================== */
+
+const HOLIDAY_SCOPES = {
+    NACIONAL: 'Nacional (Perú)',
+    REGIONAL_HUANUCO: 'Regional (Huánuco)',
+    INSTITUCIONAL: 'Institucional (UNHEVAL)',
+};
+
+function initFeriadosView() {
+    loadHolidays();
+    document.getElementById('holidaysReloadBtn')?.addEventListener('click', loadHolidays);
+    document.getElementById('holidayForm')?.addEventListener('submit', createHoliday);
+
+    // Filtros: cada cambio vuelve a la página 1.
+    document.getElementById('holidaySearch')?.addEventListener('input', () => {
+        holidaysPage = 1;
+        applyHolidayFilters();
+    });
+    document.getElementById('holidayScopeFilter')?.addEventListener('change', () => {
+        holidaysPage = 1;
+        applyHolidayFilters();
+    });
+}
+
+async function loadHolidays() {
+    const tbody = document.getElementById('holidaysTbody');
+    if (!tbody) return;
+    tbody.innerHTML = rowMessage('Cargando calendario…', 'muted', 4);
+
+    const holidays = await api.get('/calendar/holidays');
+    if (!Array.isArray(holidays)) {
+        tbody.innerHTML = rowMessage(
+            'No se pudo cargar el calendario: ' + ((holidays && holidays.error) || 'error'), 'danger', 4);
+        return;
+    }
+
+    holidaysCache = holidays;
+    applyHolidayFilters();
+}
+
+function applyHolidayFilters() {
+    const term = (document.getElementById('holidaySearch')?.value || '').trim().toLowerCase();
+    const scope = document.getElementById('holidayScopeFilter')?.value || '';
+
+    const list = holidaysCache.filter(h => {
+        const haystack = `${h.date || ''} ${h.description || ''} ${HOLIDAY_SCOPES[h.scope] || h.scope || ''}`
+            .toLowerCase();
+        return (!term || haystack.includes(term)) && (!scope || h.scope === scope);
+    });
+
+    renderHolidays(list);
+}
+
+function renderHolidays(list) {
+    const tbody = document.getElementById('holidaysTbody');
+    if (!tbody) return;
+
+    setText('holidaysCount', String(list.length));
+
+    if (!list.length) {
+        tbody.innerHTML = rowMessage(
+            holidaysCache.length
+                ? 'Ningún feriado coincide con los filtros aplicados.'
+                : 'No hay feriados registrados.',
+            'muted', 4
+        );
+        setText('holidaysPageInfo', '');
+        renderPagination(document.getElementById('holidaysPagination'), 1, 1, () => {});
+        return;
+    }
+
+    // Paginación en cliente: el calendario no crece sin límite.
+    const pageData = paginateList(list, holidaysPage, 5);
+    holidaysPage = pageData.page;
+
+    tbody.innerHTML = pageData.items.map(h => `
+        <tr>
+            <td class="mono font-semibold">${UI.escapeHTML(h.date || '')}</td>
+            <td>${UI.escapeHTML(h.description || '')}</td>
+            <td><span class="badge badge-neutral">${UI.escapeHTML(HOLIDAY_SCOPES[h.scope] || h.scope || 'NACIONAL')}</span></td>
+            <td class="col-actions">
+                <button type="button" class="btn btn-danger btn-sm" onclick="deleteHoliday(${Number(h.id)})"
+                        title="Eliminar feriado">
+                    <i data-lucide="trash-2" width="14" height="14"></i><span>Eliminar</span>
+                </button>
+            </td>
+        </tr>`).join('');
+    UI.refreshIcons();
+
+    setText('holidaysPageInfo', `Mostrando ${pageData.from}–${pageData.to} de ${pageData.total} feriados`);
+    renderPagination(document.getElementById('holidaysPagination'), pageData.page, pageData.totalPages, (page) => {
+        holidaysPage = page;
+        renderHolidays(list);
+    });
+}
+
+async function createHoliday(event) {
+    event.preventDefault();
+    const date = document.getElementById('holidayDate')?.value;
+    const description = (document.getElementById('holidayDescription')?.value || '').trim();
+    const scope = document.getElementById('holidayScope')?.value || 'NACIONAL';
+    if (!date || !description) {
+        UI.notify('Complete la fecha y la descripción.', 'error');
+        return;
+    }
+
+    const res = await api.post('/calendar/holidays', { date, description, scope });
+    if (res && res.error) { UI.notify(res.error, 'error'); return; }
+
+    UI.notify('Feriado registrado. Los plazos se recalcularon.', 'success');
+    document.getElementById('holidayForm')?.reset();
+    loadHolidays();
+}
+
+async function deleteHoliday(id) {
+    const confirmed = window.confirm('¿Eliminar este feriado del calendario?');
+    if (!confirmed) return;
+    const res = await api.delete(`/calendar/holidays/${id}`);
+    if (res && res.error) { UI.notify(res.error, 'error'); return; }
+    UI.notify('Feriado eliminado.', 'success');
+    loadHolidays();
+}
+
+/* ===================================================================== */
+/* Supervisión global de expedientes                                     */
+/* ===================================================================== */
+
+const SUPERVISION_STAGES = {
+    PROYECTO: '1. Proyecto',
+    BORRADOR: '2. Borrador',
+    SUSTENTACION: '3. Sustentación',
+};
+let supervisionCache = [];
+
+function initSupervisionView() {
+    loadSupervision();
+    document.getElementById('supervisionReloadBtn')?.addEventListener('click', loadSupervision);
+    // Cada cambio de filtro vuelve a la primera página.
+    document.getElementById('supSearch')?.addEventListener('input', () => {
+        supervisionPage = 1;
+        applySupervisionFilters();
+    });
+    document.getElementById('supStageFilter')?.addEventListener('change', () => {
+        supervisionPage = 1;
+        applySupervisionFilters();
+    });
+    document.getElementById('supStatusFilter')?.addEventListener('change', () => {
+        supervisionPage = 1;
+        applySupervisionFilters();
+    });
+}
+
+function supervisionDeadline(t) {
+    const light = (t && t.traffic_light && typeof t.traffic_light === 'object') ? t.traffic_light : {};
+    const status = String((t && t.status) || '').toUpperCase();
+    if (['APROBADO', 'SUSTENTADO', 'RECHAZADO'].includes(status)) {
+        return { badge: 'badge-success', label: 'Revisado', overdue: false, risk: false };
+    }
+    if (light.remaining_days === undefined || light.remaining_days === null) {
+        return { badge: 'badge-neutral', label: 'Sin plazo asignado', overdue: false, risk: false };
+    }
+    const remaining = Math.max(0, Number(light.remaining_days) || 0);
+    const overdue = !!light.is_overdue || light.state === 'VENCIDO' || light.color === 'VENCIDO';
+    return {
+        badge: overdue ? 'badge-danger' : (remaining <= 5 ? 'badge-warning' : 'badge-success'),
+        label: overdue ? `Vencido · 15/15 días` : `${15 - remaining}/15 días · quedan ${remaining}`,
+        overdue,
+        risk: !overdue && remaining <= 5,
+    };
+}
+
+async function loadSupervision() {
+    const tbody = document.getElementById('supervisionTbody');
+    if (!tbody) return;
+    tbody.innerHTML = rowMessage('Cargando expedientes…', 'muted', 6);
+
+    const theses = await api.get('/theses/');
+    if (!Array.isArray(theses)) {
+        tbody.innerHTML = rowMessage(
+            'No se pudieron cargar los expedientes: ' + ((theses && theses.error) || 'error'), 'danger', 6);
+        UI.notify('No se pudo cargar la supervisión global.', 'error');
+        return;
+    }
+    supervisionCache = theses;
+    supervisionPage = 1;
+    applySupervisionFilters();
+}
+
+function applySupervisionFilters() {
+    const tbody = document.getElementById('supervisionTbody');
+    if (!tbody) return;
+    const term = (document.getElementById('supSearch')?.value || '').trim().toLowerCase();
+    const stage = (document.getElementById('supStageFilter')?.value || '').toUpperCase();
+    const status = (document.getElementById('supStatusFilter')?.value || '').toUpperCase();
+
+    const list = supervisionCache.filter(t => {
+        const haystack = [t.expediente_code, t.author, t.title, t.cut_code, t.id]
+            .map(v => String(v || '').toLowerCase()).join(' ');
+        const matchStage = !stage || String(t.current_stage || '').toUpperCase() === stage;
+        const matchStatus = !status || String(t.status || '').toUpperCase() === status;
+        return (!term || haystack.includes(term)) && matchStage && matchStatus;
+    });
+
+    setText('supervisionCount', String(list.length));
+    const deadlines = supervisionCache.map(supervisionDeadline);
+    setText('supTotal', String(supervisionCache.length));
+    setText('supAtRisk', String(deadlines.filter(d => d.risk).length));
+    setText('supOverdue', String(deadlines.filter(d => d.overdue).length));
+
+    if (!list.length) {
+        tbody.innerHTML = rowMessage('No hay expedientes con los filtros aplicados.', 'muted', 6);
+        setText('supervisionPageInfo', '');
+        renderPagination(document.getElementById('supervisionPagination'), 1, 1, () => {});
+        return;
+    }
+
+    // Paginación en cliente: el panel global no se estira con más expedientes.
+    const pageData = paginateList(list, supervisionPage, 10);
+    supervisionPage = pageData.page;
+
+    tbody.innerHTML = pageData.items.map(t => {
+        const dl = supervisionDeadline(t);
+        return `
+        <tr>
+            <td class="mono font-semibold" style="color:var(--c-primary-dark)">
+                ${UI.escapeHTML(t.expediente_code || UI.expedientCode(t.id))}
+            </td>
+            <td>
+                <div class="row gap-2">
+                    <div class="avatar avatar-primary">${UI.escapeHTML(UI.initials(t.author))}</div>
+                    <span class="font-semibold truncate">${UI.escapeHTML(t.author || 'Tesista')}</span>
+                </div>
+            </td>
+            <td><span class="badge badge-neutral">${UI.escapeHTML(SUPERVISION_STAGES[t.current_stage] || 'Etapa ' + (t.stage || 1))}</span></td>
+            <td>${UI.statusBadge(t.status)}</td>
+            <td>
+                <div class="deadline-cell">
+                    <span class="badge ${dl.badge}"><span class="status-dot"></span> ${UI.escapeHTML(dl.label)}</span>
+                </div>
+            </td>
+            <td class="col-actions">
+                <a href="../secretaria/ver-expediente.php?id=${encodeURIComponent(t.id)}" class="btn btn-outline btn-sm">
+                    <i data-lucide="eye" width="14" height="14"></i><span>Ver</span>
+                </a>
+            </td>
+        </tr>`;
+    }).join('');
+    UI.refreshIcons();
+
+    setText('supervisionPageInfo', `Mostrando ${pageData.from}–${pageData.to} de ${pageData.total} expedientes`);
+    renderPagination(document.getElementById('supervisionPagination'), pageData.page, pageData.totalPages, (page) => {
+        supervisionPage = page;
+        applySupervisionFilters();
+    });
 }
