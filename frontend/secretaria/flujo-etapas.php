@@ -7,7 +7,12 @@ include '../includes/header.php'; include '../includes/sidebar.php';
 <main class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8">
 <div class="max-w-7xl mx-auto space-y-6 animate-fade-in">
 <section class="card card-pad stack-sm"><p class="eyebrow">Secretaría</p><h1 class="page-title">Expedientes y visto bueno</h1>
-<label class="label" for="thesisSelect">Expediente</label><select id="thesisSelect" class="select"></select></section>
+<p class="page-subtitle">Controle el avance de todos los expedientes en sus tres etapas y acceda al flujo individual.</p></section>
+
+<!-- Control por etapa (todos los expedientes) -->
+<div id="controlEtapasSecretaria"></div>
+
+<section class="card card-pad stack-sm"><label class="label" for="thesisSelect">Expediente (flujo individual)</label><select id="thesisSelect" class="select"></select></section>
 <div id="stageFlowRoot"></div></div>
 </main></div>
 <?php include '../includes/footer.php'; ?>
@@ -24,6 +29,7 @@ include '../includes/header.php'; include '../includes/sidebar.php';
 <script src="../js/expediente-ui.js?v=<?php echo @filemtime(__DIR__ . '/../js/expediente-ui.js') ?: 1; ?>"></script>
 <script src="../js/stage-documents.js?v=<?php echo @filemtime(__DIR__ . '/../js/stage-documents.js') ?: 1; ?>"></script>
 <script src="../js/stage-flow.js?v=<?php echo @filemtime(__DIR__ . '/../js/stage-flow.js') ?: 1; ?>"></script>
+<script src="../js/control-etapas-secretaria.js?v=<?php echo @filemtime(__DIR__ . '/../js/control-etapas-secretaria.js') ?: 1; ?>"></script>
 <script>
 (function(){
   const root=document.getElementById('stageFlowRoot'), sel=document.getElementById('thesisSelect');

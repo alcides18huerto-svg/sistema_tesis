@@ -6,7 +6,9 @@
  * El sidebar es `fixed`, así que nunca se desplaza con el contenido.
  */
 $role         = $_SESSION['userSession']['role'] ?? 'TESISTA';
-$current_page = basename($_SERVER['SCRIPT_NAME'] ?? '');
+$current_page     = basename($_SERVER['SCRIPT_NAME'] ?? '');
+$current_query    = (string)($_SERVER['QUERY_STRING'] ?? '');
+$current_page_key = $current_page . ($current_query !== '' ? '?' . $current_query : '');
 $prefix       = (isset($is_root) && $is_root) ? '' : '../';
 
 $role_subtitle = [
@@ -27,16 +29,27 @@ $menus = [
         ['administrador/auditoria.php',      'shield-check',     'Logs de Auditoría'],
     ],
     'TESISTA' => [
-        // El portal del tesista se organiza únicamente en sus 3 etapas.
-        // Cada página contiene lo que debe subirse en esa etapa y sus mensajes.
-        ['tesista/etapa1-proyecto.php',    'file-text', 'Etapa 1: Proyecto'],
-        ['tesista/etapa2-borrador.php',    'copy',      'Etapa 2: Borrador'],
-        ['tesista/etapa3-sustentacion.php','award',     'Etapa 3: Sustentación'],
+        // Solo 4 entradas: las 3 etapas y Mensajes.
+        // Los procesos de seguimiento y los mensajes también viven dentro de cada etapa.
+        ['tesista/etapa1-proyecto.php',    'file-text',       'Etapa 1: Proyecto'],
+        ['tesista/etapa2-borrador.php',    'copy',            'Etapa 2: Borrador'],
+        ['tesista/etapa3-sustentacion.php','award',           'Etapa 3: Sustentación'],
+        ['tesista/mensajes.php',           'message-square',  'Mensajes'],
     ],
     'JURADO' => [
-        ['jurado/listado.php',               'book-open',        'Tesis Asignadas'],
-        ['jurado/detalle.php',               'file-text',        'Detalle de Tesis'],
-        ['jurado/evaluacion.php',            'clipboard-check',  'Evaluaciones'],
+        ['jurado/dashboard.php',                   'layout-dashboard', 'Dashboard'],
+        ['jurado/listado.php',                     'book-open',        'Mis tesis asignadas'],
+        ['jurado/listado.php?stage=PROYECTO',      'file-text',        'Etapa 1: Proyectos'],
+        ['jurado/listado.php?stage=BORRADOR',      'copy',             'Etapa 2: Borradores'],
+        ['jurado/listado.php?stage=SUSTENTACION',  'presentation',     'Etapa 3: Sustentaciones'],
+        ['jurado/listado.php?view=documentos',     'file-search',      'Documentos por revisar'],
+        ['jurado/listado.php?view=observaciones',  'message-square',   'Mis observaciones'],
+        ['jurado/listado.php?view=dictamenes',     'clipboard-check',  'Mis dictámenes'],
+        ['jurado/listado.php?view=subsanaciones',  'refresh-cw',       'Subsanaciones pendientes'],
+        ['jurado/listado.php?view=cronograma',     'calendar',         'Cronograma'],
+        ['jurado/listado.php?view=historial',      'history',          'Historial de evaluaciones'],
+        ['jurado/listado.php?view=notificaciones', 'bell',             'Notificaciones'],
+        ['jurado/listado.php?view=perfil',         'user',             'Mi perfil'],
     ],
     'SECRETARIA' => [
         ['secretaria/dashboard.php',         'layout-grid',      'Panel de Control'],
@@ -59,9 +72,16 @@ $mobile_labels = [
     'Etapa 1: Proyecto' => 'Etapa 1',
     'Etapa 2: Borrador' => 'Etapa 2',
     'Etapa 3: Sustentación' => 'Etapa 3',
+    'Mensajes' => 'Mensajes',
     'Seguimiento' => 'Seguim.',      'Solicitar Trámite' => 'Trámite',
     'Historial' => 'Historial',
-    'Tesis Asignadas' => 'Tesis',    'Detalle de Tesis' => 'Detalle',
+    'Mis tesis asignadas' => 'Tesis', 'Dashboard' => 'Inicio',
+    'Etapa 1: Proyectos' => 'Proy.', 'Etapa 2: Borradores' => 'Borr.',
+    'Etapa 3: Sustentaciones' => 'Sust.', 'Documentos por revisar' => 'Docs.',
+    'Mis observaciones' => 'Obs.', 'Mis dictámenes' => 'Dict.',
+    'Subsanaciones pendientes' => 'Subs.', 'Cronograma' => 'Crono.',
+    'Historial de evaluaciones' => 'Hist.', 'Notificaciones' => 'Avisos',
+    'Mi perfil' => 'Perfil', 'Detalle de Tesis' => 'Detalle',
     'Evaluaciones' => 'Evaluar',     'Panel de Control' => 'Panel',
     'Expedientes' => 'Exped.',       'Asignar Jurados' => 'Jurados',
     'Cargar Tesis' => 'Cargar',      'Dashboard' => 'Inicio',
@@ -88,11 +108,13 @@ function nav_url($file) {
      ============================================================ -->
 <nav class="lg:hidden fixed bottom-0 inset-x-0 z-50 h-16
             bg-white border-t border-slate-200
-            flex items-center justify-around px-2 shadow-[0_-2px_10px_rgba(15,23,42,0.06)]">
+            flex items-center justify-start gap-1 overflow-x-auto px-2 shadow-[0_-2px_10px_rgba(15,23,42,0.06)]">
     <?php foreach ($items as [$file, $icon, $label]):
-        $active = basename($file) === $current_page; ?>
+        $active = strpos($file, '?') !== false
+            ? ($file === $current_page_key)
+            : (basename($file) === $current_page); ?>
         <a href="<?php echo htmlspecialchars(nav_url($file)); ?>"
-           class="flex-1 flex flex-col items-center justify-center gap-0.5 py-1
+           class="shrink-0 min-w-[3.5rem] flex flex-col items-center justify-center gap-0.5 py-1
                   text-[10px] font-semibold rounded-lg transition-colors
                   <?php echo $active
                         ? 'text-[#14532d] bg-[#f0fdf4]'
@@ -125,7 +147,9 @@ function nav_url($file) {
             Navegación
         </p>
         <?php foreach ($items as [$file, $icon, $label]):
-            $active = basename($file) === $current_page; ?>
+            $active = strpos($file, '?') !== false
+                ? ($file === $current_page_key)
+                : (basename($file) === $current_page); ?>
             <a href="<?php echo htmlspecialchars(nav_url($file)); ?>"
                class="nav-item <?php echo $active ? 'nav-item-active' : ''; ?>">
                 <i data-lucide="<?php echo $icon; ?>" class="w-4 h-4 shrink-0"></i>

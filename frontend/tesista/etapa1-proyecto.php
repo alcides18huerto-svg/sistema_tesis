@@ -73,6 +73,9 @@ include '../includes/sidebar.php';
                 </div>
             </section>
 
+            <!-- Seguimiento de los procesos dentro de cada etapa -->
+            <div id="seguimientoEtapas"></div>
+
             <!-- Datos del expediente -->
             <section class="card card-pad grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="e1Meta">
                 <div class="col-span-full lg:col-span-4">
@@ -257,6 +260,7 @@ include '../includes/sidebar.php';
     <script src="../js/auth.js?v=2026111001"></script>
     <script src="../js/ui.js?v=2026111001"></script>
     <script src="../js/mensajes.js?v=<?php echo @filemtime(__DIR__ . '/../js/mensajes.js') ?: 1; ?>"></script>
+    <script src="../js/seguimiento-etapas.js?v=<?php echo @filemtime(__DIR__ . '/../js/seguimiento-etapas.js') ?: 1; ?>"></script>
     <script src="../js/checklist.js?v=2026111001"></script>
     <script src="../js/expediente-ui.js?v=<?php echo @filemtime(__DIR__ . '/../js/expediente-ui.js') ?: 1; ?>"></script>
     <script src="../js/stage-documents.js?v=<?php echo @filemtime(__DIR__ . '/../js/stage-documents.js') ?: 1; ?>"></script>

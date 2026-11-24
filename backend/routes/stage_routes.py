@@ -157,8 +157,19 @@ def secretaria_expedientes():
     rows = []
     for t in Thesis.query.order_by(Thesis.submission_date.desc()).all():
         flow = StageFlowService.get_flow(t)
+        stages_summary = []
+        for s in flow["stages"]:
+            checklist = s.get("checklist") or {}
+            stages_summary.append({
+                "code": s.get("code"), "name": s.get("name"), "order": s.get("order"),
+                "status": s.get("status"), "deadline": s.get("deadline"),
+                "submitted_at": s.get("submitted_at"), "completed_at": s.get("completed_at"),
+                "documents": len(s.get("documents") or []),
+                "observations": len(s.get("observations") or []),
+                "checklist_complete": bool(checklist.get("complete")),
+            })
         rows.append({"thesis": flow["thesis"], "progress_percent": flow["progress_percent"],
-                     "current_stage": flow["current_stage"]})
+                     "current_stage": flow["current_stage"], "stages": stages_summary})
     return jsonify(rows), 200
 
 
@@ -176,8 +187,19 @@ def docente_mis_tesis():
     rows = []
     for t in theses:
         flow = StageFlowService.get_flow(t)
+        stages_summary = []
+        for s in flow["stages"]:
+            checklist = s.get("checklist") or {}
+            stages_summary.append({
+                "code": s.get("code"), "name": s.get("name"), "order": s.get("order"),
+                "status": s.get("status"), "deadline": s.get("deadline"),
+                "submitted_at": s.get("submitted_at"), "completed_at": s.get("completed_at"),
+                "documents": len(s.get("documents") or []),
+                "observations": len(s.get("observations") or []),
+                "checklist_complete": bool(checklist.get("complete")),
+            })
         rows.append({"thesis": flow["thesis"], "progress_percent": flow["progress_percent"],
-                     "current_stage": flow["current_stage"]})
+                     "current_stage": flow["current_stage"], "stages": stages_summary})
     return jsonify(rows), 200
 
 

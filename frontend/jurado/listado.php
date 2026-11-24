@@ -25,36 +25,8 @@ include '../includes/sidebar.php';
                 <div class="row gap-2 shrink-0"></div>
             </div>
 
-            <!-- Indicadores -->
-            <div class="grid grid-3">
-                <div class="metric">
-                    <div class="metric-icon" style="background:var(--c-primary-light);color:var(--c-primary-dark)">
-                        <i data-lucide="inbox" width="19" height="19"></i>
-                    </div>
-                    <div>
-                        <p class="metric-value" id="kpiTotal">—</p>
-                        <p class="metric-label">Asignadas</p>
-                    </div>
-                </div>
-                <div class="metric">
-                    <div class="metric-icon" style="background:var(--c-emerald-50);color:var(--c-emerald-700)">
-                        <i data-lucide="check-circle-2" width="19" height="19"></i>
-                    </div>
-                    <div>
-                        <p class="metric-value" id="kpiOk">—</p>
-                        <p class="metric-label">En plazo</p>
-                    </div>
-                </div>
-                <div class="metric">
-                    <div class="metric-icon" style="background:var(--c-red-50);color:var(--c-red-700)">
-                        <i data-lucide="alarm-clock" width="19" height="19"></i>
-                    </div>
-                    <div>
-                        <p class="metric-value" id="kpiRisk">—</p>
-                        <p class="metric-label">Por vencer</p>
-                    </div>
-                </div>
-            </div>
+            <!-- Control por etapa de las tesis asignadas -->
+            <div id="controlEtapasJurado"></div>
 
             <!-- Bandeja de entrada -->
             <section class="card card-flush">
@@ -160,3 +132,4 @@ include '../includes/sidebar.php';
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
 <script src="jurado.js?v=<?php echo @filemtime(__DIR__ . '/jurado.js') ?: 1; ?>"></script>
+<script src="../js/control-etapas-jurado.js?v=<?php echo @filemtime(__DIR__ . '/../js/control-etapas-jurado.js') ?: 1; ?>"></script>

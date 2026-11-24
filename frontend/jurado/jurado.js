@@ -74,11 +74,19 @@ document.addEventListener('DOMContentLoaded', () => {
 /* ===================================================================== */
 
 function initJuryList() {
-    loadAssignedTheses();
-
     const search = document.getElementById('searchInput');
     const filter = document.getElementById('statusFilter');
     const stageFilter = document.getElementById('stageFilter');
+
+    // Los enlaces del menú "Etapa 1/2/3" llegan con ?stage=...
+    const stageFromUrl = (new URLSearchParams(window.location.search).get('stage') || '').toUpperCase();
+    if (stageFromUrl && stageFilter
+        && Array.from(stageFilter.options).some(o => o.value === stageFromUrl)) {
+        stageFilter.value = stageFromUrl;
+    }
+
+    loadAssignedTheses();
+
     if (search) search.addEventListener('input', applyJuryFilters);
     if (filter) filter.addEventListener('change', applyJuryFilters);
     if (stageFilter) stageFilter.addEventListener('change', applyJuryFilters);
