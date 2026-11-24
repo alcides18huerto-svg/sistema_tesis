@@ -1,4 +1,4 @@
-/**
+﻿/**
  * etapa2-borrador.js — Etapa 2: Borrador de Tesis (Módulo Tesista).
  * Procedimiento de presentación del borrador, conformidad del asesor,
  * revisión del jurado, observaciones y dictamen de suficiencia.
@@ -53,6 +53,9 @@ const Etapa2Borrador = (() => {
         thesis = flow.thesis;
         stage2 = flow.stages.find(s => s.order === 2) || flow.stages[1];
 
+        // Cabecera global: stepper de 3 etapas + estado + semáforo de 15 días.
+        renderExpedienteHeader(flow);
+
         // Restricción de continuidad: etapa 2 requiere etapa 1 completada
         renderContinuidad();
 
@@ -75,6 +78,7 @@ const Etapa2Borrador = (() => {
         thesisId = flow.thesis.id;
         thesis = flow.thesis;
         stage2 = flow.stages.find(s => s.order === 2) || flow.stages[1];
+        renderExpedienteHeader(flow);
         renderContinuidad();
         renderMeta(thesis);
         renderProgress(flow.progress_percent, flow.current_stage);
@@ -85,6 +89,13 @@ const Etapa2Borrador = (() => {
         renderObservations();
         renderTimeline(flow.events || []);
         renderDictamen();
+    }
+
+    function renderExpedienteHeader(flow) {
+        const root = document.getElementById('expedienteHeader');
+        if (root && window.ExpedienteUI) {
+            window.ExpedienteUI.renderHeader(root, flow, 'BORRADOR');
+        }
     }
 
     function renderContinuidad() {
@@ -272,11 +283,13 @@ const Etapa2Borrador = (() => {
             default: html = `<p class="text-slate-500 text-center py-4">No hay acción pendiente.</p>`;
         }
 
-        const plazoHtml = window.StageDocuments
+        const plazoHtml = (stage2 && stage2.status !== 'observado') && window.StageDocuments
             ? window.StageDocuments.deadlineHtml(stage2 && stage2.deadline) : '';
-        const docsHtml = window.StageDocuments
-            ? window.StageDocuments.uploadFieldsHtml('BORRADOR', (thesis && thesis.documents) || [],
-                { observado: stage2 && stage2.status === 'observado' }) : '';
+        const docsHtml = (stage2 && stage2.status !== 'observado') && window.StageDocuments
+            ? window.StageDocuments.uploadFieldsHtml('BORRADOR', (thesis && thesis.documents) || [], {
+                observado: stage2 && stage2.status === 'observado',
+                stageStatus: stage2 && stage2.status
+            }) : '';
         container.innerHTML = plazoHtml + html + docsHtml;
         UI.refreshIcons();
         attachActionListeners(currentStep.n);
@@ -525,7 +538,7 @@ const Etapa2Borrador = (() => {
         <div class="bg-amber-50 rounded-xl p-5 border border-amber-100">
             <p class="text-sm text-amber-800 mb-4">
                 Realice las correcciones solicitadas por el jurado en el borrador.
-                El reglamento establece hasta 30 días hábiles para levantar las observaciones.
+                El reglamento establece 15 días hábiles para subsanar las observaciones.
             </p>
             <ul class="list-disc list-inside text-sm text-slate-600 space-y-2">
                 <li>Revise cada observación categoría por categoría.</li>
@@ -677,25 +690,21 @@ const Etapa2Borrador = (() => {
     function renderObservations() {
         const section = document.getElementById('e2ObsSection');
         const list = document.getElementById('e2ObsList');
+        const panel = document.getElementById('e2SubsanacionPanel');
         if (!section || !list) return;
 
         const obs = getObservations();
-        if (obs.length) {
-            section.classList.remove('hidden');
-            list.innerHTML = obs.map(o => `
-            <li class="list-item">
-                <div class="min-w-0">
-                    <div class="flex items-center gap-2 mb-1">
-                        <span class="badge badge-warning text-[10px]">${esc(o.category)}</span>
-                        <span class="text-[10px] text-slate-400">${esc(o.author_role || '')}</span>
-                    </div>
-                    <p class="text-sm text-slate-700">${esc(o.content)}</p>
-                    <p class="text-[10px] text-slate-400">${esc(o.created_at || '')}</p>
-                </div>
-            </li>`).join('');
-        } else {
-            section.classList.add('hidden');
-        }
+        const stageStatus = stage2 ? stage2.status : 'pendiente';
+        // Vue de subsanación: izquierda = observaciones del jurado;
+        // derecha = contador de subsanación + formulario de corrección.
+        const show = obs.length > 0 || stageStatus === 'observado';
+        if (section) section.classList.toggle('hidden', !show);
+        if (list) list.innerHTML = window.ExpedienteUI
+            ? window.ExpedienteUI.subsanacionFeedbackHtml(stage2, obs)
+            : '';
+        if (panel) panel.innerHTML = stageStatus === 'observado' && window.ExpedienteUI
+            ? window.ExpedienteUI.subsanacionPanelHtml(stage2, { thesis }, 'e2')
+            : '';
         UI.refreshIcons();
     }
 
@@ -750,7 +759,7 @@ const Etapa2Borrador = (() => {
                 fd.append('thesis_id', thesisId);
                 fd.append('name', input.files[0].name);
                 fd.append('type', docType);
-                const btn = input.closest('.dropzone');
+                const btn = input.closest('.doc-card-upload') || input.closest('.dropzone');
                 UI.setLoading(btn, true, 'Subiendo…');
                 try {
                     const data = await (window.services?.documents?.upload(thesisId, input.files[0], { name: input.files[0].name, type: docType }) || api.post('/documents/upload', fd));
@@ -795,6 +804,23 @@ const Etapa2Borrador = (() => {
 
         const btn15 = document.getElementById('e2s15LoadBtn');
         if (btn15) btn15.onclick = reload;
+
+        // Botón de la vista de subsanación (panel derecho de Observaciones).
+        const btnSub = document.getElementById('e2SubsanacionSubmitBtn');
+        if (btnSub) {
+            btnSub.onclick = async () => {
+                if (!stage2) { UI.notify('No se encontró la etapa', 'error'); return; }
+                const faltan = window.StageDocuments.missingForStage(
+                    'BORRADOR', (thesis && thesis.documents) || [], { observado: true });
+                if (faltan.length) { UI.notify('Faltan documentos: ' + faltan.join(', '), 'error'); return; }
+                UI.setLoading(btnSub, true, 'Enviando corrección…');
+                try {
+                    const res = await api.post(`/stages/thesis/${thesisId}/stages/${stage2.id}/submit`, {});
+                    if (res.error) { UI.notify(res.error, 'error'); }
+                    else { UI.notify(res.message || 'Corrección enviada a revisión', 'success'); await reload(); }
+                } finally { UI.setLoading(btnSub, false); }
+            };
+        }
 
         const goBtn = document.getElementById('e2GoStage3');
         if (goBtn) {

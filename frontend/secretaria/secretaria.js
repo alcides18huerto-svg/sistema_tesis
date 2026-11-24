@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Módulo de Secretaría — Expedientes, asignación de jurados y registro oficial.
  * -----------------------------------------------------------------------------
  * La vista se detecta por los elementos presentes en el DOM. Toda la
@@ -8,8 +8,15 @@
  */
 'use strict';
 
-/** Estado local del listado de expedientes (buscador y filtro). */
-const ExpState = { all: [], filtered: [] };
+/** Estado local del listado de expedientes (búsqueda real time, filtro, paginación y orden por urgencia). */
+const ExpState = {
+    all: [],
+    filtered: [],
+    page: 1,
+    pageSize: 12,
+    sortKey: 'sla',
+    sortDir: 'asc'
+};
 
 /** Solicitudes de estudiantes indexadas por clave. */
 let pendingStudentRequests = {};
@@ -120,43 +127,73 @@ function initExpedientesView() {
 
     const search = document.getElementById('expSearch');
     const filter = document.getElementById('expStatusFilter');
+    // Búsqueda en tiempo real: filtra sobre la lista paginada (ExpState).
     if (search) search.addEventListener('input', () => {
         clearTimeout(expSearchTimer);
-        expSearchTimer = setTimeout(loadExpedientes, 300);
+        expSearchTimer = setTimeout(applyExpFilters, 120);
     });
-    if (filter) filter.addEventListener('change', applyExpFilters);
+    if (filter) filter.addEventListener('change', () => { ExpState.page = 1; applyExpFilters(); });
 }
 
-async function loadExpedientes() {
+/**
+ * Carga robusta del listado de expedientes.
+ * ------------------------------------------------------------------
+ * Antes se usaba Promise.race con un temporizador de 20 s que resolvía
+ * `{ error: 'timeout' }` aunque la petición siguiera en curso: la respuesta
+ * real se descartaba y la tabla mostraba "No se pudieron cargar…" de forma
+ * intermitente. Ahora el timeout es real (AbortController de api.js) y se
+ * reintenta una vez ante fallos transitorios de red/backend.
+ */
+async function loadExpedientes(attempt = 0) {
     const tbody = document.getElementById('expedientesList');
     if (!tbody) return;
 
-    // Siempre parte de un estado visible: si algo falla, nunca queda el spinner.
-    tbody.innerHTML = rowMessage('Cargando expedientes…', 'muted', 7, true);
+    tbody.innerHTML = rowMessage(
+        attempt ? 'Reintentando carga de expedientes…' : 'Cargando expedientes…',
+        'muted', 7, true
+    );
 
     let theses = null;
     try {
-        const term = encodeURIComponent(document.getElementById('expSearch')?.value.trim() || '');
-        theses = await Promise.race([
-            api.get('/theses/' + (term ? `?search=${term}` : '')),
-            new Promise(resolve => setTimeout(() => resolve({ error: 'timeout' }), 20000))
-        ]);
+        theses = await api.get('/theses/', { timeoutMs: 60000 });
     } catch (err) {
-        theses = null;
+        theses = { error: err?.message || 'Error de red' };
     }
 
     if (!Array.isArray(theses)) {
         const detail = theses && theses.error ? ` (${theses.error})` : '';
-        tbody.innerHTML = rowMessage(
-            'No se pudieron cargar los expedientes' + detail + '. Pulsa «Actualizar» o cierre sesión y vuelva a ingresar.',
-            'danger', 7
-        );
+        const transient = !!(theses && (
+            theses.isOffline || theses.code === 'timeout'
+            || theses.code === 'bad_gateway' || theses.status >= 500
+        ));
+
+        if (transient && attempt === 0) return loadExpedientes(1);
+
+        const hint = transient
+            ? 'El backend no respondió. Verifique que el servidor esté activo.'
+            : 'Cierre sesión y vuelva a ingresar.';
+        const message = `No se pudieron cargar los expedientes${detail}. ${hint}`;
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center" style="padding:2.5rem;color:var(--c-red-600)">
+            <p>${UI.escapeHTML(message)}</p>
+            <button type="button" class="btn btn-outline btn-sm mt-2" onclick="loadExpedientes()">
+                <i data-lucide="refresh-cw" width="14" height="14"></i><span>Reintentar</span>
+            </button>
+        </td></tr>`;
+        UI.refreshIcons();
         UI.notify('No se pudieron cargar los expedientes.', 'error');
         return;
     }
 
     ExpState.all = theses;
+    ExpState.page = 1;
     applyExpFilters();
+}
+
+function renderDetailSections(thesis) {
+    renderSlaBanner(thesis);
+    renderValidacionRequisitos(thesis);
+    renderAsignJurado(thesis);
+    renderEstadoFlujo(thesis);
 }
 
 function applyExpFilters() {
@@ -183,8 +220,112 @@ function applyExpFilters() {
         return matchesTerm && matchesStatus;
     });
 
-    renderExpedientes(ExpState.filtered);
+    // Orden: urgencia del semáforo de 15 días hábiles (más urgente primero).
+    ExpState.filtered = sortByUrgency(ExpState.filtered);
+
+    // Paginación: máx. 12 filas por vista.
+    const total = ExpState.filtered.length;
+    const pages = Math.max(1, Math.ceil(total / ExpState.pageSize));
+    if (ExpState.page > pages) ExpState.page = pages;
+    const start = (ExpState.page - 1) * ExpState.pageSize;
+    const end = Math.min(start + ExpState.pageSize, total);
+    renderExpedientes(ExpState.filtered.slice(start, end));
+    renderPagination(total, pages);
 }
+
+function pageButtonsHtml(total, pages) {
+    if (pages <= 1) return [];
+    const cur = ExpState.page;
+    const include = new Set();
+    [1, 2, pages - 1, pages, cur - 1, cur, cur + 1].forEach(p => {
+        if (p >= 1 && p <= pages) include.add(p);
+    });
+    const sorted = Array.from(include).sort((a, b) => a - b);
+    const out = [];
+    for (let i = 0; i < sorted.length; i++) {
+        if (i > 0 && sorted[i] - sorted[i - 1] > 1) out.push('...');
+        out.push(sorted[i]);
+    }
+    return out;
+}
+
+function renderPagination(total, pages) {
+    const bar = document.getElementById('expedientePagination');
+    if (!bar) return;
+    const start = total === 0 ? 0 : (ExpState.page - 1) * ExpState.pageSize + 1;
+    const end = total === 0 ? 0 : Math.min(ExpState.page * ExpState.pageSize, total);
+    const infoText = `Mostrando ${start}–${end} de ${total} · ${pages} página${pages === 1 ? '' : 's'}`;
+    const btns = pageButtonsHtml(total, pages);
+    const hasPrev = ExpState.page > 1;
+    const hasNext = ExpState.page < pages;
+
+    bar.innerHTML = `
+        <div class="pagination">
+            <span class="page-info">${UI.escapeHTML(infoText)}</span>
+            <div class="pagination-list">
+                <button type="button" class="page-btn" onclick="expGoToPage(${ExpState.page - 1})" ${hasPrev ? '' : 'disabled'}>
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                </button>
+                ${btns.map(b => typeof b === 'number'
+                    ? `<button type="button" class="page-btn ${b === ExpState.page ? 'is-active' : ''}"
+                             onclick="expGoToPage(${b})" ${b === ExpState.page ? 'aria-current="page"' : ''}>
+                            ${b}
+                       </button>`
+                    : '<span class="page-ellipsis">…</span>'
+                ).join('')}
+                <button type="button" class="page-btn" onclick="expGoToPage(${ExpState.page + 1})" ${hasNext ? '' : 'disabled'}>
+                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>`;
+    UI.refreshIcons();
+}
+
+function expGoToPage(page) {
+    const n = Math.max(1, Math.floor(Number(page)) || 1);
+    ExpState.page = n;
+    applyExpFilters();
+}
+
+/** Semáforo de 15 días hábiles restantes. */
+function computeUrgency(t) {
+    const isClosed = ['APROBADO', 'RECHAZADO', 'SUSTENTADO'].includes(t.status);
+    if (isClosed) return { tone: 'success', days: 0, label: 'Revisado' };
+    const info = businessDaysInfo(t);
+    return { tone: info.tone, days: info.remaining, label: info.label };
+}
+
+function rankUrgency(u) {
+    return u.tone === 'danger' ? 2 : (u.tone === 'warning' ? 1 : 0);
+}
+
+function sortByUrgency(list) {
+    // Urgencia: más urgente (rango alto) primero.
+    return list.slice().sort((a, b) => {
+        const ra = rankUrgency(computeUrgency(a));
+        const rb = rankUrgency(computeUrgency(b));
+        if (ra !== rb) return rb - ra;
+        return (computeUrgency(a).days - computeUrgency(b).days);
+    });
+}
+
+function slaCellHtml(t) {
+    const u = computeUrgency(t);
+    return `<td class="sla-cell" title="${UI.escapeAttr(u.label || 'Sin plazo')}">
+        <span class="badge badge-${u.tone}">${UI.escapeHTML(u.label || 'Sin plazo')}</span>
+    </td>`;
+}
+
+function expSortSla() {
+    ExpState.sortKey = 'sla';
+    ExpState.sortDir = ExpState.sortDir === 'asc' ? 'desc' : 'asc';
+    ExpState.page = 1;
+    const arrow = document.getElementById('slaSortArrow');
+    if (arrow) arrow.textContent = ExpState.sortDir === 'asc' ? '▲' : '▼';
+    applyExpFilters();
+}
+window.expSortSla = expSortSla;
+window.expGoToPage = expGoToPage;
 
 /** Semáforo de 15 días hábiles con días transcurridos y restantes. */
 function businessDaysInfo(thesis) {
@@ -232,8 +373,6 @@ function renderExpedientes(list) {
         SUSTENTACION: 'Etapa 3 · Sustentación',
     };
     tbody.innerHTML = list.map(t => {
-        const dl = UI.reviewDeadline(t);
-        const days = businessDaysInfo(t);
         const isUnassigned = t.status === 'REGISTRADO';
         const isClosed = ['APROBADO', 'RECHAZADO', 'SUSTENTADO'].includes(t.status);
         const stageName = STAGE_LABELS[t.current_stage] || `Etapa ${t.stage || 1}`;
@@ -263,17 +402,7 @@ function renderExpedientes(list) {
             <td>${t.status === 'EN_REVISION'
                 ? `<button type="button" class="badge badge-primary" style="cursor:pointer" onclick="openExpedienteJurados('${encodeURIComponent(t.id)}')" title="Ver jurados asignados">En revisi&oacute;n</button>`
                 : UI.statusBadge(t.status)}</td>
-            <td>
-                <div class="deadline-cell">
-                    ${isClosed
-                        ? `<span class="badge badge-success"><span class="status-dot"></span> Revisado</span>`
-                        : `<span class="badge ${days.badge}">
-                               <span class="status-dot"></span> ${UI.escapeHTML(days.label)}
-                           </span>
-                           <div class="progress is-${days.tone}"><span style="width:${days.progress}%"></span></div>
-                           ${dl ? `<span class="text-muted" style="font-size:.7rem">${UI.escapeHTML(dl.label)}</span>` : ''}`}
-                </div>
-            </td>
+            ${slaCellHtml(t)}
             <td class="col-actions">
                 <div class="row gap-2 row-wrap">
                     ${needsFormal
@@ -299,6 +428,231 @@ function renderExpedientes(list) {
 
     UI.refreshIcons();
 }
+
+/* ===================================================================== */
+/* Detalle: Gestión (Validación de requisitos / Jurados / Estado)         */
+/* ===================================================================== */
+
+/** Semáforo de 15 días hábiles en la cabecera del expediente (validación). */
+function renderSlaBanner(thesis) {
+    const banner = document.getElementById('verExpSlaBanner');
+    if (!banner || !thesis) {
+        if (banner) banner.hidden = true;
+        return;
+    }
+    const info = businessDaysInfo(thesis);
+    banner.hidden = false;
+    banner.className = `ver-exp-sla sla-${info.tone}`;
+    banner.innerHTML = `
+        <div class="row-between">
+            <span class="eyebrow">Semáforo de 15 días hábiles (validación formal)</span>
+            <span class="badge badge-${info.tone}"><span class="status-dot"></span>${UI.escapeHTML(info.label)}</span>
+        </div>
+        <div class="progress is-${info.tone}" style="height:.375rem"><span style="width:${info.progress}%"></span></div>
+        <p class="text-muted" style="font-size:.6875rem">
+            ${thesis.traffic_light && thesis.traffic_light.state ? `Estado del plazo: ${UI.escapeHTML(thesis.traffic_light.state)}` : ''}
+            ${thesis.due_date ? ` · Vencimiento: ${UI.escapeHTML(thesis.due_date)}` : ''}
+        </p>`;
+    UI.refreshIcons();
+}
+
+const REQUISITOS_FORMAL = [
+    { type: 'BOLETA_PAGO', label: 'Recibo de pago', hint: 'Recibo de pago normalizado por Secretaría' },
+    { type: 'REPORTE_SIMILITUD', label: 'Reporte de similitud (Turnitin)', hint: 'Percentaje de similitud y fecha de carga' },
+    { type: 'CONSTANCIA_SIMILITUD', label: 'Constancia de similitud', hint: 'Formulario complementario (por reglamento)' },
+    { type: 'CARTA_APROBACION', label: 'Carta de aceptación del asesor', hint: 'Firma del docente asesor sobre la tesis' }
+];
+
+function requisitoCardHtml(req, thesis) {
+    const docs = Array.isArray(thesis.documents) ? thesis.documents : [];
+    const doc = docs.find(d => String(d.type || '').toUpperCase() === req.type);
+    const present = !!doc;
+    const viewBtn = doc
+        ? `<a href="ver-expediente.php?id=${encodeURIComponent(thesis.id)}" class="btn btn-ghost btn-sm">Ver</a>`
+        : '';
+    return `
+        <article class="requisito-card ${present ? 'is-present' : 'is-missing'}">
+            <span class="requisito-icon"><i data-lucide="${present ? 'check-circle-2' : 'alert-circle'}" class="w-4 h-4"></i></span>
+            <div class="min-w-0">
+                <p class="requisito-name">${UI.escapeHTML(req.label)}</p>
+                <p class="requisito-hint">${UI.escapeHTML(req.hint)}</p>
+            </div>
+            <span class="badge ${present ? 'badge-success' : 'badge-danger'}">${present ? 'Presente' : 'Falta'}</span>
+            ${viewBtn}
+        </article>`;
+}
+
+function renderValidacionRequisitos(thesis) {
+    const root = document.getElementById('expDetTab1');
+    if (!root) return;
+    root.innerHTML = `
+        <section class="requisitos-section">
+            <div class="doc-upload-head">
+                <p class="eyebrow">Validación de requisitos</p>
+                <p class="doc-upload-sub">Pago, similitud y carta del asesor</p>
+            </div>
+            <div class="requisitos-grid">
+                ${REQUISITOS_FORMAL.map(r => requisitoCardHtml(r, thesis)).join('')}
+            </div>
+            <div class="row gap-2 mt-4">
+                <button type="button" class="btn btn-primary"
+                        onclick="openSecAction('formal','${encodeURIComponent(thesis.id)}')">Aprobar requisitos</button>
+                <button type="button" class="btn btn-danger"
+                        onclick="openSecAction('formal','${encodeURIComponent(thesis.id)}')">Devolver al tesista</button>
+            </div>
+        </section>`;
+    UI.refreshIcons();
+}
+
+/* --- Jurados (tab 2) --- */
+
+let expDetTeachers = [];
+
+async function fetchExpDetTeachers() {
+    if (!expDetTeachers.length) {
+        try {
+            expDetTeachers = await (window.services?.users?.teachers() || api.get('/users/teachers')) || [];
+        } catch (e) { expDetTeachers = []; }
+    }
+    return expDetTeachers;
+}
+
+function renderAssignForm() {
+    const box = document.getElementById('expDetAssignForm');
+    if (!box || !expDetTeachers.length) {
+        if (box) box.innerHTML = '';
+        return;
+    }
+    const opts = (cat) => expDetTeachers
+        .filter(t => (t.category || 'AUXILIAR') === cat)
+        .map(t => `<option value="${t.id}">${UI.escapeHTML(t.name)}</option>`)
+        .join('');
+    box.innerHTML = `
+        <div class="doc-upload-head">
+            <p class="eyebrow">Conformar el jurado evaluador</p>
+            <span class="badge badge-neutral">4 cargos obligatorios</span>
+        </div>
+        <div class="assign-form">
+            <label class="field" style="width:100%">
+                <span class="label">Presidente *</span>
+                <select id="expDetPresident" class="select">${opts('PRINCIPAL')}</select>
+            </label>
+            <label class="field" style="width:100%">
+                <span class="label">Secretario *</span>
+                <select id="expDetSecretary" class="select">${opts('PRINCIPAL')}</select>
+            </label>
+            <label class="field" style="width:100%">
+                <span class="label">Vocal *</span>
+                <select id="expDetVocal" class="select">${opts('PRINCIPAL')}</select>
+            </label>
+            <label class="field" style="width:100%">
+                <span class="label">Accesitario (auxiliar)</span>
+                <select id="expDetAccesitario" class="select">${opts('AUXILIAR')}</select>
+            </label>
+        </div>`;
+    UI.refreshIcons();
+}
+
+function renderAsignJurado(thesis) {
+    const root = document.getElementById('expDetTab2');
+    if (!root) return;
+    const juries = Array.isArray(thesis.juries) ? thesis.juries : [];
+    root.innerHTML = `
+        <div class="row-between">
+            <h3 class="section-title">Asignación de Jurado</h3>
+            <button type="button" class="btn btn-primary" onclick="assignJuryFromDet('${encodeURIComponent(thesis.id)}')">
+                Asignar jurado
+            </button>
+        </div>
+        <div id="expDetJuriesList" style="margin-top:.75rem">
+            ${buildJuradosAsignadosMarkup(juries)}
+        </div>
+        <div id="expDetAssignForm"></div>
+        <div id="expDetAssignWarning" style="margin-top:.5rem"></div>`;
+    fetchExpDetTeachers().then(renderAssignForm);
+    UI.refreshIcons();
+}
+
+function assignJuryFromDet(thesisId) {
+    const read = id => document.getElementById(id)?.value || '';
+    const ids = {
+        president: read('expDetPresident'),
+        secretary: read('expDetSecretary'),
+        vocal: read('expDetVocal'),
+        accesitario: read('expDetAccesitario')
+    };
+    const warning = document.getElementById('expDetAssignWarning');
+    const showError = msg => warning && (warning.innerHTML = msg ? `<p class="text-danger" style="font-size:.8125rem">${UI.escapeHTML(msg)}</p>` : '');
+
+    if (!ids.president || !ids.secretary || !ids.vocal || !ids.accesitario) {
+        showError('Seleccione Presidente, Secretario, Vocal y Accesitario.');
+        return;
+    }
+    const all = [ids.president, ids.secretary, ids.vocal, ids.accesitario];
+    if (new Set(all).size !== all.length) {
+        showError('El Presidente, Secretario, Vocal y Accesitario deben ser personas distintas.');
+        return;
+    }
+    const advisorId = String(currentAdvisorId || ((cachedThesesForAssign.find(t => String(t.id) === String(thesisId)) || {}).advisor_teacher_id));
+    if (advisorId && advisorId !== 'undefined' && all.some(id => String(id) === advisorId)) {
+        showError('El asesor del expediente no puede integrar el jurado.');
+        return;
+    }
+    showError();
+
+    const juries = [
+        { teacher_id: parseInt(ids.president, 10), role: 'PRESIDENTE' },
+        { teacher_id: parseInt(ids.secretary, 10), role: 'SECRETARIO' },
+        { teacher_id: parseInt(ids.vocal, 10), role: 'VOCAL' },
+        { teacher_id: parseInt(ids.accesitario, 10), role: 'ASESOR' }
+    ];
+    UI.setLoading(document.getElementById('assignJuryBtn'), true);
+    api.post(`/theses/${encodeURIComponent(thesisId)}/assign-jury`, { juries })
+        .then(res => {
+            if (res && res.error) { UI.notify(res.error, 'error'); return; }
+            UI.notify(`Terna asignada. Se asignaron ${(res && res.count) || 4} jurado(s).`,  'success');
+            renderAsignJurado(res && res.thesis ? res.thesis : (cachedThesesForAssign.find(t => String(t.id) === String(thesisId)) || {}));
+        });
+}
+
+/* --- Estado del flujo (tab 3) --- */
+
+function renderEstadoFlujo(thesis) {
+    const root = document.getElementById('expDetTab3');
+    if (!root) return;
+    const stageLabels = {
+        1: 'Etapa 1 · Proyecto',
+        2: 'Etapa 2 · Borrador',
+        3: 'Etapa 3 · Sustentación'
+    };
+    const events = Array.isArray(thesis.events) ? thesis.events : [];
+    const lastEvent = events[0];
+    root.innerHTML = `
+        <section class="flow-status">
+            <div class="flow-status-row">
+                <span class="flow-label">Etapa actual</span>
+                <strong class="flow-value">${UI.escapeHTML(stageLabels[thesis.stage] || thesis.stage_name || `Etapa ${thesis.stage || 1}`)}</strong>
+            </div>
+            <div class="flow-status-row">
+                <span class="flow-label">Fecha de registro</span>
+                <strong>${UI.escapeHTML(thesis.submission_date ? UI.formatDateTime(thesis.submission_date) : '—')}</strong>
+            </div>
+            ${lastEvent ? `<div class="flow-status-row"><span class="flow-label">Último movimiento</span><strong class="text-muted">${UI.escapeHTML(lastEvent.description)}</strong></div>` : ''}
+            <div class="flow-actions">
+                <button type="button" class="btn btn-outline" onclick="openSecAction('formal','${encodeURIComponent(thesis.id)}')">Derivar expediente al tesista</button>
+            </div>
+        </section>`;
+    UI.refreshIcons();
+}
+
+window.expDetTab = function (tabId) {
+    document.querySelectorAll('#verExpTabs .ver-exp-tab').forEach(t => {
+        const active = t.dataset.tab === tabId;
+        t.classList.toggle('is-active', active);
+        t.setAttribute('aria-selected', String(active));
+    });
+    document.querySelectorAll('.ver-exp-tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== tabId));
+};
 
 /* ===================================================================== */
 /* Ver expediente (detalle completo)                                     */
@@ -337,6 +691,7 @@ async function loadVerExpediente() {
         return;
     }
 
+    renderDetailSections(thesis);
     renderVerExpedienteInfo(thesis);
     renderVerExpedienteDocumentos(thesis);
     UI.refreshIcons();

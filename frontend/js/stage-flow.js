@@ -9,7 +9,9 @@
     pendiente: { icon: "clock", label: "Pendiente", cls: "is-pending", badge: "badge-neutral" }
   };
   const esc = (v) => window.UI.escapeHTML(v ?? "");
+
   function stepperHTML(flow) {
+    if (window.ExpedienteUI) return window.ExpedienteUI.stepperHtml(flow);
     const items = (flow.stages || []).map((s, i) => {
       const st = STATUS[s.status] || STATUS.pendiente;
       const last = i === flow.stages.length - 1;
@@ -24,34 +26,46 @@
         <div class="progress flex-1"><span style="width:${flow.progress_percent || 0}%"></span></div>
         <strong class="text-sm text-[#14532d]">${flow.progress_percent || 0}%</strong></div>`;
   }
-  function stageCardHTML(s, role) {
+
+  function stageCardHTML(s, role, thesisDocs) {
     const st = STATUS[s.status] || STATUS.pendiente;
-    const docs = (s.documents || []).map(d =>
-      `<li class="list-item"><span class="flex items-center gap-2 text-xs"><i data-lucide="file-text" class="w-4 h-4 text-slate-400"></i>${esc(d.name)}</span>
-       <span class="text-[11px] text-slate-400">${esc(d.uploaded_at || "")}</span></li>`).join("") || '<li class="text-xs text-slate-400">Sin documentos aún.</li>';
+    // Documentos de la etapa; si el expediente es antiguo y aún no tiene
+    // documentos vinculados a la etapa, se usan los del expediente completo.
+    const stageDocs = (s.documents && s.documents.length) ? s.documents : (thesisDocs || []);
     const obs = (s.observations || []).map(o =>
       `<li class="list-item"><div><span class="badge badge-warning">${esc(o.category)}</span>
        <p class="text-xs mt-1">${esc(o.content)}</p><p class="text-[11px] text-slate-400">${esc(o.author_role)} · ${esc(o.created_at)}</p></div></li>`).join("");
     const cl = s.checklist;
-    const checklist = cl && Array.isArray(cl.items) ? `<ul class="stack-sm">${cl.items.map(i =>
-      `<li class="list-item"><span class="flex items-center gap-2 text-xs"><i data-lucide="${i.uploaded ? "check-circle-2" : (i.optional ? "minus-circle" : "alert-circle")}" class="w-4 h-4 ${i.uploaded ? "text-emerald-600" : (i.optional ? "text-slate-400" : "text-amber-600")}"></i>${esc(i.label)}${i.optional ? " (opcional)" : ""}</span><span class="text-[11px] text-slate-400">${i.uploaded ? "Subido" : "Pendiente"}</span></li>`).join("")}</ul>` : "";
     const canUpload = role === "TESISTA" && (s.status === "en_proceso" || s.status === "observado");
     const canSubmit = canUpload && (!cl || cl.complete) && (s.documents || []).length + ((cl && cl.items.filter(i => i.uploaded).length) || 0) > 0;
     const canReview = role === "JURADO" && s.status === "en_revision";
     const canValidate = (role === "SECRETARIA" || role === "ADMINISTRADOR") && (s.status === "en_revision" || s.status === "completado");
     const locked = s.status === "pendiente";
     const plazo = window.StageDocuments && s.deadline ? window.StageDocuments.deadlineHtml(s.deadline) : "";
+    const docCards = !locked && window.StageDocuments
+      ? window.StageDocuments.uploadFieldsHtml(s.code, stageDocs, {
+          observado: s.status === "observado",
+          stageStatus: s.status,
+          canUpload: canUpload
+        })
+      : "";
+    const checklistSummary = !locked && cl && Array.isArray(cl.items) && cl.items.length
+      ? `<div class="doc-upload-head">
+          <p class="eyebrow">Checklist normativo</p>
+          <span class="badge ${cl.complete ? "badge-success" : "badge-warning"}">
+            ${cl.items.filter(i => i.uploaded).length}/${cl.items.length} requisitos
+          </span>
+        </div>`
+      : "";
+
     return `<section class="card card-pad stack-sm" data-stage-id="${s.id}" data-stage-code="${esc(s.code)}">
       <div class="row-between"><h3 class="section-title"><i data-lucide="${st.icon}" class="w-5 h-5"></i>${esc(s.name)}</h3>
       <span class="badge ${st.badge}">${esc(st.label)}</span></div>
       ${plazo}
       ${locked ? `<div class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500 flex items-center gap-2">
         <i data-lucide="lock" class="w-4 h-4"></i>Disponible solo después de aprobar la etapa anterior.</div>` : ""}
-      ${checklist ? `<h4 class="eyebrow">Documentos requeridos</h4>${checklist}` : ""}
-      <ul class="stack-sm">${docs}</ul>
-      ${canUpload ? `<label class="dropzone" data-dropzone><span class="dropzone-icon"><i data-lucide="upload-cloud" class="w-6 h-6"></i></span>
-        <span class="dropzone-title">Subir PDF de esta etapa</span><span class="dropzone-hint">Solo PDF/DOC/DOCX</span>
-        <input type="file" accept=".pdf,.doc,.docx" data-file-input></label>` : ""}
+      ${checklistSummary}
+      ${docCards}
       ${obs ? `<h4 class="eyebrow">Observaciones</h4><ul class="stack-sm">${obs}</ul>` : ""}
       <div class="flex flex-wrap gap-2">
         ${canSubmit ? `<button class="btn btn-primary" data-action="submit">Enviar a revisión</button>` : ""}
@@ -84,11 +98,14 @@
       <h4 class="eyebrow">Historial de eventos</h4><ul>${events}</ul></aside>`;
   }
   function render(root, flow, role) {
-    root.innerHTML = `<section class="card card-pad stack-sm">
-        <p class="eyebrow">Flujo de Etapas Dinámico</p>
-        <h2 class="page-title">${esc(flow.thesis.title)}</h2>${stepperHTML(flow)}</section>
+    const header = window.ExpedienteUI
+      ? window.ExpedienteUI.headerHtml(flow)
+      : `<section class="card card-pad stack-sm">
+          <p class="eyebrow">Flujo de Etapas Dinámico</p>
+          <h2 class="page-title">${esc(flow.thesis.title)}</h2>${stepperHTML(flow)}</section>`;
+    root.innerHTML = `${header}
       <div class="stage-flow-layout">
-        <div class="stage-flow-main stack">${(flow.stages || []).map(s => stageCardHTML(s, role)).join("")}</div>
+        <div class="stage-flow-main stack">${(flow.stages || []).map(s => stageCardHTML(s, role, flow.thesis && flow.thesis.documents)).join("")}</div>
         ${sidebarHTML(flow)}</div>`;
     window.UI.refreshIcons();
   }
@@ -118,9 +135,14 @@
         const check = window.StageDocuments.validateFile(card.dataset.stageCode, docType, input.files[0]);
         if (!check.ok) { window.UI.notify(check.error, "error"); input.value = ""; return; }
       }
-      const fd = new FormData(); fd.append("file", input.files[0]);
-      const data = await (window.services?.stages?.uploadDocument(tid(), card.dataset.stageId, input.files[0]) || api.post(`/stages/thesis/${tid()}/stages/${card.dataset.stageId}/documents`, fd));
-      if (data && data.error) window.UI.notify(data.error || "Error al subir", "error"); else { window.UI.notify("PDF subido", "success"); reload(); }
+      const fd = new FormData();
+      fd.append("file", input.files[0]);
+      fd.append("type", docType);
+      fd.append("name", input.files[0].name);
+      const data = await (window.services?.stages?.uploadDocument(tid(), card.dataset.stageId, input.files[0], { type: docType, name: input.files[0].name })
+        || api.post(`/stages/thesis/${tid()}/stages/${card.dataset.stageId}/documents`, fd));
+      if (data && data.error) window.UI.notify(data.error || "Error al subir", "error");
+      else { window.UI.notify("Documento subido", "success"); input.value = ""; reload(); }
     });
   }
   window.StageFlow = { render, bind, stepperHTML };

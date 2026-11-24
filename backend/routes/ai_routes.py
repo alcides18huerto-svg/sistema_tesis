@@ -473,10 +473,6 @@ def update_llm_config():
     if api_key and not (6 <= len(api_key) <= 500):
         return jsonify({"error": "La API key debe tener entre 6 y 500 caracteres."}), 400
 
-    current = llm_service.get_public_config()
-    if enabled and not api_key and not current.get('api_key_set'):
-        return jsonify({"error": "Debe registrar una API key antes de habilitar el asistente."}), 400
-
     user = get_request_user()
     config = llm_service.save_config(
         base_url=base_url,
@@ -501,7 +497,7 @@ def update_llm_config():
 @ai_bp.route('/llm/test', methods=['POST'])
 @role_required('ADMINISTRADOR')
 def test_llm_connection():
-    """Verifica URL + API key + modelo con una llamada mínima al proveedor."""
+    """Verifica URL + modelo (y API key si se registró) con una llamada mínima al proveedor."""
     try:
         result = llm_service.test_connection()
     except llm_service.LLMError as exc:
@@ -536,8 +532,8 @@ def llm_review_thesis(thesis_id):
 
     if not llm_service.is_enabled():
         return jsonify({
-            "error": ("El asistente IA no está configurado. Un administrador "
-                      "debe registrar la API key en el panel.")
+            "error": ("El asistente IA no está habilitado o no está configurado. "
+                      "Un administrador debe habilitarlo en el panel.")
         }), 400
 
     data = request.get_json(silent=True) or {}

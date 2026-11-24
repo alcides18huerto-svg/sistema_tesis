@@ -173,7 +173,7 @@ function renderThesesTable(list) {
                     <span class="text-muted" style="font-size:.7rem">Plazo normativo: ${days.total} días hábiles</span>
                 </div>
             </td>
-            <td class="col-actions">
+            <td class="col-actions is-wrap">
                 <button type="button" onclick="openAiModalForThesis('${encodeURIComponent(t.id)}', '${UI.escapeAttr(t.title || '')}', '${UI.escapeAttr(t.author || '')}', '${UI.escapeAttr(stage)}')"
                         class="btn btn-outline btn-sm !text-indigo-600 !border-indigo-200 hover:!bg-indigo-50 font-medium"
                         title="Revisar estructura y predicción con IA">
@@ -184,15 +184,15 @@ function renderThesesTable(list) {
                     <i data-lucide="eye" width="14" height="14"></i>
                     <span>Detalle</span>
                 </a>
-                ${evalDone
-                ? `<a href="evaluacion.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(stage)}" class="btn btn-outline btn-sm">
-                         <i data-lucide="file-text" width="14" height="14"></i>
-                         <span>Detalles</span>
-                       </a>`
-                : `<a href="evaluacion.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(stage)}" class="btn btn-primary btn-sm">
-                         <i data-lucide="edit-3" width="14" height="14"></i>
-                         <span>Evaluar</span>
-                       </a>`}
+                <!-- Las DOS acciones (Detalle + Evaluar) permanecen siempre
+                     disponibles, también al 100%. Si el dictamen ya está
+                     registrado, "Evaluar" abre la vista en solo lectura. -->
+                <a href="evaluacion.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(stage)}"
+                   class="btn ${evalDone ? 'btn-outline' : 'btn-primary'} btn-sm"
+                   ${evalDone ? 'title="Dictamen registrado · vista de solo lectura"' : 'title="Registrar dictamen"'}>
+                    <i data-lucide="${evalDone ? 'file-check-2' : 'edit-3'}" width="14" height="14"></i>
+                    <span>Evaluar</span>
+                </a>
             </td>
         </tr>`;
     }).join('');

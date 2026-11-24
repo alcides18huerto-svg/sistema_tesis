@@ -49,6 +49,9 @@ const Etapa3Sustentacion = (() => {
         thesis = (await loadThesisDetail(thesisId)) || flow.thesis;
         stage3 = flow.stages.find(s => s.order === 3) || flow.stages[2];
 
+        // Cabecera global: stepper de 3 etapas + estado + semáforo de 15 días.
+        renderExpedienteHeader(flow);
+
         // Restricción de continuidad: etapa 3 requiere etapa 2 completada
         renderContinuidad();
 
@@ -81,6 +84,7 @@ const Etapa3Sustentacion = (() => {
         thesisId = flow.thesis.id;
         thesis = (await loadThesisDetail(thesisId)) || flow.thesis;
         stage3 = flow.stages.find(s => s.order === 3) || flow.stages[2];
+        renderExpedienteHeader(flow);
         renderContinuidad();
         renderMeta(thesis);
         renderProgress(flow.progress_percent, flow.current_stage);
@@ -91,6 +95,13 @@ const Etapa3Sustentacion = (() => {
         renderProgramacion();
         renderJurado();
         renderCalificacion();
+    }
+
+    function renderExpedienteHeader(flow) {
+        const root = document.getElementById('expedienteHeader');
+        if (root && window.ExpedienteUI) {
+            window.ExpedienteUI.renderHeader(root, flow, 'SUSTENTACION');
+        }
     }
 
     function renderContinuidad() {
@@ -272,10 +283,11 @@ const Etapa3Sustentacion = (() => {
             default: html = `<p class="text-slate-500 text-center py-4">No hay acción pendiente.</p>`;
         }
 
-        const plazoHtml = window.StageDocuments
+        const plazoHtml = (stage3 && stage3.status !== 'observado') && window.StageDocuments
             ? window.StageDocuments.deadlineHtml(stage3 && stage3.deadline) : '';
-        const docsHtml = window.StageDocuments
-            ? window.StageDocuments.uploadFieldsHtml('SUSTENTACION', (thesis && thesis.documents) || []) : '';
+        const docsHtml = (stage3 && stage3.status !== 'observado') && window.StageDocuments
+            ? window.StageDocuments.uploadFieldsHtml('SUSTENTACION', (thesis && thesis.documents) || [],
+                { stageStatus: stage3 && stage3.status }) : '';
         container.innerHTML = plazoHtml + html + docsHtml;
         UI.refreshIcons();
         attachActionListeners(currentStep.n);
@@ -731,7 +743,7 @@ const Etapa3Sustentacion = (() => {
                 fd.append('name', input.files[0].name);
                 fd.append('type', docType);
                 if (stage3) fd.append('stage_id', stage3.id);
-                const btn = input.closest('.dropzone');
+                const btn = input.closest('.doc-card-upload') || input.closest('.dropzone');
                 UI.setLoading(btn, true, 'Subiendo…');
                 try {
                     const data = await (window.services?.documents?.upload(thesisId, input.files[0], { name: input.files[0].name, type: docType }) || api.post('/documents/upload', fd));

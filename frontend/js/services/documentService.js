@@ -13,9 +13,11 @@
             fd.append('type', type || 'PDF_TESIS');
             return api.post('/documents/upload', fd);
         },
-        uploadToStage(thesisId, stageId, file) {
+        uploadToStage(thesisId, stageId, file, meta = {}) {
             const fd = new FormData();
             fd.append('file', file);
+            fd.append('name', meta.name || file.name || 'documento');
+            if (meta.type) fd.append('type', meta.type);
             return api.post(`/stages/thesis/${thesisId}/stages/${stageId}/documents`, fd);
         }
     };

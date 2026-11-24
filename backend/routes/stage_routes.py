@@ -9,6 +9,7 @@ from flask import Blueprint, request, jsonify
 from backend.models.thesis import Thesis
 from backend.models.teacher import Teacher
 from backend.models.student import Student
+from backend.models.thesis_stage import STAGE_REQUIRED_DOCS
 from backend.services.stage_flow_service import StageFlowService, StageFlowError
 from backend.services.document_service import DocumentService
 from backend.services.audit_service import AuditService
@@ -81,8 +82,18 @@ def upload_stage_document(thesis_id, stage_id):
         stage = StageFlowService._get_stage(thesis_id, stage_id)
         if stage.status in ("completado", "en_revision"):
             raise StageFlowError("No puede subir documentos en este estado de la etapa", 409)
+
+        # El tipo enviado por la tarjeta de documento permite que el checklist
+        # normativo marque el requisito correcto (antes todo se guardaba como
+        # PDF_TESIS y los requisitos nunca se completaban).
+        doc_type = sanitize_string(request.form.get("type", "")).strip().upper()
+        allowed_types = {t for t, _label, _optional in STAGE_REQUIRED_DOCS.get(stage.code, [])}
+        if doc_type and doc_type not in allowed_types:
+            raise StageFlowError("Tipo de documento no válido para esta etapa", 400)
+
         doc, error = DocumentService.upload(thesis_id, request.files["file"],
-                                            sanitize_string(request.form.get("name", "")), "PDF_TESIS")
+                                            sanitize_string(request.form.get("name", "")),
+                                            doc_type or None)
         if error:
             raise StageFlowError(error, 400)
         doc.thesis_stage_id = stage.id

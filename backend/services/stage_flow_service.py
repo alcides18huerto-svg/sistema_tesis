@@ -76,11 +76,21 @@ class StageFlowService:
         return Document.query.filter_by(thesis_id=thesis.id).all()
 
     @staticmethod
+    def _stage_documents(thesis, stage):
+        """Documentos vinculados a la etapa evaluada (por tipo)."""
+        if stage is None:
+            return None
+        docs = list(stage.documents or [])
+        return docs if docs else None
+
+    @staticmethod
     def _checklist(thesis, stage):
         """Checklist de documentos requeridos de la etapa según los documentos
         ya subidos al expediente (por tipo). Los opcionales no bloquean."""
         required = STAGE_REQUIRED_DOCS.get(stage.code, [])
-        docs = StageFlowService._thesis_documents(thesis)
+        # Se evalúa contra los documentos de la propia etapa; si esta aún no
+        # tiene relación explícita, se usan los del expediente completo.
+        docs = StageFlowService._stage_documents(thesis, stage) or StageFlowService._thesis_documents(thesis)
         types_present = {(d.type or '').upper() for d in docs}
         items = []
         missing = []

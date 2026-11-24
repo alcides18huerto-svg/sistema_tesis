@@ -26,6 +26,21 @@ include '../includes/sidebar.php';
                 </span>
             </div>
 
+            <!-- Indicador del plazo base configurado -->
+            <section class="card card-pad row items-center gap-4 flex-wrap">
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="status-dot" style="background:#166534"></span>
+                    <span class="font-bold text-[#14532d]" id="holidayBaseDays">Plazo base del sistema: 15 días hábiles</span>
+                </div>
+                <div class="flex items-center gap-4 text-xs text-slate-500 min-w-0">
+                    <span class="flex items-center gap-2"><i data-lucide="badge-check-2" class="w-3.5 h-3.5"></i>Feriados registrados: <strong class="font-semibold" id="holidaysTotalCount">0</strong></span>
+                    <span class="flex items-center gap-2"><i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i>Último actualizado: <span id="holidayBaseDaysUpdated" class="font-semibold">—</span></span>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm ml-auto" onclick="loadCalendarConfig()" title="Recargar indicadores">
+                    <i data-lucide="refresh-cw" width="13" height="13"></i><span>Actualizar indicadores</span>
+                </button>
+            </section>
+
             <div class="grid lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-6">
 
                 <!-- Alta de feriado -->

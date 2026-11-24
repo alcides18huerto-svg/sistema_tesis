@@ -397,17 +397,284 @@
 
     .table-wrap {
         @apply w-full overflow-x-auto;
+        max-width: 100%;
+        -webkit-overflow-scrolling: touch;
     }
 
-    /* Mantiene separadas las columnas de datos y permite desplazamiento
-       controlado en pantallas donde la tabla completa no cabe. */
+    /* La tabla ocupa el ancho disponible y solo crece (con scroll horizontal)
+       cuando su contenido real no cabe. Antes se forzaba min-width:48rem, lo
+       que provocaba desborde de columnas incluso con espacio de sobra. */
     .table-wrap .table {
-        min-width: 48rem;
+        width: 100%;
+        min-width: max-content;
+    }
+
+    /* Texto largo (títulos, códigos, estados): se ajusta en lugar de empujar
+       la columna y desbordar el contenedor. */
+    .table-wrap .table th,
+    .table-wrap .table td {
+        overflow-wrap: anywhere;
     }
 
     .table .col-actions {
-        min-width: 13rem;
+        min-width: 12rem;
         white-space: nowrap;
+    }
+
+    /* Variante para bandejas con varias acciones: los botones pasan a la
+       siguiente línea en vez de desbordar la celda. */
+    .table .col-actions.is-wrap {
+        white-space: normal;
+    }
+
+    .table.is-compact thead th { @apply px-2.5 py-2 text-[10px]; }
+    .table.is-compact tbody td { @apply px-2.5 py-2 text-[11px]; }
+    .table.is-compact td.mono { @apply text-[11px]; }
+    .table.is-compact .sla-cell { @apply whitespace-nowrap text-[11px]; }
+    .sla-cell-th { @apply cursor-pointer; }
+
+    /* --- Barra de paginación --- */
+    .pagination {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .75rem;
+        padding: .5rem 0;
+    }
+
+    .pagination-list {
+        display: flex;
+        align-items: center;
+        gap: .25rem;
+        flex-wrap: wrap;
+    }
+
+    .page-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 2rem;
+        height: 2rem;
+        padding: 0 .5rem;
+        border: 1px solid #d1d5db;
+        border-radius: .5rem;
+        background: #fff;
+        color: #64748b;
+        font-size: .6875rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color .15s ease, border-color .15s ease;
+    }
+
+    .page-btn:hover:not([disabled]) {
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+        color: #14532d;
+    }
+
+    .page-btn.is-active {
+        background: #14532d;
+        border-color: #14532d;
+        color: #fff;
+    }
+
+    .page-btn[disabled] { opacity: .35; cursor: not-allowed; }
+
+    .page-ellipsis {
+        width: 2rem;
+        text-align: center;
+        font-size: .6875rem;
+        color: #94a3b8;
+    }
+
+    .page-info {
+        font-size: .6875rem;
+        color: #64748b;
+    }
+
+    .assign-form {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: .5rem;
+    }
+
+    @media (min-width: 640px) {
+        .assign-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    /* --- Detalle del expediente: secciones de gestión (Secretaría) --- */
+    .ver-exp-sla {
+        padding: .75rem 1rem;
+        border-radius: .75rem;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+    }
+
+    .ver-exp-sla.sla-ok { border-color: #bbf7d0; background: #f0fdf4; }
+    .ver-exp-sla.sla-warning { border-color: #fde68a; background: #fffbeb; }
+    .ver-exp-sla.sla-danger { border-color: #fecaca; background: #fef2f2; }
+    .ver-exp-sla.sla-success { border-color: #bbf7d0; background: #f0fdf4; }
+    .ver-exp-sla .eyebrow { color: #64748b; font-size: .625rem; }
+    .ver-exp-sla p { font-size: .75rem; }
+
+    .ver-exp-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .25rem;
+        margin-top: .75rem;
+        padding-bottom: .25rem;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .ver-exp-tab {
+        padding: .5rem .875rem;
+        border: 1px solid transparent;
+        border-radius: .625rem .625rem 0 0;
+        font-size: .8125rem;
+        font-weight: 600;
+        color: #64748b;
+        background: transparent;
+        cursor: pointer;
+        transition: background-color .15s ease, border-color .15s ease;
+    }
+
+    .ver-exp-tab:hover { background: #f0fdf4; color: #14532d; }
+    .ver-exp-tab.is-active { border-bottom-color: #14532d; background: #fff; color: #14532d; border-color: #e2e8f0; }
+    .ver-exp-tab-panel { min-height: 2rem; }
+
+    /* --- Validación de requisitos --- */
+    .requisitos-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: .5rem;
+    }
+
+    @media (min-width: 640px) {
+        .requisitos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .requisito-card {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        min-width: 0;
+        padding: .625rem .75rem;
+        border: 1px solid #e2e8f0;
+        border-radius: .75rem;
+        background: #fff;
+    }
+
+    .requisito-card.is-present { border-color: #bbf7d0; }
+    .requisito-card.is-missing { border-color: #e2e8f0; background: #f8fafc; }
+
+    .requisito-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 2rem;
+        height: 2rem;
+        border-radius: .5rem;
+    }
+
+    .requisito-card.is-present .requisito-icon { color: #15803d; background: #f0fdf4; }
+    .requisito-card.is-missing .requisito-icon { color: #b91c1c; background: #fef2f2; }
+
+    .requisito-name { font-size: .8125rem; font-weight: 600; color: #0f172a; }
+    .requisito-hint { margin-top: .125rem; font-size: .6875rem; color: #94a3b8; }
+
+    /* --- Estado del flujo --- */
+    .flow-status { display: flex; flex-direction: column; gap: .5rem; }
+
+    .flow-status-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: .5rem;
+        align-items: baseline;
+        border-bottom: 1px solid #f1f5f9;
+        padding-bottom: .5rem;
+    }
+
+    .flow-label { font-size: .6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #94a3b8; }
+    .flow-value { font-size: .8125rem; font-weight: 600; color: #0f172a; }
+    .flow-actions { display: flex; margin-top: .5rem; }
+
+    /* --- Agenda de Sustentaciones (Secretaría) --- */
+    .agenda-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .5rem;
+    }
+
+    .agenda-cell {
+        min-width: 10rem;
+    }
+
+    .agenda-date {
+        font-size: .8125rem;
+        font-weight: 600;
+        color: #0f172a;
+    }
+
+    .agenda-pagination {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .75rem;
+        margin-top: .5rem;
+    }
+
+    .agenda-pagination-list {
+        display: flex;
+        align-items: center;
+        gap: .25rem;
+    }
+
+    .agenda-page-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 2rem;
+        height: 2rem;
+        padding: 0 .5rem;
+        border: 1px solid #d1d5db;
+        border-radius: .5rem;
+        background: #fff;
+        color: #64748b;
+        font-size: .6875rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .agenda-page-btn:not([disabled]):hover {
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+        color: #14532d;
+    }
+
+    .agenda-page-btn.is-active {
+        background: #14532d;
+        border-color: #14532d;
+        color: #fff;
+    }
+
+    .agenda-page-btn[disabled] { opacity: .35; cursor: not-allowed; }
+    .agenda-page-ellipsis { width: 2rem; text-align: center; color: #94a3b8; font-size: .6875rem; }
+    .agenda-page-info { font-size: .6875rem; color: #64748b; }
+    .agenda-acta { display: flex; flex-direction: column; gap: .375rem; font-size: .8125rem; }
+
+    /* Modales de agenda: navegación compacta */
+    .agenda-modal .section-title { color: #0f172a; font-weight: 700; }
+
+    /* Badge de estado de agenda en tablas */
+    .agenda-status {
+        display: inline-flex;
+        align-items: center;
+        gap: .25rem;
+        font-size: .6875rem;
     }
 
     .table tbody td {
@@ -441,6 +708,13 @@
     /* --- Plazo / progreso --- */
     .deadline-cell {
         @apply flex flex-col gap-1.5 w-full max-w-[11rem];
+    }
+
+    /* El texto del semáforo es largo ("15 / 15 días hábiles restantes") y el
+       badge global usa nowrap: sin esto desborda la columna "Plazo restante". */
+    .deadline-cell .badge {
+        white-space: normal;
+        max-width: 100%;
     }
 
     .progress {
@@ -646,7 +920,7 @@
     }
 
     .table-wrap .table {
-        min-width: 44rem;
+        min-width: max-content;
     }
 
     .page-hero {
@@ -852,5 +1126,699 @@
     /* --- Marco del visor de documentos --- */
     .viewer-frame {
         @apply w-full flex-1 min-h-[24rem] bg-white border-0;
+    }
+}
+
+/* ==========================================================================
+   Cabecera del expediente: stepper de 3 etapas, estado y semáforo
+   ========================================================================== */
+@layer components {
+
+    .exp-header {
+        @apply card p-4 sm:p-6;
+    }
+
+    .exp-header-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    .exp-code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: .6875rem;
+        font-weight: 700;
+        color: #14532d;
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        border-radius: .375rem;
+        padding: .0625rem .375rem;
+    }
+
+    .exp-title {
+        margin-top: .125rem;
+        font-size: 1.125rem;
+        line-height: 1.5rem;
+        font-weight: 700;
+        color: #0f172a;
+        overflow-wrap: anywhere;
+    }
+
+    @media (min-width: 640px) {
+        .exp-title { font-size: 1.375rem; line-height: 1.75rem; }
+    }
+
+    .exp-subtitle {
+        margin-top: .25rem;
+        font-size: .8125rem;
+        line-height: 1.25rem;
+        color: #64748b;
+    }
+
+    .exp-header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .5rem;
+    }
+
+    .exp-header-badge {
+        max-width: 100%;
+    }
+
+    .exp-stepper-wrap {
+        margin-top: 1.25rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid #e2e8f0;
+    }
+
+    .exp-stepper {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .exp-step {
+        min-width: 0;
+    }
+
+    .exp-step-top {
+        display: flex;
+        align-items: center;
+        gap: .375rem;
+    }
+
+    .exp-step-dot {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 2.25rem;
+        height: 2.25rem;
+        border-radius: 9999px;
+        border: 2px solid #cbd5e1;
+        background: #fff;
+        color: #94a3b8;
+        font-size: .75rem;
+        font-weight: 700;
+        transition: box-shadow .2s ease, background-color .2s ease, border-color .2s ease;
+    }
+
+    .exp-step-line {
+        flex: 1;
+        height: 2px;
+        border-radius: 9999px;
+        background: #e2e8f0;
+        margin-right: .375rem;
+    }
+
+    .exp-step:last-child .exp-step-line {
+        display: none;
+    }
+
+    .exp-step-body {
+        margin-top: .5rem;
+        padding-right: .5rem;
+        min-width: 0;
+    }
+
+    .exp-step-kicker {
+        font-size: .625rem;
+        line-height: .875rem;
+        font-weight: 700;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: #94a3b8;
+    }
+
+    .exp-step-name {
+        font-size: .8125rem;
+        line-height: 1.125rem;
+        font-weight: 700;
+        color: #334155;
+        overflow-wrap: anywhere;
+    }
+
+    .exp-step-badge {
+        margin-top: .25rem;
+        font-size: .5625rem !important;
+        padding: .125rem .375rem !important;
+    }
+
+    .exp-step.is-done .exp-step-dot {
+        background: #15803d;
+        border-color: #15803d;
+        color: #fff;
+    }
+
+    .exp-step.is-done .exp-step-line {
+        background: #15803d;
+    }
+
+    .exp-step.is-open .exp-step-dot {
+        background: #14532d;
+        border-color: #14532d;
+        color: #fff;
+    }
+
+    .exp-step.is-review .exp-step-dot {
+        background: #d97706;
+        border-color: #d97706;
+        color: #fff;
+    }
+
+    .exp-step.is-observed .exp-step-dot {
+        background: #dc2626;
+        border-color: #dc2626;
+        color: #fff;
+    }
+
+    .exp-step.is-locked .exp-step-dot {
+        background: #f1f5f9;
+        border-color: #cbd5e1;
+        color: #94a3b8;
+    }
+
+    .exp-step.is-locked .exp-step-name,
+    .exp-step.is-locked .exp-step-kicker {
+        color: #94a3b8;
+    }
+
+    .exp-step.is-active .exp-step-dot {
+        box-shadow: 0 0 0 4px rgba(20, 83, 45, .14);
+    }
+
+    .exp-step.is-active .exp-step-name,
+    .exp-step.is-active .exp-step-kicker {
+        color: #14532d;
+    }
+
+    .exp-step.is-viewing .exp-step-dot {
+        outline: 2px dashed #14532d;
+        outline-offset: 3px;
+    }
+
+    .exp-progress-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .75rem;
+        margin-top: 1.25rem;
+        margin-bottom: .375rem;
+        font-size: .6875rem;
+        font-weight: 700;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+        color: #64748b;
+    }
+
+    .exp-progress-head strong {
+        color: #14532d;
+        font-size: .75rem;
+    }
+
+    .exp-progress-bar {
+        margin-bottom: 1rem;
+    }
+
+    .exp-summary-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: .75rem;
+    }
+
+    @media (min-width: 768px) {
+        .exp-summary-grid {
+            grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+        }
+    }
+
+    .exp-status-card,
+    .exp-sla-card {
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+        min-width: 0;
+        padding: .875rem 1rem;
+        border-radius: .875rem;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+    }
+
+    .exp-status-icon,
+    .exp-sla-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: .75rem;
+        border: 1px solid #e2e8f0;
+        background: #fff;
+        color: #14532d;
+    }
+
+    .exp-status-label,
+    .exp-sla-label {
+        font-size: .625rem;
+        line-height: .875rem;
+        font-weight: 700;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: #94a3b8;
+    }
+
+    .exp-status-value,
+    .exp-sla-value {
+        font-size: .875rem;
+        line-height: 1.25rem;
+        font-weight: 700;
+        color: #0f172a;
+        overflow-wrap: anywhere;
+    }
+
+    .exp-status-hint,
+    .exp-sla-hint {
+        font-size: .6875rem;
+        line-height: 1rem;
+        color: #64748b;
+    }
+
+    /* Tonos del estado de la etapa */
+    .exp-status-card.tone-active {
+        border-color: #bbf7d0;
+        background: #f0fdf4;
+    }
+
+    .exp-status-card.tone-active .exp-status-icon {
+        color: #15803d;
+        border-color: #bbf7d0;
+    }
+
+    .exp-status-card.tone-review {
+        border-color: #fde68a;
+        background: #fffbeb;
+    }
+
+    .exp-status-card.tone-review .exp-status-icon {
+        color: #b45309;
+        border-color: #fde68a;
+    }
+
+    .exp-status-card.tone-observed {
+        border-color: #fecaca;
+        background: #fef2f2;
+    }
+
+    .exp-status-card.tone-observed .exp-status-icon {
+        color: #b91c1c;
+        border-color: #fecaca;
+    }
+
+    .exp-status-card.tone-done {
+        border-color: #bbf7d0;
+        background: #f0fdf4;
+    }
+
+    .exp-status-card.tone-done .exp-status-icon {
+        color: #15803d;
+        border-color: #bbf7d0;
+    }
+
+    .exp-status-card.tone-locked {
+        border-color: #e2e8f0;
+        background: #f8fafc;
+    }
+
+    .exp-status-card.tone-locked .exp-status-icon {
+        color: #94a3b8;
+    }
+
+    /* Semáforo de 15 días hábiles */
+    .exp-sla-card.sla-ok {
+        border-color: #bbf7d0;
+        background: #f0fdf4;
+    }
+
+    .exp-sla-card.sla-ok .exp-sla-icon {
+        color: #15803d;
+        border-color: #bbf7d0;
+    }
+
+    .exp-sla-card.sla-warning {
+        border-color: #fde68a;
+        background: #fffbeb;
+    }
+
+    .exp-sla-card.sla-warning .exp-sla-icon {
+        color: #b45309;
+        border-color: #fde68a;
+    }
+
+    .exp-sla-card.sla-danger {
+        border-color: #fecaca;
+        background: #fef2f2;
+    }
+
+    .exp-sla-card.sla-danger .exp-sla-icon {
+        color: #b91c1c;
+        border-color: #fecaca;
+    }
+
+    .exp-sla-card.sla-danger .exp-sla-value {
+        color: #b91c1c;
+    }
+
+    .exp-sla-card.sla-neutral {
+        border-color: #e2e8f0;
+        background: #f8fafc;
+    }
+
+    .exp-sla-card.sla-neutral .exp-sla-icon {
+        color: #64748b;
+    }
+
+    /* ======================================================================
+       Tarjetas de documento (una por requisito)
+       ====================================================================== */
+    .doc-upload-block {
+        margin-top: 1rem;
+        padding-top: 1rem;
+        border-top: 1px solid #e2e8f0;
+    }
+
+    .doc-upload-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: .5rem;
+        margin-bottom: .75rem;
+    }
+
+    .doc-upload-sub {
+        margin-top: .125rem;
+        font-size: .6875rem;
+        line-height: 1rem;
+        color: #64748b;
+    }
+
+    .doc-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: .75rem;
+    }
+
+    @media (min-width: 640px) {
+        .doc-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .doc-card {
+        display: flex;
+        flex-direction: column;
+        gap: .625rem;
+        min-width: 0;
+        padding: .875rem;
+        border: 1px solid #e2e8f0;
+        border-radius: .875rem;
+        background: #fff;
+    }
+
+    .doc-card.is-pending {
+        border-style: dashed;
+        background: #f8fafc;
+    }
+
+    .doc-card.is-uploaded {
+        border-color: #bbf7d0;
+        background: #f7fef9;
+    }
+
+    .doc-card.is-review {
+        border-color: #fde68a;
+        background: #fffbeb;
+    }
+
+    .doc-card-top {
+        display: flex;
+        align-items: flex-start;
+        gap: .625rem;
+        min-width: 0;
+    }
+
+    .doc-card-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 2.25rem;
+        height: 2.25rem;
+        border-radius: .625rem;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+        color: #64748b;
+    }
+
+    .doc-card.is-uploaded .doc-card-icon {
+        background: #dcfce7;
+        border-color: #bbf7d0;
+        color: #15803d;
+    }
+
+    .doc-card.is-review .doc-card-icon {
+        background: #fef3c7;
+        border-color: #fde68a;
+        color: #b45309;
+    }
+
+    .doc-card-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .doc-card-title {
+        font-size: .75rem;
+        line-height: 1rem;
+        font-weight: 700;
+        color: #1e293b;
+        overflow-wrap: anywhere;
+    }
+
+    .doc-card-flag {
+        display: inline-block;
+        margin-left: .25rem;
+        padding: .0625rem .25rem;
+        border-radius: .25rem;
+        background: #fef3c7;
+        color: #92400e;
+        font-size: .5625rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .03em;
+        vertical-align: middle;
+    }
+
+    .doc-card-hint {
+        margin-top: .125rem;
+        font-size: .6875rem;
+        line-height: .9375rem;
+        color: #94a3b8;
+    }
+
+    .doc-card-badge {
+        flex-shrink: 0;
+        font-size: .5625rem !important;
+        padding: .125rem .375rem !important;
+    }
+
+    .doc-card-file {
+        display: flex;
+        align-items: center;
+        gap: .375rem;
+        min-width: 0;
+        padding: .375rem .5rem;
+        border: 1px solid #e2e8f0;
+        border-radius: .5rem;
+        background: #f8fafc;
+        color: #475569;
+        font-size: .6875rem;
+    }
+
+    .doc-card-filename {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
+    }
+
+    .doc-card-date {
+        flex-shrink: 0;
+        font-size: .5625rem;
+        color: #94a3b8;
+    }
+
+    .doc-card-download {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 1.5rem;
+        height: 1.5rem;
+        border-radius: .375rem;
+        color: #14532d;
+        background: #fff;
+        border: 1px solid #bbf7d0;
+    }
+
+    .doc-card-download:hover {
+        background: #f0fdf4;
+    }
+
+    .doc-card-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: .5rem;
+        margin-top: auto;
+    }
+
+    .doc-card-req {
+        font-size: .5625rem;
+        font-weight: 700;
+        letter-spacing: .05em;
+        text-transform: uppercase;
+        color: #94a3b8;
+    }
+
+    .doc-card-upload {
+        cursor: pointer;
+    }
+
+    .doc-card-upload input[type="file"] {
+        display: none;
+    }
+
+    .doc-card-locked {
+        display: inline-flex;
+        align-items: center;
+        gap: .25rem;
+        font-size: .625rem;
+        color: #94a3b8;
+    }
+
+    /* ======================================================================
+       Vista de subsanación: feedback + corrección (panel dividido)
+       ====================================================================== */
+    .subsanacion-panel {
+        display: flex;
+        flex-direction: column;
+        gap: .75rem;
+    }
+
+    .subsanacion-countdown {
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+        min-width: 0;
+        padding: .875rem 1rem;
+        border-radius: .875rem;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+    }
+
+    .subsanacion-countdown.sla-ok {
+        border-color: #bbf7d0;
+        background: #f0fdf4;
+    }
+
+    .subsanacion-countdown.sla-warning {
+        border-color: #fde68a;
+        background: #fffbeb;
+    }
+
+    .subsanacion-countdown.sla-danger {
+        border-color: #fecaca;
+        background: #fef2f2;
+    }
+
+    .subsanacion-countdown .exp-sla-icon {
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: .75rem;
+        border: 1px solid #e2e8f0;
+        background: #fff;
+        flex-shrink: 0;
+    }
+
+    .subsanacion-countdown.sla-ok .exp-sla-icon { color: #15803d; border-color: #bbf7d0; }
+    .subsanacion-countdown.sla-warning .exp-sla-icon { color: #b45309; border-color: #fde68a; }
+    .subsanacion-countdown.sla-danger .exp-sla-icon { color: #b91c1c; border-color: #fecaca; }
+
+    .subsanacion-upload {
+        margin-top: 0;
+    }
+
+    .subsanacion-feedback {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: .75rem;
+    }
+
+    .subsanacion-feedback-item {
+        padding: .625rem .75rem;
+        border: 1px solid #e2e8f0;
+        border-left: 3px solid #bbf7d0;
+        border-radius: .75rem;
+        background: #f8fafc;
+    }
+
+    .subsanacion-feedback-item p:last-child {
+        margin-top: .25rem;
+    }
+
+    .subsanacion-empty {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        padding: .5rem .25rem;
+        color: #94a3b8;
+    }
+
+    .subsanacion-empty p {
+        font-size: .6875rem;
+    }
+
+    @media (max-width: 480px) {
+        .exp-step-dot {
+            width: 1.875rem;
+            height: 1.875rem;
+            font-size: .6875rem;
+        }
+
+        .exp-step-name {
+            font-size: .75rem;
+        }
+
+        .exp-step-badge {
+            display: none;
+        }
+
+        .doc-card-badge {
+            font-size: .5rem !important;
+        }
     }
 }

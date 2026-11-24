@@ -1,0 +1,286 @@
+﻿/**
+ * agenda.js — Agenda de Sustentaciones (Secretaría)
+ * ---------------------------------------------------------------------------
+ * Vista de gestión de calendario de grados:
+ *   - Tabla paginada (máx. 12 filas/vista) de sustentaciones programadas,
+ *     ordenadas por fecha (a partir del más próximo).
+ *   - Búsqueda en tiempo real y orden ASC/DESC desde `#agendaSearch`.
+ *   - Modal de programación (tesista, fecha/hora, modalidad, aula/enlace).
+ *   - Modal de acta de sustentación (registrar + cerrar).
+ */
+'use strict';
+
+const Agenda = {
+    all: [],
+    filtered: [],
+    page: 1,
+    pageSize: 12,
+};
+
+function initAgenda() {
+    const form = document.getElementById('agendaProgramarForm');
+    form?.addEventListener('submit', programarSustentacion);
+
+    const btnProgramar = document.getElementById('agendaProgramarBtn');
+    btnProgramar?.addEventListener('click', openAgendaProgramar);
+
+    const closeBtns = document.querySelectorAll('#agendaProgramarModal .btn-icon, #agendaActaModal .btn-icon');
+    closeBtns.forEach(b => b.addEventListener('click', (e) => {
+        const modal = b.closest('.agenda-modal');
+        if (modal) modal.classList.add('hidden');
+    }));
+
+    const search = document.getElementById('agendaSearch');
+    search?.addEventListener('input', () => { Agenda.page = 1; renderAgenda(); });
+    const sort = document.getElementById('agendaSort');
+    sort?.addEventListener('change', () => { Agenda.page = 1; renderAgenda(); });
+
+    loadAgenda();
+}
+
+/* ------------------------------------------------------------------ */
+/* Carga y renderizado                                                 */
+/* ------------------------------------------------------------------ */
+
+async function loadAgenda() {
+    const tbody = document.getElementById('agendaList');
+    if (tbody) tbody.innerHTML =
+        '<tr><td colspan="7" class="text-center text-muted" style="padding:1.5rem"><span class="spinner"></span> Cargando agenda…</td></tr>';
+
+    let theses = [];
+    try {
+        theses = await (window.services?.theses?.list() || api.get('/theses/')) || [];
+    } catch (e) { theses = []; }
+
+    Agenda.all = (Array.isArray(theses) ? theses : [])
+        .filter(t => t.defense_date)
+        .sort(agendaSort);
+    Agenda.page = 1;
+    renderAgenda();
+    renderAgendaPagination();
+    updateCount();
+}
+
+function agendaSort(a, b) {
+    const dir = (document.getElementById('agendaSort')?.value || 'ASC') === 'DESC' ? -1 : 1;
+    const ta = new Date(a.defense_date).getTime() || 0;
+    const tb = new Date(b.defense_date).getTime() || 0;
+    return (ta - tb) * dir;
+}
+
+function updateCount() {
+    const counter = document.getElementById('agendaCount');
+    if (counter) counter.textContent = Agenda.filtered.length;
+}
+
+function filterAgenda() {
+    const term = (document.getElementById('agendaSearch')?.value || '').trim().toLowerCase();
+    Agenda.filtered = Agenda.all.filter(t => {
+        const code = String(t.expediente_code || UI.expedientCode(t.id) || '').toLowerCase();
+        const haystack = [t.author || '', t.title || '', t.student_code || '', code].join(' ').toLowerCase();
+        return haystack.includes(term);
+    });
+    const total = Agenda.filtered.length;
+    const pages = Math.max(1, Math.ceil(total / Agenda.pageSize));
+    if (Agenda.page > pages) Agenda.page = pages;
+    return pages;
+}
+
+function renderAgenda() {
+    const tbody = document.getElementById('agendaList');
+    if (!tbody) return;
+    const pages = filterAgenda();
+    const start = (Agenda.page - 1) * Agenda.pageSize;
+    const pageItems = Agenda.filtered.slice(start, start + Agenda.pageSize);
+    if (!pageItems.length) {
+        tbody.innerHTML =
+            '<tr><td colspan="7" class="text-center text-muted" style="padding:2rem">No hay sustentaciones programadas.</td></tr>';
+        UI.refreshIcons();
+        return;
+    }
+    tbody.innerHTML = pageItems.map(agendaRowHtml).join('');
+    updateCount();
+    UI.refreshIcons();
+}
+
+function agendaRowHtml(t) {
+        const isSustentado = t.status === 'SUSTENTADO';
+    const badge = isSustentado
+        ? '<span class="badge badge-success"><i data-lucide="file-check-2" class="w-3 h-3"></i> Sustentada</span>'
+        : (t.defense_date
+            ? '<span class="badge badge-primary"><i data-lucide="calendar-clock" class="w-3 h-3"></i> Programada</span>'
+            : '<span class="badge badge-neutral">Sin fecha</span>');
+    const dateCell = t.defense_date
+        ? `<div class="agenda-cell"><p class="agenda-date">${UI.escapeHTML(UI.formatDateTime(t.defense_date))}</p></div>`
+        : '<div class="agenda-cell">—</div>';
+    return `
+    <tr>
+        <td class="mono font-semibold">${UI.escapeHTML(t.expediente_code || UI.expedientCode(t.id))}</td>
+        <td>${UI.escapeHTML(t.author || 'Tesista pendiente')}</td>
+        ${dateCell}
+        <td><span class="badge badge-neutral">${UI.escapeHTML(t.defense_modality || 'PRESENCIAL')}</span></td>
+        <td class="text-muted truncate" title="${UI.escapeAttr(t.defense_location || '')}">${UI.escapeHTML(t.defense_location || '—')}</td>
+        <td>${badge}</td>
+        <td class="col-actions">
+            <div class="row gap-2 row-wrap">
+                <button type="button" class="btn btn-outline btn-sm" onclick="verSustentacion('${encodeURIComponent(t.id)}')">
+                    <i data-lucide="file-check" width="13" height="13"></i><span>Acta</span>
+                </button>
+                <a href="ver-expediente.php?id=${encodeURIComponent(t.id)}" class="btn btn-outline btn-sm">
+                    <i data-lucide="eye" width="13" height="13"></i><span>Ver</span>
+                </a>
+            </div>
+        </td>
+    </tr>`;
+}
+
+function renderAgendaPagination() {
+    const bar = document.getElementById('agendaPagination');
+    if (!bar) return;
+    const total = Agenda.filtered.length;
+    const pages = Math.max(1, Math.ceil(total / Agenda.pageSize));
+    if (pages <= 1) { bar.innerHTML = ''; return; }
+    const start = (Agenda.page - 1) * Agenda.pageSize + 1;
+    const end = Math.min(Agenda.page * Agenda.pageSize, total);
+    const info = `Mostrando ${start}–${end} de ${total} · ${pages} página${pages === 1 ? '' : 's'}`;
+    const btns = agendaPageButtons(pages);
+    bar.innerHTML = `
+    <div class="agenda-pagination">
+        <span class="agenda-page-info">${UI.escapeHTML(info)}</span>
+        <div class="agenda-pagination-list">
+            <button type="button" class="agenda-page-btn" ${Agenda.page === 1 ? 'disabled' : ''} onclick="agendaGoToPage(${Agenda.page - 1})">
+                <i data-lucide="chevron-left" width="16" height="16"></i>
+            </button>
+            ${btns.map(b => typeof b === 'number'
+                ? `<button type="button" class="agenda-page-btn ${b === Agenda.page ? 'is-active' : ''}" ${b === Agenda.page ? 'aria-current="page"' : ''} onclick="agendaGoToPage(${b})">${b}</button>`
+                : '<span class="agenda-page-ellipsis">…</span>'
+            ).join('')}
+            <button type="button" class="agenda-page-btn" ${Agenda.page === pages ? 'disabled' : ''} onclick="agendaGoToPage(${Agenda.page + 1})">
+                <i data-lucide="chevron-right" width="16" height="16"></i>
+            </button>
+        </div>
+    </div>`;
+    UI.refreshIcons();
+}
+
+function agendaPageButtons(pages) {
+    const out = new Set();
+    const cur = Agenda.page;
+    [1, 2, pages - 1, pages, cur - 1, cur, cur + 1].forEach(p => { if (p >= 1 && p <= pages) out.add(p); });
+    const sorted = Array.from(out).sort((a, b) => a - b);
+    const arr = [];
+    sorted.forEach((p, i) => {
+        if (i > 0 && p - sorted[i - 1] > 1) arr.push('...');
+        arr.push(p);
+    });
+    return arr;
+}
+
+window.agendaGoToPage = function (n) { Agenda.page = Math.max(1, Math.floor(Number(n)) || 1); renderAgenda(); };
+window.verSustentacion = verSustentacion;
+window.registrarActa = registrarActa;
+window.closeAgendaProgramar = closeAgendaProgramar;
+window.openAgendaProgramar = openAgendaProgramar;
+window.closeAgendaActa = closeAgendaActa;
+
+/* ------------------------------------------------------------------ */
+/* Programar sustentación                                              */
+/* ------------------------------------------------------------------ */
+
+async function programarSustentacion(event) {
+    event.preventDefault();
+    const form = document.getElementById('agendaProgramarForm');
+    const thesisId = (form.agendaThesis?.value || '').trim();
+    const date = (form.agendaDate?.value || '').trim();
+    const modality = form.agendaModality?.value || 'PRESENCIAL';
+    const location = (form.agendaLocation?.value || '').trim();
+    const warn = document.getElementById('agendaWarn');
+
+    if (warn) warn.textContent = '';
+    if (!thesisId || !date) {
+        warn && (warn.textContent = 'Completa expediente y fecha/hora.');
+        UI.notify('Complete expediente y fecha/hora de sustentación', 'error');
+        return;
+    }
+
+    const defenseDate = date.replace('T', ' ');
+    const res = await api.post(`/theses/${encodeURIComponent(thesisId)}/schedule-defense`, {
+        defense_date: defenseDate,
+        modality,
+        location
+    });
+    if (res && res.error) {
+        if (warn) warn.textContent = res.error;
+        UI.notify(res.error, 'error');
+        return;
+    }
+    UI.notify(res.message || 'Sustentación programada exitosamente', 'success');
+    form.reset();
+    closeAgendaProgramar();
+    loadAgenda();
+}
+
+function openAgendaProgramar() {
+    const modal = document.getElementById('agendaProgramarModal');
+    const thesisSel = document.getElementById('agendaThesis');
+    if (!modal || !thesisSel) return;
+
+    const pendientes = Agenda.all
+        .filter(t => t.defense_date)
+        .map(t => `<option value="${t.id}" ${new Date(t.defense_date).getTime() < Date.now() ? 'disabled' : ''}>
+                ${UI.escapeHTML(t.expediente_code || UI.expedientCode(t.id))} · ${UI.escapeHTML(t.author || 'Tesista')}
+            </option>`)
+        .join('');
+
+    thesisSel.innerHTML = '<option value="">— Seleccione expediente —</option>' + (pendientes || '<option value="">No hay expedientes programables</option>');
+    modal.classList.remove('hidden');
+}
+
+function closeAgendaProgramar() {
+    document.getElementById('agendaProgramarModal')?.classList.add('hidden');
+}
+
+/* ------------------------------------------------------------------ */
+/* Acta final                                                          */
+/* ------------------------------------------------------------------ */
+
+function verSustentacion(id) {
+    const thes = Agenda.all.find(t => String(t.id) === String(id));
+    if (!thes) { UI.notify('Expediente no encontrado en la agenda', 'error'); return; }
+    const body = document.getElementById('agendaActaBody');
+    const footer = document.getElementById('agendaActaFooter');
+    if (!body) return;
+
+    body.innerHTML = `
+        <div class="agenda-acta">
+            <p><strong>Expediente:</strong> ${UI.escapeHTML(thes.expediente_code || UI.expedientCode(thes.id))}</p>
+            <p><strong>Tesista:</strong> ${UI.escapeHTML(thes.author || '—')}</p>
+            <p><strong>Fecha / hora:</strong> ${UI.escapeHTML(thes.defense_date || 'sin programar')}</p>
+            <p><strong>Modalidad:</strong> ${UI.escapeHTML(thes.defense_modality || '—')}</p>
+            <p><strong>Aula o enlace:</strong> ${UI.escapeHTML(thes.defense_location || '—')}</p>
+            <p><strong>Estado:</strong>
+                <span class="badge ${thes.defense_act_signed ? 'badge-success' : 'badge-neutral'}">
+                    ${thes.defense_act_signed ? 'Acta registrada' : 'Sin acta'}
+                </span>
+            </p>
+        </div>`;
+    footer.innerHTML = `
+        <button type="button" class="btn btn-primary" ${thes.status === 'SUSTENTADO' ? 'disabled' : ''}
+                onclick="registrarActa('${encodeURIComponent(id)}')">
+            <i data-lucide="file-signature" width="15" height="15"></i><span>Registrar acta de sustentación</span>
+        </button>`;
+    document.getElementById('agendaActaModal')?.classList.remove('hidden');
+    UI.refreshIcons();
+}
+
+async function registrarActa(id) {
+    const res = await api.post(`/theses/${encodeURIComponent(id)}/defense-act`, {});
+    if (res && res.error) { UI.notify(res.error, 'error'); return; }
+    UI.notify(res.message || 'Acta de sustentación registrada y firmada', 'success');
+    loadAgenda();
+    closeAgendaActa();
+}
+
+function closeAgendaActa() {
+    document.getElementById('agendaActaModal')?.classList.add('hidden');
+}

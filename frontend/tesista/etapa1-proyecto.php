@@ -16,29 +16,59 @@ include '../includes/sidebar.php';
     <main class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8">
         <div class="max-w-7xl mx-auto space-y-6 animate-fade-in">
 
-            <!-- Cabecera del expediente -->
-            <section class="card card-pad relative overflow-hidden">
-                <div class="absolute inset-y-0 right-0 w-8 bg-[#f0fdf4]/60"></div>
-                <div class="card-body">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div class="min-w-0">
-                            <p class="eyebrow">Expediente de tesis · Etapa 1 de 3 · Proyecto</p>
-                            <h1 class="page-title text-xl sm:text-2xl font-bold text-slate-900" id="e1Title">Proyecto de Tesis</h1>
-                            <p class="page-subtitle text-sm text-slate-600" id="e1Subtitle">Cargando expediente…</p>
-                        </div>
-                        <div class="flex items-center gap-3 shrink-0">
-                            <span id="e1StatusBadge" class="badge badge-neutral shrink-0">
-                                <span class="status-dot"></span> Cargando…
-                            </span>
-                            <span id="e1ProgressText" class="text-sm font-bold text-[#14532d] hidden">0%</span>
-                        </div>
+            <!-- Cabecera del expediente: stepper de 3 etapas + estado + semáforo -->
+            <div id="expedienteHeader"></div>
+
+            <!-- Guía normativa: qué debe subir el tesista en ESTA etapa -->
+            <section class="card card-pad">
+                <div class="card-header">
+                    <div class="section-title">
+                        <i data-lucide="info" class="w-4 h-4 text-slate-500"></i>
+                        ¿Qué debes subir en esta etapa?
                     </div>
-                    <div class="mt-4">
-                        <div class="flex items-center justify-between mb-1">
-                            <span class="eyebrow text-[10px]">Progreso general del expediente</span>
-                            <span class="text-xs font-bold text-[#14532d]" id="e1ProgressPct">0%</span>
-                        </div>
-                        <div class="progress h-2"><span id="e1ProgressBar" class="is-primary" style="width:0%"></span></div>
+                    <span class="badge badge-neutral">Etapa 1 · Proyecto de Tesis</span>
+                </div>
+                <div class="card-body stack-sm">
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                        <p class="text-xs font-bold text-slate-800 mb-1">Archivo principal</p>
+                        <p class="text-[13px] text-slate-600 leading-relaxed">
+                            Documento del <strong>Proyecto de Tesis</strong> en PDF (y/o Word editable según validación
+                            de formato), con planteamiento del problema, marco teórico, hipótesis, metodología,
+                            cronograma y presupuesto.
+                        </p>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                        <p class="text-xs font-bold text-slate-800 mb-1">Documentos administrativos</p>
+                        <p class="text-[13px] text-slate-600 leading-relaxed">
+                            Solicitud dirigida al <strong>Decano / Director de la Unidad de Investigación</strong>,
+                            carta de aceptación del asesor y comprobante de pago por derecho de inscripción de proyecto.
+                        </p>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                        <p class="text-xs font-bold text-slate-800 mb-1">Subsanación (si aplica)</p>
+                        <p class="text-[13px] text-slate-600 leading-relaxed">
+                            Versión corregida del proyecto y la matriz o carta de levantamiento de observaciones
+                            tras la revisión del jurado.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Mensajes / notificaciones del expediente -->
+            <section id="etapaMessages" class="card card-pad">
+                <div class="card-header">
+                    <div class="section-title">
+                        <i data-lucide="message-square" class="w-4 h-4 text-slate-500"></i>
+                        Mensajes
+                    </div>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="MensajesPanel.markAll()">
+                        <i data-lucide="check-check" width="14" height="14"></i>
+                        <span>Marcar todo como leído</span>
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div id="etapaMessagesList" class="stack-sm">
+                        <p class="text-xs text-slate-400 text-center py-4"><span class="spinner"></span> Cargando mensajes…</p>
                     </div>
                 </div>
             </section>
@@ -158,7 +188,13 @@ include '../includes/sidebar.php';
                     </div>
                 </div>
                 <div class="card-body">
-                    <ul id="e1ObsList" class="stack-sm"></ul>
+                    <!-- Vistá dividida: izquierda observaciones, derecha subsanación -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div id="e1ObsListWrap" class="min-w-0">
+                            <ul id="e1ObsList" class="stack-sm"></ul>
+                        </div>
+                        <div id="e1SubsanacionPanel" class="min-w-0"></div>
+                    </div>
                 </div>
             </section>
 
@@ -220,9 +256,11 @@ include '../includes/sidebar.php';
 <script src="../js/services/notificationService.js?v=2026111001"></script>
     <script src="../js/auth.js?v=2026111001"></script>
     <script src="../js/ui.js?v=2026111001"></script>
+    <script src="../js/mensajes.js?v=<?php echo @filemtime(__DIR__ . '/../js/mensajes.js') ?: 1; ?>"></script>
     <script src="../js/checklist.js?v=2026111001"></script>
-    <script src="../js/stage-documents.js?v=2026111001"></script>
-    <script src="etapa1-proyecto.js?v=2026111001"></script>
+    <script src="../js/expediente-ui.js?v=<?php echo @filemtime(__DIR__ . '/../js/expediente-ui.js') ?: 1; ?>"></script>
+    <script src="../js/stage-documents.js?v=<?php echo @filemtime(__DIR__ . '/../js/stage-documents.js') ?: 1; ?>"></script>
+    <script src="etapa1-proyecto.js?v=<?php echo @filemtime(__DIR__ . '/etapa1-proyecto.js') ?: 1; ?>"></script>
     <script>
     document.addEventListener('DOMContentLoaded', () => {
         if (typeof checkSession === 'function') checkSession();

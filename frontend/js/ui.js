@@ -280,6 +280,31 @@
     /** Marca/saca el estado de carga de un botón. */
     function setLoading(button, isLoading, loadingText) {
         if (!button) return;
+
+        // Las zonas de carga son <label> con un <input type="file"> dentro.
+        // Reemplazar su innerHTML destruiría el input (y su listener), por eso
+        // solo se atenúa el control y se cambia su texto visible.
+        if (button.querySelector && button.querySelector('input[type="file"]')) {
+            const textNode = button.querySelector('.dropzone-title, .doc-card-upload span');
+            if (isLoading) {
+                button.style.pointerEvents = 'none';
+                button.style.opacity = '0.65';
+                if (textNode) {
+                    textNode.dataset.originalText = textNode.textContent;
+                    textNode.textContent = loadingText || 'Procesando…';
+                }
+            } else {
+                button.style.pointerEvents = '';
+                button.style.opacity = '';
+                if (textNode && textNode.dataset.originalText) {
+                    textNode.textContent = textNode.dataset.originalText;
+                    delete textNode.dataset.originalText;
+                }
+                refreshIcons();
+            }
+            return;
+        }
+
         if (isLoading) {
             button.dataset.originalHtml = button.innerHTML;
             button.disabled = true;

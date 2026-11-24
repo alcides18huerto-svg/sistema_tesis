@@ -15,29 +15,58 @@ include '../includes/sidebar.php';
     <main class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8">
         <div class="max-w-7xl mx-auto space-y-6 animate-fade-in">
 
-            <!-- Cabecera del expediente -->
-            <section class="card card-pad relative overflow-hidden">
-                <div class="absolute inset-y-0 right-0 w-8 bg-[#f0fdf4]/60"></div>
-                <div class="card-body">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div class="min-w-0">
-                            <p class="eyebrow">Expediente de tesis · Etapa 3 de 3 · Sustentación</p>
-                            <h1 class="page-title text-xl sm:text-2xl font-bold text-slate-900" id="e3Title">Sustentación de Tesis</h1>
-                            <p class="page-subtitle text-sm text-slate-600" id="e3Subtitle">Cargando expediente…</p>
-                        </div>
-                        <div class="flex items-center gap-3 shrink-0">
-                            <span id="e3StatusBadge" class="badge badge-neutral shrink-0">
-                                <span class="status-dot"></span> Cargando…
-                            </span>
-                            <span id="e3ProgressText" class="text-sm font-bold text-[#14532d] hidden">0%</span>
-                        </div>
+            <!-- Cabecera del expediente: stepper de 3 etapas + estado + semáforo -->
+            <div id="expedienteHeader"></div>
+
+            <!-- Guía normativa: qué debe subir el tesista en ESTA etapa -->
+            <section class="card card-pad">
+                <div class="card-header">
+                    <div class="section-title">
+                        <i data-lucide="info" class="w-4 h-4 text-slate-500"></i>
+                        ¿Qué debes subir en esta etapa?
                     </div>
-                    <div class="mt-4">
-                        <div class="flex items-center justify-between mb-1">
-                            <span class="eyebrow text-[10px]">Progreso general del expediente</span>
-                            <span class="text-xs font-bold text-[#14532d]" id="e3ProgressPct">0%</span>
-                        </div>
-                        <div class="progress h-2"><span id="e3ProgressBar" class="is-primary" style="width:0%"></span></div>
+                    <span class="badge badge-neutral">Etapa 3 · Sustentación</span>
+                </div>
+                <div class="card-body stack-sm">
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                        <p class="text-xs font-bold text-slate-800 mb-1">Archivo principal</p>
+                        <p class="text-[13px] text-slate-600 leading-relaxed">
+                            Versión definitiva de la tesis aprobada: empastado digital / PDF final con firmas
+                            y hojas preliminares completas.
+                        </p>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                        <p class="text-xs font-bold text-slate-800 mb-1">Documentos administrativos</p>
+                        <p class="text-[13px] text-slate-600 leading-relaxed">
+                            Solicitud de fecha y hora de sustentación; recibo de pago por derecho de sustentación;
+                            constancia de no adeudo (biblioteca / laboratorios) y, si el reglamento lo exige,
+                            certificados de idiomas / ofimática.
+                        </p>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                        <p class="text-xs font-bold text-slate-800 mb-1">Material de exposición (opcional)</p>
+                        <p class="text-[13px] text-slate-600 leading-relaxed">
+                            Diapositivas de exposición, según configuración de la unidad de posgrado.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Mensajes / notificaciones del expediente -->
+            <section id="etapaMessages" class="card card-pad">
+                <div class="card-header">
+                    <div class="section-title">
+                        <i data-lucide="message-square" class="w-4 h-4 text-slate-500"></i>
+                        Mensajes
+                    </div>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="MensajesPanel.markAll()">
+                        <i data-lucide="check-check" width="14" height="14"></i>
+                        <span>Marcar todo como leído</span>
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div id="etapaMessagesList" class="stack-sm">
+                        <p class="text-xs text-slate-400 text-center py-4"><span class="spinner"></span> Cargando mensajes…</p>
                     </div>
                 </div>
             </section>
@@ -260,9 +289,11 @@ include '../includes/sidebar.php';
 <script src="../js/services/notificationService.js?v=2026111001"></script>
     <script src="../js/auth.js?v=2026111001"></script>
     <script src="../js/ui.js?v=2026111001"></script>
+    <script src="../js/mensajes.js?v=<?php echo @filemtime(__DIR__ . '/../js/mensajes.js') ?: 1; ?>"></script>
     <script src="../js/checklist.js?v=2026111001"></script>
-    <script src="../js/stage-documents.js?v=2026111001"></script>
-    <script src="etapa3-sustentacion.js?v=2026111001"></script>
+    <script src="../js/expediente-ui.js?v=<?php echo @filemtime(__DIR__ . '/../js/expediente-ui.js') ?: 1; ?>"></script>
+    <script src="../js/stage-documents.js?v=<?php echo @filemtime(__DIR__ . '/../js/stage-documents.js') ?: 1; ?>"></script>
+    <script src="etapa3-sustentacion.js?v=<?php echo @filemtime(__DIR__ . '/etapa3-sustentacion.js') ?: 1; ?>"></script>
     <script>
     document.addEventListener('DOMContentLoaded', () => {
         if (typeof checkSession === 'function') checkSession();

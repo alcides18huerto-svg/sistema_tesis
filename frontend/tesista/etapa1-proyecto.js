@@ -50,6 +50,9 @@ const Etapa1Proyecto = (() => {
         thesis = flow.thesis;
         stage1 = flow.stages.find(s => s.order === 1) || flow.stages[0];
 
+        // Cabecera global: stepper de 3 etapas + estado + semáforo de 15 días.
+        renderExpedienteHeader(flow);
+
         // Verificar restricción: etapa 1 siempre está disponible (es la primera)
         renderContinuidad();
 
@@ -72,6 +75,7 @@ const Etapa1Proyecto = (() => {
         thesisId = flow.thesis.id;
         thesis = flow.thesis;
         stage1 = flow.stages.find(s => s.order === 1) || flow.stages[0];
+        renderExpedienteHeader(flow);
         renderContinuidad();
         renderMeta(thesis);
         renderProgress(flow.progress_percent, flow.current_stage);
@@ -82,6 +86,13 @@ const Etapa1Proyecto = (() => {
         renderObservations();
         renderTimeline(flow.events || []);
         renderResolution();
+    }
+
+    function renderExpedienteHeader(flow) {
+        const root = document.getElementById('expedienteHeader');
+        if (root && window.ExpedienteUI) {
+            window.ExpedienteUI.renderHeader(root, flow, 'PROYECTO');
+        }
     }
 
     function renderContinuidad() {
@@ -249,11 +260,16 @@ const Etapa1Proyecto = (() => {
             default: html = `<p class="text-slate-500 text-center py-4">No hay acción pendiente.</p>`;
         }
 
-        const plazoHtml = window.StageDocuments
+        const stageStatusNow = stage1 ? stage1.status : 'pendiente';
+        // Cuando la etapa está en subsanación (observado), el formulario de
+        // corrección vive en la vista dividida Observaciones ↔ Subsanación.
+        const plazoHtml = (stageStatusNow !== 'observado') && window.StageDocuments
             ? window.StageDocuments.deadlineHtml(stage1 && stage1.deadline) : '';
-        const docsHtml = window.StageDocuments
-            ? window.StageDocuments.uploadFieldsHtml('PROYECTO', (thesis && thesis.documents) || [],
-                { observado: stage1 && stage1.status === 'observado' }) : '';
+        const docsHtml = (stageStatusNow !== 'observado') && window.StageDocuments
+            ? window.StageDocuments.uploadFieldsHtml('PROYECTO', (thesis && thesis.documents) || [], {
+                observado: stageStatusNow === 'observado',
+                stageStatus: stageStatusNow
+            }) : '';
         container.innerHTML = plazoHtml + html + docsHtml;
         UI.refreshIcons();
         attachActionListeners(currentStep.n);
@@ -694,25 +710,21 @@ const Etapa1Proyecto = (() => {
     function renderObservations() {
         const section = document.getElementById('e1ObsSection');
         const list = document.getElementById('e1ObsList');
+        const panel = document.getElementById('e1SubsanacionPanel');
         if (!section || !list) return;
 
         const obs = getObservations();
-        if (obs.length) {
-            section.classList.remove('hidden');
-            list.innerHTML = obs.map(o => `
-            <li class="list-item">
-                <div class="min-w-0">
-                    <div class="flex items-center gap-2 mb-1">
-                        <span class="badge badge-warning text-[10px]">${esc(o.category)}</span>
-                        <span class="text-[10px] text-slate-400">${esc(o.author_role || '')}</span>
-                    </div>
-                    <p class="text-sm text-slate-700">${esc(o.content)}</p>
-                    <p class="text-[10px] text-slate-400">${esc(o.created_at || '')}</p>
-                </div>
-            </li>`).join('');
-        } else {
-            section.classList.add('hidden');
-        }
+        const stageStatus = stage1 ? stage1.status : 'pendiente';
+        // La vista se muestra con feedback y, si la etapa fue observada, con el
+        // panel de subsanación (contador + formulario de corrección).
+        const show = obs.length > 0 || stageStatus === 'observado';
+        if (section) section.classList.toggle('hidden', !show);
+        if (list) list.innerHTML = window.ExpedienteUI
+            ? window.ExpedienteUI.subsanacionFeedbackHtml(stage1, obs)
+            : '';
+        if (panel) panel.innerHTML = stageStatus === 'observado' && window.ExpedienteUI
+            ? window.ExpedienteUI.subsanacionPanelHtml(stage1, { thesis }, 'e1')
+            : '';
         UI.refreshIcons();
     }
 
@@ -804,7 +816,7 @@ const Etapa1Proyecto = (() => {
                 fd.append('thesis_id', thesisId);
                 fd.append('name', input.files[0].name);
                 fd.append('type', docType);
-                const btn = input.closest('.dropzone');
+                const btn = input.closest('.doc-card-upload') || input.closest('.dropzone');
                 UI.setLoading(btn, true, 'Subiendo…');
                 try {
                     const data = await (window.services?.documents?.upload(thesisId, input.files[0], { name: input.files[0].name, type: docType }) || api.post('/documents/upload', fd));
@@ -868,6 +880,23 @@ const Etapa1Proyecto = (() => {
                         document.getElementById('e1ResDate').textContent = res.date || '—';
                     }
                 } catch (e) { /* silencioso */ }
+            };
+        }
+
+        // Botón de la vista de subsanación (panel derecho de Observaciones).
+        const btnSub = document.getElementById('e1SubsanacionSubmitBtn');
+        if (btnSub) {
+            btnSub.onclick = async () => {
+                if (!stage1) { UI.notify('No se encontró la etapa', 'error'); return; }
+                const faltan = window.StageDocuments.missingForStage(
+                    'PROYECTO', (thesis && thesis.documents) || [], { observado: true });
+                if (faltan.length) { UI.notify('Faltan documentos: ' + faltan.join(', '), 'error'); return; }
+                UI.setLoading(btnSub, true, 'Enviando corrección…');
+                try {
+                    const res = await api.post(`/stages/thesis/${thesisId}/stages/${stage1.id}/submit`, {});
+                    if (res.error) { UI.notify(res.error, 'error'); }
+                    else { UI.notify(res.message || 'Corrección enviada a revisión', 'success'); await reload(); }
+                } finally { UI.setLoading(btnSub, false); }
             };
         }
 

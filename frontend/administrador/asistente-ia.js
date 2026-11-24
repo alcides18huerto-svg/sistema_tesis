@@ -118,14 +118,6 @@ window.saveConfig = async function () {
 
     if (!body.base_url) { UI.notify('Indique la URL base del proveedor.', 'warning'); return; }
     if (!body.model) { UI.notify('Indique el modelo a utilizar.', 'warning'); return; }
-    if (body.enabled && !body.api_key) {
-        // Sin key en el formulario puede seguir existiendo una guardada.
-        const current = await api.get('/ai/llm/config');
-        if (!current?.api_key_set) {
-            UI.notify('Registre la API key antes de habilitar el asistente.', 'warning');
-            return;
-        }
-    }
 
     UI.setLoading(btn, true, 'Guardando…');
     try {

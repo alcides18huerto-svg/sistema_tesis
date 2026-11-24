@@ -32,6 +32,23 @@ include '../includes/sidebar.php';
                 </a>
             </div>
 
+            <!-- Semáforo SLA de 15 días hábiles (renderizado por JS) -->
+            <div id="verExpSlaBanner" class="ver-exp-sla" hidden></div>
+
+            <!-- Pestañas de gestión: Validación de Requisitos / Jurados / Estado del Flujo -->
+            <nav id="verExpTabs" class="ver-exp-tabs" role="tablist" aria-label="Gestión del expediente">
+                <button type="button" data-tab="expDetTab1" class="ver-exp-tab is-active" aria-selected="true">Validación de Requisitos</button>
+                <button type="button" data-tab="expDetTab2" class="ver-exp-tab" aria-selected="false">Jurados</button>
+                <button type="button" data-tab="expDetTab3" class="ver-exp-tab" aria-selected="false">Estado del Flujo</button>
+            </nav>
+
+            <!-- Panel 1: Validación de Requisitos (renderizado por JS) -->
+            <section class="card card-pad ver-exp-tab-panel" id="expDetTab1"></section>
+            <!-- Panel 2: Asignación de Jurado (renderizado por JS) -->
+            <section class="card card-pad ver-exp-tab-panel hidden" id="expDetTab2"></section>
+            <!-- Panel 3: Estado del Flujo (renderizado por JS) -->
+            <section class="card card-pad ver-exp-tab-panel hidden" id="expDetTab3"></section>
+
             <!-- Resumen del expediente -->
             <section class="panel">
                 <div class="card-header">

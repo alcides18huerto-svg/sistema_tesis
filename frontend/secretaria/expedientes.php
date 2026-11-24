@@ -57,7 +57,7 @@ include '../includes/sidebar.php';
                 </div>
 
                 <div class="table-wrap">
-                    <table class="table">
+                    <table class="table is-compact">
                         <thead>
                             <tr>
                                 <th>Expediente</th>
@@ -65,7 +65,7 @@ include '../includes/sidebar.php';
                                 <th>Título</th>
                                 <th>Etapa</th>
                                 <th>Estado</th>
-                                <th>Plazo (15 días hábiles)</th>
+                                <th class="sla-th" onclick="expSortSla()" title="Ordenar por urgencia del semáforo de 15 días hábiles">Semáforo 15 días <span id="slaSortArrow" style="margin-left:.4rem">▲</span></th>
                                 <th class="col-actions">Acciones</th>
                             </tr>
                         </thead>
@@ -77,6 +77,8 @@ include '../includes/sidebar.php';
                             </tr>
                         </tbody>
                     </table>
+                    <!-- Barra de paginación + mensaje de rango -->
+                    <div id="expedientePagination" class="mt-2"></div>
                 </div>
             </section>
 

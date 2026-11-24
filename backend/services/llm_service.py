@@ -119,7 +119,7 @@ def save_config(base_url: str, model_name: str, api_key: str | None,
 def is_enabled() -> bool:
     try:
         cfg = get_config()
-        return bool(cfg.enabled and cfg.api_key_enc and cfg.base_url)
+        return bool(cfg.enabled and cfg.base_url)
     except Exception:  # noqa: BLE001
         return False
 
@@ -128,8 +128,6 @@ def _require_ready() -> AILLMConfig:
     cfg = get_config()
     if not cfg.enabled:
         raise LLMError("El asistente IA está deshabilitado. Actívelo en el panel de administración.")
-    if not cfg.api_key_enc:
-        raise LLMError("Falta la API key. Regístrela en el panel de administración.")
     if not cfg.base_url:
         raise LLMError("Falta la URL base del proveedor IA.")
     return cfg
@@ -140,7 +138,7 @@ def _require_ready() -> AILLMConfig:
 def chat_completion(messages, temperature=0.3, max_tokens=1600) -> dict:
     """POST /chat/completions. Retorna choices[0].message.content y usage."""
     cfg = _require_ready()
-    api_key = decrypt_key(cfg.api_key_enc)
+    api_key = decrypt_key(cfg.api_key_enc) if cfg.api_key_enc else ''
 
     payload = json.dumps({
         "model": cfg.model_name,
@@ -150,14 +148,15 @@ def chat_completion(messages, temperature=0.3, max_tokens=1600) -> dict:
         "response_format": {"type": "json_object"},
     }).encode('utf-8')
 
+    headers = {'Content-Type': 'application/json'}
+    if api_key:
+        headers['Authorization'] = f'Bearer {api_key}'
+
     req = urllib.request.Request(
         f"{cfg.base_url}/chat/completions",
         data=payload,
         method='POST',
-        headers={
-            'Content-Type': 'application/json',
-            'Authorization': f'Bearer {api_key}',
-        },
+        headers=headers,
     )
 
     try:
@@ -193,7 +192,7 @@ def _http_error(exc: urllib.error.HTTPError, cfg: AILLMConfig) -> LLMError:
         pass
 
     if exc.code in (401, 403):
-        return LLMError("API key rechazada por el proveedor (401/403). Verifique la clave.")
+        return LLMError("El proveedor rechazó la petición (401/403). Verifique la API key si el proveedor la requiere.")
     if exc.code == 404:
         return LLMError(f"No existe el endpoint o el modelo '{cfg.model_name}' en {cfg.base_url}.")
     if exc.code == 429:
@@ -204,7 +203,7 @@ def _http_error(exc: urllib.error.HTTPError, cfg: AILLMConfig) -> LLMError:
 
 
 def test_connection() -> dict:
-    """Ping mínimo al proveedor para validar URL + key + modelo."""
+    """Ping mínimo al proveedor para validar URL + modelo (y API key si se registró)."""
     started = datetime.utcnow()
     result = chat_completion(
         messages=[{"role": "user", "content": "Responde solo con: OK"}],

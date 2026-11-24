@@ -70,6 +70,7 @@ $target_url = backend_api_url($path) . ($qs !== '' ? ('?' . $qs) : '');
 
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $body = file_get_contents('php://input');
+error_log('PROXY_BODY=' . $body, 3, 'C:/xampp/htdocs/SISTEMA-TESIS-UNHEVAL/debug_proxy.log');
 
 if (function_exists('getallheaders')) {
     $incoming = getallheaders();
@@ -173,6 +174,32 @@ http_response_code($http_code > 0 ? $http_code : 502);
 
 $allowed = ['content-type', 'content-disposition', 'cache-control', 'pragma', 'expires'];
 $lines = preg_split("/\r\n|\n|\r/", (string) $raw_headers);
+
+// Redireccionamientos del backend (p. ej. /api/theses → /api/theses/):
+// el Location original apunta al puerto/host de Flask, inalcanzable desde el
+// navegador. Se reescribe para que el cliente siga la redirección por este
+// mismo proxy, en lugar de recibir un 308 sin Location utilizable.
+if ($http_code >= 300 && $http_code < 400) {
+    $redirect_to = null;
+    foreach ($lines as $line) {
+        if (preg_match('/^\s*Location\s*:\s*(.+)$/i', $line, $matches)) {
+            $redirect_to = trim($matches[1]);
+            break;
+        }
+    }
+    if ($redirect_to) {
+        $loc_path  = (string) parse_url($redirect_to, PHP_URL_PATH);
+        $loc_query = parse_url($redirect_to, PHP_URL_QUERY);
+        if (strpos($loc_path, '/api/') === 0) {
+            $self_path   = strtok((string)($_SERVER['REQUEST_URI'] ?? ''), '?') ?: '/proxy.php';
+            $new_target  = $self_path . '?path=' . rawurlencode($loc_path)
+                         . ($loc_query ? '&' . $loc_query : '');
+            header('Location: ' . $new_target, true, $http_code);
+            exit;
+        }
+    }
+}
+
 foreach ($lines as $line) {
     if (strpos($line, ':') === false) {
         continue;

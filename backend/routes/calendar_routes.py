@@ -15,6 +15,19 @@ def get_holidays():
     return jsonify([h.to_dict() for h in holidays]), 200
 
 
+@calendar_bp.route('/config', methods=['GET'])
+@token_required
+def get_calendar_config():
+    """Indicadores del calendario: plazo base (días hábiles) y cantidad de feriados registrados."""
+    holidays = Holiday.query.order_by(Holiday.date.asc()).all()
+    return jsonify({
+        'business_days_deadline': BusinessDaysService.get_business_days_deadline(),
+        'holidays_count': len(holidays),
+        'allowed_scopes': list(BusinessDaysService.ALLOWED_SCOPES),
+        'last_updated': holidays[-1].date.isoformat() if holidays else None,
+    }), 200
+
+
 @calendar_bp.route('/holidays', methods=['POST'])
 @role_required('ADMINISTRADOR')
 def create_holiday():

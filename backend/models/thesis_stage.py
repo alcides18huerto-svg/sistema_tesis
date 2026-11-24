@@ -11,30 +11,32 @@ STAGE_DEFS = [
 # El tipo debe existir en document_service.ALLOWED_TYPES.
 STAGE_REQUIRED_DOCS = {
     "PROYECTO": [
-        ("SOLICITUD_PROYECTO", "Solicitud de revisión del proyecto", False),
+        ("SOLICITUD_PROYECTO", "Solicitud dirigida al Decano / Director de Unidad de Investigación", False),
         ("CARTA_APROBACION", "Carta de aceptación del asesor", False),
-        ("BOLETA_PAGO", "Recibo de pago", False),
+        ("BOLETA_PAGO", "Comprobante de pago por derecho de inscripción de proyecto", False),
         ("CONFORMIDAD_ASESOR", "Informe de conformidad del asesor", False),
         ("PROYECTO", "Proyecto de tesis (PDF o Word)", False),
         # Condicionales: obligatorios solo cuando la etapa fue observada.
         ("PROYECTO_CORREGIDO", "Proyecto corregido (tras observaciones)", True),
-        ("MATRIZ_LEVANTAMIENTO", "Matriz de levantamiento de observaciones", True),
+        ("MATRIZ_LEVANTAMIENTO", "Matriz o carta de levantamiento de observaciones", True),
     ],
     "BORRADOR": [
-        ("CONFORMIDAD_ASESOR", "Informe de conformidad del asesor", False),
-        ("BORRADOR", "Borrador de tesis completo", False),
-        ("REPORTE_SIMILITUD", "Reporte de similitud (Turnitin)", False),
+        ("CONFORMIDAD_ASESOR", "Informe favorable / carta de conformidad del asesor", False),
+        ("BORRADOR", "Borrador completo de la tesis (resultados, discusión, conclusiones)", False),
+        ("REPORTE_SIMILITUD", "Reporte de similitud (Turnitin < 20 %–25 %)", False),
         ("CONSTANCIA_SIMILITUD", "Constancia de similitud", False),
+        ("CONSTANCIA_INSTRUMENTOS", "Constancia de validación de instrumentos / recolección de datos", False),
         ("SOLICITUD_REVISION", "Solicitud de revisión del borrador", False),
         ("BORRADOR_CORREGIDO", "Borrador corregido (tras observaciones)", True),
-        ("MATRIZ_LEVANTAMIENTO", "Matriz de levantamiento de observaciones", True),
+        ("MATRIZ_LEVANTAMIENTO", "Matriz o carta de levantamiento de observaciones", True),
     ],
     "SUSTENTACION": [
-        ("TESIS_FINAL", "Tesis final aprobada", False),
+        ("TESIS_FINAL", "Versión definitiva aprobada (PDF con firmas y hojas preliminares)", False),
         ("SOLICITUD_SUSTENTACION", "Solicitud de fecha y hora de sustentación", False),
-        ("RECIBO_SUSTENTACION", "Recibo de sustentación", False),
-        ("CONSTANCIA_NO_ADEUDO", "Constancia de no adeudo", False),
-        ("DIAPOSITIVAS", "Diapositivas de sustentación (PDF)", False),
+        ("RECIBO_SUSTENTACION", "Recibo de pago por derecho de sustentación", False),
+        ("CONSTANCIA_NO_ADEUDO", "Constancia de no adeudo (biblioteca / laboratorios)", False),
+        ("CERTIFICADO_IDIOMA", "Certificado de idiomas / ofimática (si aplica)", True),
+        ("DIAPOSITIVAS", "Diapositivas de exposición (opcional)", True),
         ("ACTA_SUSTENTACION", "Acta de sustentación", True),
     ],
 }

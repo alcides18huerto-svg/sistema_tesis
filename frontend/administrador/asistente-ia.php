@@ -79,16 +79,16 @@ include '../includes/sidebar.php';
                     </div>
 
                     <div class="md:col-span-2">
-                        <label for="llmApiKey" class="label">API key</label>
+                        <label for="llmApiKey" class="label">API key <span class="text-slate-400 font-normal">(opcional)</span></label>
                         <div class="flex gap-2">
                             <input type="password" id="llmApiKey" class="input flex-1"
-                                   placeholder="sk-…  (deje en blanco para mantener la guardada)"
+                                   placeholder="sk-…  (deje en blanco si el proveedor no requiere autenticación)"
                                    autocomplete="off">
                             <button type="button" class="btn btn-outline btn-sm" onclick="toggleKeyVisibility()" title="Mostrar/ocultar">
                                 <i data-lucide="eye" class="w-4 h-4"></i>
                             </button>
                         </div>
-                        <p class="text-[11px] text-slate-400 mt-1" id="keyHint">Clave actual: sin registrar.</p>
+                        <p class="text-[11px] text-slate-400 mt-1" id="keyHint">Clave actual: sin registrar. El proveedor puede funcionar sin API key (p. ej. endpoints locales).</p>
                     </div>
                 </div>
 

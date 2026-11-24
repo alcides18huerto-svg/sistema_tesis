@@ -811,6 +811,7 @@ const HOLIDAY_SCOPES = {
 
 function initFeriadosView() {
     loadHolidays();
+    loadCalendarConfig();
     document.getElementById('holidaysReloadBtn')?.addEventListener('click', loadHolidays);
     document.getElementById('holidayForm')?.addEventListener('submit', createHoliday);
 
@@ -823,6 +824,20 @@ function initFeriadosView() {
         holidaysPage = 1;
         applyHolidayFilters();
     });
+}
+
+/** Indicador visible del plazo base (días hábiles) desde /calendar/config. */
+async function loadCalendarConfig() {
+    const el = document.getElementById('holidayBaseDays');
+    if (!el) return;
+    const res = await api.get('/calendar/config');
+    if (res && res.error) {
+        el.textContent = 'Plazo base del sistema: 15 días hábiles (sin config disponible)';
+        return;
+    }
+    setText('holidayBaseDays', `Plazo base del sistema: ${res.business_days_deadline || 15} días hábiles`);
+    setText('holidaysTotalCount', String(res.holidays_count || 0));
+    setText('holidayBaseDaysUpdated', res.last_updated || '—');
 }
 
 async function loadHolidays() {

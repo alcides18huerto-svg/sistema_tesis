@@ -112,6 +112,20 @@ include '../includes/sidebar.php';
                         </p>
 
                         <div class="field">
+                            <span class="label text-xs">Carta de aceptación del asesor *</span>
+                            <div id="dropZoneCarta" class="dropzone" tabindex="0" role="button"
+                                 aria-label="Seleccionar carta de aceptación del asesor">
+                                <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5"></i></div>
+                                <p class="dropzone-title">Carta de aceptación del asesor</p>
+                                <p class="dropzone-hint">PDF, DOC o DOCX · Máx. 20 MB</p>
+                                <input type="file" id="reqCartaInput" accept=".pdf,.doc,.docx" required>
+                            </div>
+                            <div id="cartaFileName" class="alert alert-success hidden" style="margin-top:.5rem">
+                                <i data-lucide="check-circle-2" class="w-4 h-4"></i><span id="cartaFileNameText"></span>
+                            </div>
+                        </div>
+
+                        <div class="field">
                             <span class="label text-xs">Boleta de pago *</span>
                             <div id="dropZoneBoleta" class="dropzone" tabindex="0" role="button"
                                  aria-label="Seleccionar boleta de pago">
