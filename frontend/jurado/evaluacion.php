@@ -88,38 +88,7 @@ include '../includes/sidebar.php';
                     </div>
                 </section>
 
-                <!-- Cronograma de sustentación (solo SUSTENTACION) -->
-                <section id="defenseSchedulePanel" class="panel hidden" style="min-height:34rem">
-                    <div class="card-header">
-                        <div>
-                            <div class="section-title">
-                                <i data-lucide="calendar-clock" width="17" height="17" style="color:var(--c-primary)"></i>
-                                Programación de la sustentación
-                            </div>
-                            <p class="page-subtitle">Fecha, hora, modalidad y aula o enlace del acto.</p>
-                        </div>
-                    </div>
-                    <div class="card-body stack">
-                        <div class="row-between" style="padding-bottom:.6rem;border-bottom:1px solid var(--border-soft)">
-                            <span class="text-muted" style="font-size:.8125rem">Fecha y hora</span>
-                            <strong id="defenseDateText" style="font-size:.8125rem">—</strong>
-                        </div>
-                        <div class="row-between" style="padding-bottom:.6rem;border-bottom:1px solid var(--border-soft)">
-                            <span class="text-muted" style="font-size:.8125rem">Modalidad</span>
-                            <strong id="defenseModalityText" style="font-size:.8125rem">—</strong>
-                        </div>
-                        <div class="row-between" style="padding-bottom:.6rem;border-bottom:1px solid var(--border-soft)">
-                            <span class="text-muted" style="font-size:.8125rem">Aula o enlace</span>
-                            <strong id="defenseLocationText" style="font-size:.8125rem">—</strong>
-                        </div>
-                        <div class="alert alert-info">
-                            <i data-lucide="info" width="16" height="16"></i>
-                            <p>Registre su calificación en la rúbrica y seleccione el resultado del acto en el panel de dictamen.</p>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- Rúbrica de Sustentación (solo SUSTENTACION) -->
+                <!-- Panel izquierdo: Rúbrica de Sustentación (solo SUSTENTACION) -->
                 <section id="rubricPanel" class="panel hidden" style="min-height:34rem">
                     <div class="card-header">
                         <div>
@@ -183,23 +152,23 @@ include '../includes/sidebar.php';
                                 <label class="radio-card" data-tone="success">
                                     <input type="radio" name="result" value="APROBADO">
                                     <i data-lucide="check" width="14" height="14"></i>
-                                    <span id="lblAprobado">Aprobado</span>
+                                    <span>Aprobado</span>
                                 </label>
                                 <label class="radio-card" data-tone="warning">
                                     <input type="radio" name="result" value="OBSERVADO" checked>
                                     <i data-lucide="alert-triangle" width="14" height="14"></i>
-                                    <span id="lblObservado">Observado</span>
+                                    <span>Observado</span>
                                 </label>
-                                <label class="radio-card" data-tone="danger" id="cardRechazado">
+                                <label class="radio-card" data-tone="danger">
                                     <input type="radio" name="result" value="RECHAZADO">
                                     <i data-lucide="x" width="14" height="14"></i>
-                                    <span id="lblRechazado">Rechazado</span>
+                                    <span>Rechazado</span>
                                 </label>
                             </div>
                         </div>
 
                         <div class="field">
-                            <label class="label" for="comments"><span id="commentsLabel">Comentarios generales</span> <span id="commentsRequiredHint" class="text-muted" style="font-weight:400">(opcional)</span></label>
+                            <label class="label" for="comments">Comentarios generales <span class="text-muted" style="font-weight:400">(opcional)</span></label>
                             <textarea id="comments" class="textarea" rows="4"
                                 placeholder="Escriba sus comentarios y recomendaciones generales para el tesista…"></textarea>
                         </div>
@@ -239,14 +208,6 @@ include '../includes/sidebar.php';
 </div>
 
 <?php include '../includes/footer.php'; ?>
-<script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
-<script src="../js/services/documentService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
-<script src="../js/services/stageService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/stageService.js') ?: 1; ?>"></script>
-<script src="../js/services/thesisService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/thesisService.js') ?: 1; ?>"></script>
-<script src="../js/services/userService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
-<script src="../js/services/juryService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
-<script src="../js/services/reportService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
-<script src="../js/services/notificationService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
 <script src="jurado.js?v=<?php echo @filemtime(__DIR__ . '/jurado.js') ?: 1; ?>"></script>
