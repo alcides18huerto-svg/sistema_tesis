@@ -16,35 +16,9 @@
 const STAGES = {
     PROYECTO: { order: 0, label: '1. Proyecto', fullLabel: 'Proyecto de Trabajo', days: 15, mode: 'observations', icon: 'file-edit' },
     BORRADOR: { order: 1, label: '2. Borrador', fullLabel: 'Borrador de Tesis', days: 15, mode: 'observations', icon: 'book-open' },
-    SUSTENTACION: { order: 2, label: '3. Sustentación', fullLabel: 'Sustentación', days: 15, mode: 'rubric', icon: 'presentation' },
+    SUSTENTACION: { order: 2, label: '3. Sustentación', fullLabel: 'Sustentación', days: 5, mode: 'rubric', icon: 'presentation' },
 };
 const STAGE_KEYS = Object.keys(STAGES);
-
-/** Plazo normativo único: 15 días hábiles (sábados/domingos/feriados excluidos). */
-const DEADLINE_DAYS = 15;
-
-/** Contador visible de días hábiles restantes, derivado del semáforo del backend. */
-function juryDeadlineInfo(thesis, stageCfg) {
-    const rawLight = (thesis && thesis.traffic_light) || {};
-    const light = typeof rawLight === 'object' ? rawLight : {};
-    const total = (stageCfg && stageCfg.days) || DEADLINE_DAYS;
-    const value = light.remaining_days;
-    const remaining = (value === null || value === undefined) ? null : Math.max(0, Number(value) || 0);
-    const isOverdue = !!light.is_overdue || light.state === 'VENCIDO' || light.color === 'VENCIDO';
-    const elapsed = remaining === null ? null : Math.max(0, total - remaining);
-    let tone = 'success', badge = 'badge-success';
-    if (isOverdue) { tone = 'danger'; badge = 'badge-danger'; }
-    else if (remaining !== null && remaining <= 5) { tone = 'warning'; badge = 'badge-warning'; }
-    return {
-        total, remaining, elapsed, isOverdue, tone, badge,
-        label: remaining === null
-            ? 'Sin plazo asignado'
-            : isOverdue
-                ? `Plazo vencido · ${total} días hábiles cumplidos`
-                : `${remaining} / ${total} días hábiles restantes`,
-        progress: remaining === null ? 0 : Math.min(100, Math.round(((total - remaining) / total) * 100)),
-    };
-}
 
 /** Lee la etapa activa de la URL o data-stage del body. */
 function getActiveStage() {
@@ -74,19 +48,11 @@ document.addEventListener('DOMContentLoaded', () => {
 /* ===================================================================== */
 
 function initJuryList() {
+    loadAssignedTheses();
+
     const search = document.getElementById('searchInput');
     const filter = document.getElementById('statusFilter');
     const stageFilter = document.getElementById('stageFilter');
-
-    // Los enlaces del menú "Etapa 1/2/3" llegan con ?stage=...
-    const stageFromUrl = (new URLSearchParams(window.location.search).get('stage') || '').toUpperCase();
-    if (stageFromUrl && stageFilter
-        && Array.from(stageFilter.options).some(o => o.value === stageFromUrl)) {
-        stageFilter.value = stageFromUrl;
-    }
-
-    loadAssignedTheses();
-
     if (search) search.addEventListener('input', applyJuryFilters);
     if (filter) filter.addEventListener('change', applyJuryFilters);
     if (stageFilter) stageFilter.addEventListener('change', applyJuryFilters);
@@ -96,7 +62,7 @@ async function loadAssignedTheses() {
     const tbody = document.getElementById('juradoThesesList');
     if (!tbody) return;
 
-    const data = await (window.services?.theses?.list() || api.get('/theses/'));
+    const data = await api.get('/theses/');
 
     if (!Array.isArray(data)) {
         tbody.innerHTML = renderRowMessage('No se pudieron cargar los expedientes.', 'danger');
@@ -120,7 +86,7 @@ function applyJuryFilters() {
             || String(t.author || '').toLowerCase().includes(term)
             || String(t.title || '').toLowerCase().includes(term);
         const matchesStatus = !status || (t.status || 'EN_REVISION') === status;
-        const matchesStage = !stageF || UI.currentStage(t) === stageF;
+        const matchesStage = !stageF || (t.current_stage || 'PROYECTO') === stageF;
         return matchesTerm && matchesStatus && matchesStage;
     });
 
@@ -144,12 +110,12 @@ function renderThesesTable(list) {
     }
 
     tbody.innerHTML = list.map(t => {
-        const stage = UI.currentStage(t);
-        const stageCfg = STAGES[stage] || STAGES.PROYECTO;
-        const days = juryDeadlineInfo(t, stageCfg);
-        const code = UI.expedienteCode(t);
+        const light = UI.normalizeTrafficLight(t.traffic_light);
+        const stageCfg = STAGES[t.current_stage] || STAGES.PROYECTO;
+        const dl = UI.deadlineState(light.remaining_days, stageCfg.days);
+        const code = UI.expedientCode(t.id);
         const evalDone = ['APROBADO', 'OBSERVADO', 'RECHAZADO'].includes(t.my_evaluation_status);
-        const stageBadge = renderStageBadge(stage);
+        const stageBadge = renderStageBadge(t.current_stage);
 
         return `
         <tr>
@@ -171,36 +137,35 @@ function renderThesesTable(list) {
                 </span>
             </td>
             <td>${stageBadge}</td>
-            <td>${evalDone ? UI.statusBadge('REVISADO') : UI.statusBadge(t.status)}</td>
+            <td>${evalDone ? UI.statusBadge('REVISADO') : UI.statusBadge(t.stage_status || t.status)}</td>
             <td>
                 <div class="deadline-cell">
-                    <span class="badge ${days.badge}">
-                        <i data-lucide="clock"></i> ${UI.escapeHTML(days.label)}
+                    <span class="badge ${dl.badge}">
+                        <i data-lucide="clock"></i> ${UI.escapeHTML(dl.label)}
                     </span>
-                    <div class="progress is-${days.tone}"><span style="width:${days.progress}%"></span></div>
-                    <span class="text-muted" style="font-size:.7rem">Plazo normativo: ${days.total} días hábiles</span>
+                    <div class="progress is-${dl.tone}"><span style="width:${dl.progress}%"></span></div>
                 </div>
             </td>
-            <td class="col-actions is-wrap">
-                <button type="button" onclick="openAiModalForThesis('${encodeURIComponent(t.id)}', '${UI.escapeAttr(t.title || '')}', '${UI.escapeAttr(t.author || '')}', '${UI.escapeAttr(stage)}')"
+            <td class="col-actions">
+                <button type="button" onclick="openAiModalForThesis('${encodeURIComponent(t.id)}', '${UI.escapeAttr(t.title || '')}', '${UI.escapeAttr(t.author || '')}', '${UI.escapeAttr(t.current_stage || 'PROYECTO')}')"
                         class="btn btn-outline btn-sm !text-indigo-600 !border-indigo-200 hover:!bg-indigo-50 font-medium"
                         title="Revisar estructura y predicción con IA">
                     <i data-lucide="sparkles" width="14" height="14"></i>
                     <span>IA</span>
                 </button>
-                <a href="detalle.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(stage)}" class="btn btn-outline btn-sm">
+                <a href="detalle.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(t.current_stage || 'PROYECTO')}" class="btn btn-outline btn-sm">
                     <i data-lucide="eye" width="14" height="14"></i>
                     <span>Detalle</span>
                 </a>
-                <!-- Las DOS acciones (Detalle + Evaluar) permanecen siempre
-                     disponibles, también al 100%. Si el dictamen ya está
-                     registrado, "Evaluar" abre la vista en solo lectura. -->
-                <a href="evaluacion.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(stage)}"
-                   class="btn ${evalDone ? 'btn-outline' : 'btn-primary'} btn-sm"
-                   ${evalDone ? 'title="Dictamen registrado · vista de solo lectura"' : 'title="Registrar dictamen"'}>
-                    <i data-lucide="${evalDone ? 'file-check-2' : 'edit-3'}" width="14" height="14"></i>
-                    <span>Evaluar</span>
-                </a>
+                ${evalDone
+                ? `<a href="evaluacion.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(t.current_stage || 'PROYECTO')}" class="btn btn-outline btn-sm">
+                         <i data-lucide="file-text" width="14" height="14"></i>
+                         <span>Detalles</span>
+                       </a>`
+                : `<a href="evaluacion.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(t.current_stage || 'PROYECTO')}" class="btn btn-primary btn-sm">
+                         <i data-lucide="edit-3" width="14" height="14"></i>
+                         <span>Evaluar</span>
+                       </a>`}
             </td>
         </tr>`;
     }).join('');
@@ -219,8 +184,8 @@ function renderStageBadge(stage) {
 function updateJuryKpis() {
     const total = JuryState.theses.length;
     const atRisk = JuryState.theses.filter(t => {
-        const info = juryDeadlineInfo(t, STAGES[UI.currentStage(t)] || STAGES.PROYECTO);
-        return info.remaining !== null && (info.remaining <= 5 || info.isOverdue);
+        const days = UI.normalizeTrafficLight(t.traffic_light).remaining_days;
+        return days !== null && days <= 5;
     }).length;
 
     const set = (id, value) => {
@@ -256,7 +221,7 @@ async function loadThesisDetail() {
     }
 
     const activeStage = getActiveStage() || 'PROYECTO';
-    const thesis = await (window.services?.theses?.get(id) || api.get(`/theses/${id}?stage=${activeStage}`));
+    const thesis = await api.get(`/theses/${id}?stage=${activeStage}`);
 
     if (!thesis || thesis.error || !thesis.title) {
         setText('thesisTitle', 'No se pudo cargar el expediente');
@@ -269,7 +234,6 @@ async function loadThesisDetail() {
     renderStageTabs(thesis, activeStage);
     renderJuries(thesis.juries || []);
     await renderThesisDocument(thesis);
-    renderVersionComparison(thesis, activeStage);
 
     UI.refreshIcons();
 }
@@ -279,7 +243,7 @@ async function loadThesisDetail() {
 function renderStageTabs(thesis, activeStage) {
     const container = document.getElementById('stageTabs');
     if (!container) return;
-    const currentStage = UI.currentStage(thesis);
+    const currentStage = thesis.current_stage || 'PROYECTO';
     const currentOrder = STAGES[currentStage]?.order ?? 0;
 
     container.innerHTML = STAGE_KEYS.map(key => {
@@ -301,11 +265,11 @@ function renderStageTabs(thesis, activeStage) {
 
 function renderThesisHeader(t) {
     setText('thesisTitle', t.title || 'Detalle del expediente');
-    setText('thesisExpId', UI.expedienteCode(t));
+    setText('thesisExpId', UI.expedientCode(t.id));
     setText('thesisAuthorName', t.author || 'No disponible');
     setText('thesisStudentCode', t.student_code || 'No disponible');
 
-    const stage = getActiveStage() || UI.currentStage(t);
+    const stage = getActiveStage() || t.current_stage || 'PROYECTO';
     ['evalLinkHeader', 'evalLinkBtn'].forEach(elId => {
         const el = document.getElementById(elId);
         if (el) el.href = `evaluacion.php?id=${encodeURIComponent(t.id)}&stage=${stage}`;
@@ -314,11 +278,11 @@ function renderThesisHeader(t) {
 
 function renderThesisMeta(t) {
     const badge = document.getElementById('thesisStatusBadge');
-    if (badge) badge.innerHTML = UI.statusBadge(t.status);
+    if (badge) badge.innerHTML = UI.statusBadge(t.stage_status || t.status);
 
     setText('thesisSubmissionDate', UI.formatDateTime(t.submission_date));
 
-    const stage = getActiveStage() || UI.currentStage(t);
+    const stage = getActiveStage() || t.current_stage || 'PROYECTO';
     const stageCfg = STAGES[stage] || STAGES.PROYECTO;
 
     // Plazo restante (dinámico por etapa)
@@ -336,7 +300,7 @@ function renderThesisMeta(t) {
 
     // Mostrar etapa actual
     const stageInfo = document.getElementById('thesisCurrentStage');
-    if (stageInfo) stageInfo.innerHTML = renderStageBadge(UI.currentStage(t));
+    if (stageInfo) stageInfo.innerHTML = renderStageBadge(t.current_stage || 'PROYECTO');
 }
 
 function renderJuries(juries) {
@@ -416,78 +380,20 @@ async function renderThesisDocument(t) {
 }
 
 /** Crea un object URL autenticado para abrir o descargar el documento. */
-/** Compara la versión observada con la versión corregida del tesista. */
-function renderVersionComparison(thesis, stage) {
-    const panel = document.getElementById('versionComparePanel');
-    const body = document.getElementById('versionCompareBody');
-    if (!panel || !body) return;
-
-    const pairs = {
-        PROYECTO: [
-            { original: 'PROYECTO', corregida: 'PROYECTO_CORREGIDO', label: 'Proyecto de tesis' },
-        ],
-        BORRADOR: [
-            { original: 'BORRADOR', corregida: 'BORRADOR_CORREGIDO', label: 'Borrador de tesis' },
-        ],
-        SUSTENTACION: [],
-    };
-    const config = pairs[stage] || [];
-    if (!config.length) { panel.classList.add('hidden'); return; }
-
-    const docs = Array.isArray(thesis.documents) ? thesis.documents : [];
-    const findDoc = (type) => docs.find(d => String(d.type || '').toUpperCase() === type);
-    const card = (doc, title, tone, emptyHint) => {
-        if (!doc) {
-            return `<div class="panel" style="border:1px dashed var(--border-soft);background:var(--c-slate-50)">
-                <div class="card-body stack-xs">
-                    <p class="badge ${tone}">${UI.escapeHTML(title)}</p>
-                    <p class="text-muted" style="font-size:.8rem">${UI.escapeHTML(emptyHint)}</p>
-                </div></div>`;
-        }
-        const url = `../proxy.php?path=${encodeURIComponent('/api/documents/file/' + doc.id)}&download=1`;
-        return `<div class="panel" style="border:1px solid var(--border-soft)">
-            <div class="card-body stack-xs">
-                <p class="badge ${tone}">${UI.escapeHTML(title)}</p>
-                <p class="font-semibold truncate" style="font-size:.8125rem" title="${UI.escapeAttr(doc.name || '')}">
-                    ${UI.escapeHTML(doc.name || 'Documento')}
-                </p>
-                <p class="text-muted" style="font-size:.7rem">${UI.escapeHTML(doc.uploaded_at || '')}</p>
-                <a href="${url}" target="_blank" class="btn btn-outline btn-sm">
-                    <i data-lucide="external-link" width="13" height="13"></i><span>Abrir / descargar</span>
-                </a>
-            </div></div>`;
-    };
-
-    body.innerHTML = config.map(pair => {
-        const original = findDoc(pair.original);
-        const corregida = findDoc(pair.corregida);
-        return `
-            <div class="space-y-3">
-                <div class="row-between">
-                    <p class="section-title">${UI.escapeHTML(pair.label)}</p>
-                    <span class="badge ${thesis.stage_status === 'OBSERVADO' ? 'badge-warning' : 'badge-neutral'}">
-                        ${UI.escapeHTML(thesis.stage_status || 'EN_REVISION')}
-                    </span>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    ${card(original, 'Versión original', 'badge-neutral', 'No se registró la versión original.')}
-                    ${card(corregida, 'Versión corregida', 'badge-success', 'El tesista aún no presenta la versión subsanada.')}
-                </div>
-            </div>`;
-    }).join('');
-
-    panel.classList.remove('hidden');
-    UI.refreshIcons();
-}
-
 async function prepareDocumentLink(elementId, documentId, asDownload) {
     const el = document.getElementById(elementId);
     if (!el) return;
+
+    let token = (typeof getCachedToken === 'function') ? getCachedToken() : null;
+    if (!token && typeof getApiToken === 'function') token = await getApiToken();
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
     const suffix = asDownload ? '?download=1' : '';
 
     try {
-        const blob = await api.getBlob(`/documents/file/${documentId}${suffix}`);
-        el.href = URL.createObjectURL(blob);
+        const res = await fetch(`${API_BASE_URL}/documents/file/${documentId}${suffix}`, { headers });
+        if (!res.ok) return;
+
+        el.href = URL.createObjectURL(await res.blob());
         el.classList.remove('is-disabled');
     } catch (err) {
         console.error(`[Jurado] No se pudo preparar el enlace ${elementId}:`, err);
@@ -514,13 +420,13 @@ async function initEvaluationView() {
     EvaluationState.thesisId = id;
     EvaluationState.stage = STAGES[stage] ? stage : null;
 
-    const thesis = await (window.services?.theses?.get(id) || api.get(`/theses/${id}`));
+    const thesis = await api.get(`/theses/${id}`);
     if (thesis && !thesis.error) {
-        setText('evalExpId', UI.expedienteCode(thesis));
+        setText('evalExpId', UI.expedientCode(thesis.id));
         setText('evalAuthorName', thesis.author || 'No disponible');
 
         // Mostrar la etapa en el encabezado
-        const resolvedStage = EvaluationState.stage || UI.currentStage(thesis);
+        const resolvedStage = EvaluationState.stage || thesis.current_stage || 'PROYECTO';
         EvaluationState.stage = resolvedStage;
         const stageCfg = STAGES[resolvedStage] || STAGES.PROYECTO;
 
@@ -551,72 +457,25 @@ async function initEvaluationView() {
 /** Adapta la interfaz según la etapa: rúbrica para SUSTENTACION e informe firmado en todas las etapas. */
 function adaptEvaluationUI(stage, thesis) {
     const rubricPanel = document.getElementById('rubricPanel');
-    const schedulePanel = document.getElementById('defenseSchedulePanel');
     const grid = document.querySelector('.jury-eval-grid');
     const stageCfg = STAGES[stage] || STAGES.PROYECTO;
 
-    // Rúbrica y cronograma solo en Sustentación.
     if (stageCfg.mode === 'rubric') {
-        rubricPanel?.classList.remove('hidden');
-        renderDefenseSchedule(thesis);
-        schedulePanel?.classList.remove('hidden');
+        if (rubricPanel) rubricPanel.classList.remove('hidden');
         grid?.classList.add('has-rubric');
     } else {
-        rubricPanel?.classList.add('hidden');
-        schedulePanel?.classList.add('hidden');
+        if (rubricPanel) rubricPanel.classList.add('hidden');
         grid?.classList.remove('has-rubric');
     }
 
-    // Veredicto diferenciado por etapa.
-    const verdictLabels = {
-        PROYECTO: { approve: 'Aprobado', observe: 'Observado', reject: 'Rechazado' },
-        BORRADOR: { approve: 'Apto para sustentación', observe: 'Observado', reject: null },
-        SUSTENTACION: { approve: 'Aprobado', observe: 'Observado', reject: 'Rechazado' },
-    };
-    const labels = verdictLabels[stage] || verdictLabels.PROYECTO;
-    const setText = (id, value) => { const el = document.getElementById(id); if (el && value) el.textContent = value; };
-    setText('lblAprobado', labels.approve);
-    setText('lblObservado', labels.observe);
-    setText('lblRechazado', labels.reject);
-    const rejectCard = document.getElementById('cardRechazado');
-    const rejectRadio = document.querySelector('input[name="result"][value="RECHAZADO"]');
-    if (rejectCard) rejectCard.classList.toggle('hidden', !labels.reject);
-    if (rejectRadio) {
-        rejectRadio.disabled = !labels.reject;
-        if (!labels.reject && rejectRadio.checked) {
-            document.querySelector('input[name="result"][value="OBSERVADO"]').checked = true;
-        }
-    }
-
-    // El comentario es obligatorio cuando el dictamen es "Observado".
-    const commentsLabel = document.getElementById('commentsLabel');
-    const commentsHint = document.getElementById('commentsRequiredHint');
-    if (commentsLabel) commentsLabel.textContent = 'Comentarios generales';
-    if (commentsHint) {
-        commentsHint.textContent = '(obligatorio si el dictamen es Observado)';
-        commentsHint.classList.add('text-danger');
-    }
-
-    // Modo lectura si la etapa ya fue superada.
-    const currentStage = UI.currentStage(thesis);
+    // Modo lectura si la etapa ya fue superada
+    const currentStage = thesis?.current_stage || 'PROYECTO';
     const currentOrder = STAGES[currentStage]?.order ?? 0;
     const evalOrder = STAGES[stage]?.order ?? 0;
     if (evalOrder < currentOrder) {
         UI.notify('Esta etapa ya fue completada. Visualización en modo lectura.', 'info');
         disableEvaluationForm(true);
     }
-}
-
-/** Muestra fecha, hora, modalidad y aula/enlace de la sustentación. */
-function renderDefenseSchedule(thesis) {
-    const set = (id, value) => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = value || '—';
-    };
-    set('defenseDateText', thesis && thesis.defense_date
-        ? String(thesis.defense_date).replace('T', ' ') : 'Sin programar');
-    set('defenseModalityText', thesis && thesis.defense_modality || '—');
-    set('defenseLocationText', thesis && thesis.defense_location || '—');
 }
 
 /**
@@ -835,12 +694,7 @@ async function downloadJuryReportTemplate() {
 
     UI.setLoading(button, true, 'Descargando…');
     try {
-        const res = await fetch(
-            typeof getApiEndpointUrl === 'function'
-                ? getApiEndpointUrl('/documents/jury-report-template')
-                : `${API_BASE_URL}/api/documents/jury-report-template`,
-            { headers }
-        );
+        const res = await fetch(`${API_BASE_URL}/documents/jury-report-template`, { headers });
         if (!res.ok) {
             const error = await res.json().catch(() => ({}));
             UI.notify(error.error || 'No se pudo descargar la plantilla Word.', 'error');
@@ -915,17 +769,6 @@ async function submitDictamen() {
     const result = selected.value;
     const stage = EvaluationState.stage || 'PROYECTO';
     const stageCfg = STAGES[stage] || STAGES.PROYECTO;
-
-    // "Observado" exige motivación: comentario u observación registrada.
-    const commentsCheck = document.getElementById('comments');
-    const hasComments = !!(commentsCheck && commentsCheck.value.trim());
-    const hasObservations = document.querySelectorAll('#obsList li[data-observation-id]').length > 0;
-    if (result === 'OBSERVADO' && !hasComments && !hasObservations) {
-        UI.notify('Debe registrar un comentario o una observación para dictaminar como Observado.', 'error');
-        commentsCheck?.focus();
-        return;
-    }
-
     const confirmed = window.confirm(
         `¿Confirma registrar el dictamen como "${result}" para la etapa "${stageCfg.fullLabel}"?\nEsta acción no se puede deshacer.`
     );
