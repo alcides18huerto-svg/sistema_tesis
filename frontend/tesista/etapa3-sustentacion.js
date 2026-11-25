@@ -16,10 +16,10 @@ const Etapa3Sustentacion = (() => {
     const STEPS = [
         { n: 1,  title: 'Ingresar a su expediente',                      type: 'info',  done: false },
         { n: 2,  title: 'Consultar el informe favorable del jurado',     type: 'query', done: false },
-        { n: 3,  title: 'Solicitar constancia de similitud y reporte antiplagio', type: 'info', done: false },
-        { n: 4,  title: 'Adjuntar la constancia de similitud',           type: 'upload',done: false },
-        { n: 5,  title: 'Adjuntar el reporte de similitud',               type: 'upload',done: false },
-        { n: 6,  title: 'Presentar solicitud de fecha, hora y lugar de sustentación', type: 'upload', done: false },
+        { n: 3,  title: 'Preparar los documentos de sustentación',       type: 'info',  done: false },
+        { n: 4,  title: 'Adjuntar el ejemplar listo para defensa',        type: 'upload',done: false },
+        { n: 5,  title: 'Adjuntar el recibo final de pago',               type: 'upload',done: false },
+        { n: 6,  title: 'Presentar la solicitud de sustentación',         type: 'upload', done: false },
         { n: 7,  title: 'Consultar el estado de su solicitud',           type: 'query', done: false },
         { n: 8,  title: 'Consultar la resolución de programación de sustentación', type: 'query', done: false },
         { n: 9,  title: 'Visualizar fecha, hora y lugar',                type: 'query', done: false },
@@ -29,11 +29,12 @@ const Etapa3Sustentacion = (() => {
         { n: 13, title: 'Consultar el acta de sustentación',             type: 'query', done: false },
     ];
 
+    // Referencia documental de la etapa (la fuente de verdad es stage-documents.js).
     const REQUIRED_DOCS = [
-        { key: 'CONSTANCIA_SIMILITUD', label: 'Constancia de similitud',    step: 4 },
-        { key: 'REPORTE_SIMILITUD',    label: 'Reporte de similitud',       step: 5 },
-        { key: 'SOLICITUD_SUSTENTACION',label: 'Solicitud de sustentación (fecha, hora, lugar)', step: 6 },
-        { key: 'ACTA_SUSTENTACION',    label: 'Acta de sustentación',        step: 13 },
+        { key: 'SOLICITUD_SUSTENTACION', label: 'Solicitud de sustentación', step: 6 },
+        { key: 'RECIBO_SUSTENTACION',    label: 'Recibo final de pago',       step: 8 },
+        { key: 'TESIS_FINAL',            label: 'Ejemplar listo para defensa', step: 4 },
+        { key: 'DIAPOSITIVAS',           label: 'Diapositivas (opcional)',    step: 5 },
     ];
 
     async function init() {
@@ -269,8 +270,8 @@ const Etapa3Sustentacion = (() => {
         states[1] = thesisId ? 'completado' : 'pendiente';
         states[2] = (stageStatus === 'en_proceso' || stageStatus === 'en_revision' || stageStatus === 'completado') ? 'completado' : 'pendiente';
         states[3] = thesisId ? 'completado' : 'pendiente';
-        states[4] = hasDoc('CONSTANCIA_SIMILITUD') ? 'completado' : 'actual';
-        states[5] = hasDoc('REPORTE_SIMILITUD') ? 'completado' : 'pendiente';
+        states[4] = hasDoc('TESIS_FINAL') ? 'completado' : 'actual';
+        states[5] = hasDoc('RECIBO_SUSTENTACION') ? 'completado' : 'pendiente';
         states[6] = hasDoc('SOLICITUD_SUSTENTACION') ? 'completado' : 'pendiente';
         states[7] = thesisId ? 'completado' : 'pendiente';
         states[8] = hasDefenseDate ? 'completado' : 'pendiente';
@@ -376,16 +377,16 @@ const Etapa3Sustentacion = (() => {
     }
 
     function renderStep4Upload() {
-        const doc = findDoc('CONSTANCIA_SIMILITUD');
+        const doc = findDoc('TESIS_FINAL');
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Adjunte la constancia de similitud (antiplagio) emitida por el canal institucional.</p>
+            <p class="text-sm text-slate-600 mb-4">Adjunte el ejemplar listo para defensa: versión definitiva aprobada en PDF con firmas y hojas preliminares.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-[#14532d]"></i></div>
-                    <p class="dropzone-title">Constancia de similitud</p>
-                    <p class="dropzone-hint">PDF o DOCX · Máx. 20 MB</p>
-                    <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="CONSTANCIA_SIMILITUD">
+                    <p class="dropzone-title">Ejemplar listo para defensa</p>
+                    <p class="dropzone-hint">PDF · Máx. 20 MB</p>
+                    <input type="file" accept=".pdf,application/pdf" data-file-input data-doc-type="TESIS_FINAL">
                 </label>
             </div>
             ${doc ? renderDocPreview(doc) : ''}
@@ -393,16 +394,16 @@ const Etapa3Sustentacion = (() => {
     }
 
     function renderStep5Upload() {
-        const doc = findDoc('REPORTE_SIMILITUD');
+        const doc = findDoc('RECIBO_SUSTENTACION');
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Adjunte el reporte de similitud generado por el sistema institucional.</p>
+            <p class="text-sm text-slate-600 mb-4">Adjunte el recibo final de pago por derecho de sustentación.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-text" class="w-5 h-5 text-[#14532d]"></i></div>
-                    <p class="dropzone-title">Reporte de similitud</p>
+                    <p class="dropzone-title">Recibo final de pago</p>
                     <p class="dropzone-hint">PDF o DOCX · Máx. 20 MB</p>
-                    <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="REPORTE_SIMILITUD">
+                    <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="RECIBO_SUSTENTACION">
                 </label>
             </div>
             ${doc ? renderDocPreview(doc) : ''}

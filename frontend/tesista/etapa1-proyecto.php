@@ -45,26 +45,23 @@ include '../includes/sidebar.php';
                     <span class="badge badge-neutral">Etapa 1 · Proyecto de Tesis</span>
                 </div>
                 <div class="card-body stack-sm">
-                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                        <p class="text-xs font-bold text-slate-800 mb-1">Archivo principal</p>
+                    <div class="flex gap-3 rounded-xl bg-slate-50 border border-slate-200 p-4">
+                        <span class="badge badge-primary shrink-0">1</span>
                         <p class="text-[13px] text-slate-600 leading-relaxed">
-                            Documento del <strong>Proyecto de Tesis</strong> en PDF (y/o Word editable según validación
-                            de formato), con planteamiento del problema, marco teórico, hipótesis, metodología,
-                            cronograma y presupuesto.
+                            <strong>Sube:</strong> Proyecto de Tesis, carta del asesor, similitud y pago.
                         </p>
                     </div>
-                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                        <p class="text-xs font-bold text-slate-800 mb-1">Documentos administrativos</p>
+                    <div class="flex gap-3 rounded-xl bg-slate-50 border border-slate-200 p-4">
+                        <span class="badge badge-primary shrink-0">2</span>
                         <p class="text-[13px] text-slate-600 leading-relaxed">
-                            Solicitud dirigida al <strong>Decano / Director de la Unidad de Investigación</strong>,
-                            carta de aceptación del asesor y comprobante de pago por derecho de inscripción de proyecto.
+                            <strong>Revisa tu estado:</strong> en trámite, dictamen o subsanación.
                         </p>
                     </div>
-                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                        <p class="text-xs font-bold text-slate-800 mb-1">Subsanación (si aplica)</p>
+                    <div class="flex gap-3 rounded-xl bg-slate-50 border border-slate-200 p-4">
+                        <span class="badge badge-primary shrink-0">3</span>
                         <p class="text-[13px] text-slate-600 leading-relaxed">
-                            Versión corregida del proyecto y la matriz o carta de levantamiento de observaciones
-                            tras la revisión del jurado.
+                            <strong>Si es observado:</strong> corrige y sube la subsanación en
+                            <strong>15 días hábiles</strong> (sin sábados, domingos ni feriados).
                         </p>
                     </div>
                 </div>

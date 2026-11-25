@@ -21,7 +21,7 @@ const Etapa1Proyecto = (() => {
         { n: 7,  title: 'Enviar solicitud de designación de asesor', type: 'action', done: false },
         { n: 8,  title: 'Consultar resultado del trámite',        type: 'query', done: false },
         { n: 9,  title: 'Preparar el proyecto (asesor designado)', type: 'info',  done: false },
-        { n: 10, title: 'Adjuntar informe de conformidad del asesor', type: 'upload', done: false },
+        { n: 10, title: 'Adjuntar el reporte de similitud',            type: 'upload', done: false },
         { n: 11, title: 'Adjuntar proyecto de tesis digital',     type: 'upload', done: false },
         { n: 12, title: 'Enviar solicitud de revisión y designación del jurado', type: 'action', done: false },
         { n: 13, title: 'Consultar estado de evaluación',         type: 'query', done: false },
@@ -29,11 +29,14 @@ const Etapa1Proyecto = (() => {
         { n: 15, title: 'Consultar resolución de aprobación',     type: 'query', done: false },
     ];
 
+    // Referencia documental de la etapa (la fuente de verdad es stage-documents.js).
     const REQUIRED_DOCS = [
-        { key: 'CARTA_APROBACION',  label: 'Carta de aceptación del asesor',           step: 6 },
-        { key: 'CONFORMIDAD_ASESOR',label: 'Informe de conformidad del asesor',        step: 10 },
-        { key: 'PROYECTO',          label: 'Proyecto de tesis en formato digital',     step: 11 },
-        { key: 'PROYECTO_CORREGIDO',label: 'Proyecto corregido (tras observaciones)',  step: 14 },
+        { key: 'PROYECTO',           label: 'Proyecto de Tesis',              step: 11 },
+        { key: 'CARTA_APROBACION',   label: 'Carta del asesor',                step: 6 },
+        { key: 'REPORTE_SIMILITUD',  label: 'Reporte de similitud',            step: 10 },
+        { key: 'BOLETA_PAGO',        label: 'Comprobante de pago',             step: 11 },
+        { key: 'PROYECTO_CORREGIDO', label: 'Proyecto corregido (subsanación)', step: 14 },
+        { key: 'MATRIZ_LEVANTAMIENTO', label: 'Matriz de levantamiento',       step: 14 },
     ];
 
     async function init() {
@@ -251,7 +254,7 @@ const Etapa1Proyecto = (() => {
         states[7] = (hasAdvisor || thesisId) ? 'completado' : 'pendiente';
         states[8] = thesisId ? 'completado' : 'pendiente';
         states[9] = hasAdvisor ? 'completado' : 'pendiente';
-        states[10] = hasDoc('CONFORMIDAD_ASESOR') ? 'completado' : 'pendiente';
+        states[10] = hasDoc('REPORTE_SIMILITUD') ? 'completado' : 'pendiente';
         states[11] = hasDoc('PROYECTO') ? 'completado' : 'pendiente';
         states[12] = (stageStatus === 'en_revision' || stageStatus === 'completado' || stageStatus === 'observado') ? 'completado' : 'pendiente';
         states[13] = thesisId ? 'completado' : 'pendiente';
@@ -507,16 +510,16 @@ const Etapa1Proyecto = (() => {
     }
 
     function renderStep10Upload() {
-        const doc = findDoc('CONFORMIDAD_ASESOR');
+        const doc = findDoc('REPORTE_SIMILITUD');
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Adjunte el informe de conformidad del asesor (documento firmado por el docente asesor).</p>
+            <p class="text-sm text-slate-600 mb-4">Adjunte el reporte de similitud del proyecto (antiplagio).</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-[#14532d]"></i></div>
-                    <p class="dropzone-title">Informe de conformidad del asesor</p>
-                    <p class="dropzone-hint">PDF, DOC o DOCX · Máx. 20 MB</p>
-                    <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="CONFORMIDAD_ASESOR">
+                    <p class="dropzone-title">Reporte de similitud</p>
+                    <p class="dropzone-hint">PDF · Máx. 20 MB</p>
+                    <input type="file" accept=".pdf,application/pdf" data-file-input data-doc-type="REPORTE_SIMILITUD">
                 </label>
             </div>
             ${doc ? renderDocPreview(doc) : ''}
@@ -541,8 +544,14 @@ const Etapa1Proyecto = (() => {
     }
 
     function renderStep12Action() {
-        const hasConformity = !!findDoc('CONFORMIDAD_ASESOR');
-        const hasProject = !!findDoc('PROYECTO');
+        const docsList = [
+            ['PROYECTO', 'Proyecto de Tesis adjunto'],
+            ['CARTA_APROBACION', 'Carta del asesor adjunta'],
+            ['REPORTE_SIMILITUD', 'Reporte de similitud adjunto'],
+            ['BOLETA_PAGO', 'Comprobante de pago adjunto'],
+        ];
+        const faltan = docsList.filter(([type]) => !findDoc(type));
+        const listo = faltan.length === 0;
         const stageStatus = stage1 ? stage1.status : 'pendiente';
         const canSubmit = stageStatus === 'en_proceso' || stageStatus === 'observado';
 
@@ -550,17 +559,14 @@ const Etapa1Proyecto = (() => {
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
             <p class="text-sm text-slate-600 mb-4">Envía el proyecto para revisión y designación del jurado.</p>
             <div class="space-y-3">
+                ${docsList.map(([type, label]) => `
                 <div class="flex items-center gap-2">
-                    <span class="badge ${hasConformity ? 'badge-success' : 'badge-neutral'} text-[10px]">${hasConformity ? '✓' : '○'}</span>
-                    <span class="text-xs text-slate-600">Informe de conformidad del asesor adjunto</span>
-                </div>
-                <div class="flex items-center gap-2">
-                    <span class="badge ${hasProject ? 'badge-success' : 'badge-neutral'} text-[10px]">${hasProject ? '✓' : '○'}</span>
-                    <span class="text-xs text-slate-600">Proyecto de tesis digital adjunto</span>
-                </div>
+                    <span class="badge ${findDoc(type) ? 'badge-success' : 'badge-neutral'} text-[10px]">${findDoc(type) ? '✓' : '○'}</span>
+                    <span class="text-xs text-slate-600">${label}</span>
+                </div>`).join('')}
             </div>
-            ${!hasConformity || !hasProject
-                ? `<p class="text-[10px] text-amber-700 mt-3">Debe adjuntar ambos documentos antes de enviar.</p>`
+            ${!listo
+                ? `<p class="text-[10px] text-amber-700 mt-3">Debe adjuntar los documentos pendientes antes de enviar.</p>`
                 : canSubmit
                     ? `<button type="button" class="btn btn-primary w-full" id="e1s12SendBtn">
                         <i data-lucide="send" class="w-4 h-4"></i><span>Enviar solicitud de revisión y designación del jurado</span>

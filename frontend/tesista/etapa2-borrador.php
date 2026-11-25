@@ -44,25 +44,23 @@ include '../includes/sidebar.php';
                     <span class="badge badge-neutral">Etapa 2 · Borrador de Tesis</span>
                 </div>
                 <div class="card-body stack-sm">
-                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                        <p class="text-xs font-bold text-slate-800 mb-1">Archivo principal</p>
+                    <div class="flex gap-3 rounded-xl bg-slate-50 border border-slate-200 p-4">
+                        <span class="badge badge-primary shrink-0">1</span>
                         <p class="text-[13px] text-slate-600 leading-relaxed">
-                            <strong>Borrador completo de la tesis</strong> en PDF, incluyendo resultados, discusión,
-                            conclusiones y recomendaciones.
+                            <strong>Sube:</strong> Borrador completo, conformidad del asesor, similitud y pago.
                         </p>
                     </div>
-                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                        <p class="text-xs font-bold text-slate-800 mb-1">Documentos de respaldo</p>
+                    <div class="flex gap-3 rounded-xl bg-slate-50 border border-slate-200 p-4">
+                        <span class="badge badge-primary shrink-0">2</span>
                         <p class="text-[13px] text-slate-600 leading-relaxed">
-                            Informe favorable o carta de conformidad del asesor; reporte de originalidad/similitud
-                            (Turnitin dentro del porcentaje permitido, usualmente menor al 20 %–25 %) y constancia
-                            de validación de instrumentos o de recolección de datos.
+                            <strong>Revisa el dictamen del jurado.</strong>
                         </p>
                     </div>
-                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                        <p class="text-xs font-bold text-slate-800 mb-1">Subsanación (si aplica)</p>
+                    <div class="flex gap-3 rounded-xl bg-slate-50 border border-slate-200 p-4">
+                        <span class="badge badge-primary shrink-0">3</span>
                         <p class="text-[13px] text-slate-600 leading-relaxed">
-                            Borrador final corregido con el levantamiento de observaciones emitido por los jurados revisores.
+                            <strong>Si es observado:</strong> sube el borrador corregido y el levantamiento en
+                            <strong>15 días hábiles</strong> (sin sábados, domingos ni feriados).
                         </p>
                     </div>
                 </div>

@@ -21,7 +21,7 @@ const Etapa2Borrador = (() => {
         { n: 5,  title: 'Solicitar la conformidad del asesor',               type: 'action',done: false },
         { n: 6,  title: 'Adjuntar el informe de conformidad',                type: 'upload',done: false },
         { n: 7,  title: 'Adjuntar el borrador de tesis digital',             type: 'upload',done: false },
-        { n: 8,  title: 'Adjuntar la solicitud de revisión del borrador',    type: 'upload',done: false },
+        { n: 8,  title: 'Adjuntar el comprobante de pago',                   type: 'upload',done: false },
         { n: 9,  title: 'Enviar el expediente para revisión',                type: 'action',done: false },
         { n: 10, title: 'Consultar el estado de evaluación',                 type: 'query', done: false },
         { n: 11, title: 'Si existen observaciones, descargar el informe',    type: 'query', done: false },
@@ -31,12 +31,14 @@ const Etapa2Borrador = (() => {
         { n: 15, title: 'Consultar el dictamen final de suficiencia',        type: 'query', done: false },
     ];
 
+    // Referencia documental de la etapa (la fuente de verdad es stage-documents.js).
     const REQUIRED_DOCS = [
-        { key: 'RESOLUCION_APROBACION', label: 'Resolución de aprobación del proyecto', step: 2 },
-        { key: 'SOLICITUD_REVISION',    label: 'Solicitud de revisión del borrador',    step: 8 },
-        { key: 'CONFORMIDAD_ASESOR',    label: 'Informe de conformidad del asesor',     step: 6 },
-        { key: 'BORRADOR',              label: 'Borrador de tesis en formato digital',  step: 7 },
-        { key: 'BORRADOR_CORREGIDO',    label: 'Borrador corregido (tras observaciones)', step: 13 },
+        { key: 'BORRADOR',            label: 'Borrador completo',              step: 7 },
+        { key: 'CONFORMIDAD_ASESOR',  label: 'Conformidad del asesor',         step: 6 },
+        { key: 'REPORTE_SIMILITUD',   label: 'Reporte de similitud',           step: 8 },
+        { key: 'BOLETA_PAGO',         label: 'Comprobante de pago',            step: 9 },
+        { key: 'BORRADOR_CORREGIDO',  label: 'Borrador corregido (subsanación)', step: 13 },
+        { key: 'MATRIZ_LEVANTAMIENTO', label: 'Matriz de levantamiento',       step: 13 },
     ];
 
     async function init() {
@@ -274,7 +276,7 @@ const Etapa2Borrador = (() => {
         states[5] = hasDoc('CONFORMIDAD_ASESOR') ? 'completado' : 'actual';
         states[6] = hasDoc('CONFORMIDAD_ASESOR') ? 'completado' : 'pendiente';
         states[7] = hasDoc('BORRADOR') ? 'completado' : 'pendiente';
-        states[8] = hasDoc('SOLICITUD_REVISION') ? 'completado' : 'pendiente';
+        states[8] = hasDoc('BOLETA_PAGO') ? 'completado' : 'pendiente';
         states[9] = (stageStatus === 'en_revision' || stageStatus === 'completado' || stageStatus === 'observado') ? 'completado' : 'pendiente';
         states[10] = thesisId ? 'completado' : 'pendiente';
         states[11] = (obs.length > 0 || stageStatus === 'observado') ? 'completado' : 'pendiente';
@@ -458,16 +460,16 @@ const Etapa2Borrador = (() => {
     }
 
     function renderStep8Upload() {
-        const doc = findDoc('SOLICITUD_REVISION');
+        const doc = findDoc('BOLETA_PAGO');
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Adjunte la solicitud formal de revisión del borrador.</p>
+            <p class="text-sm text-slate-600 mb-4">Adjunte el comprobante de pago correspondiente a esta etapa.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
-                    <div class="dropzone-icon"><i data-lucide="file-signature" class="w-5 h-5 text-[#14532d]"></i></div>
-                    <p class="dropzone-title">Solicitud de revisión del borrador</p>
+                    <div class="dropzone-icon"><i data-lucide="receipt" class="w-5 h-5 text-[#14532d]"></i></div>
+                    <p class="dropzone-title">Comprobante de pago</p>
                     <p class="dropzone-hint">PDF o Word · Máx. 20 MB</p>
-                    <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="SOLICITUD_REVISION">
+                    <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="BOLETA_PAGO">
                 </label>
             </div>
             ${doc ? renderDocPreview(doc) : ''}
@@ -475,9 +477,14 @@ const Etapa2Borrador = (() => {
     }
 
     function renderStep9Action() {
-        const hasConformity = !!findDoc('CONFORMIDAD_ASESOR');
-        const hasBorrador = !!findDoc('BORRADOR');
-        const hasSolicitud = !!findDoc('SOLICITUD_REVISION');
+        const docsList = [
+            ['BORRADOR', 'Borrador completo adjunto'],
+            ['CONFORMIDAD_ASESOR', 'Conformidad del asesor adjunta'],
+            ['REPORTE_SIMILITUD', 'Reporte de similitud adjunto'],
+            ['BOLETA_PAGO', 'Comprobante de pago adjunto'],
+        ];
+        const faltan = docsList.filter(([type]) => !findDoc(type));
+        const listo = faltan.length === 0;
         const stageStatus = stage2 ? stage2.status : 'pendiente';
         const canSubmit = stageStatus === 'en_proceso' || stageStatus === 'observado';
 
@@ -485,21 +492,14 @@ const Etapa2Borrador = (() => {
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
             <p class="text-sm text-slate-600 mb-4">Envía el expediente para revisión del jurado.</p>
             <div class="space-y-3">
+                ${docsList.map(([type, label]) => `
                 <div class="flex items-center gap-2">
-                    <span class="badge ${hasConformity ? 'badge-success' : 'badge-neutral'} text-[10px]">${hasConformity ? '✓' : '○'}</span>
-                    <span class="text-xs text-slate-600">Informe de conformidad del asesor adjunto</span>
-                </div>
-                <div class="flex items-center gap-2">
-                    <span class="badge ${hasBorrador ? 'badge-success' : 'badge-neutral'} text-[10px]">${hasBorrador ? '✓' : '○'}</span>
-                    <span class="text-xs text-slate-600">Borrador de tesis digital adjunto</span>
-                </div>
-                <div class="flex items-center gap-2">
-                    <span class="badge ${hasSolicitud ? 'badge-success' : 'badge-neutral'} text-[10px]">${hasSolicitud ? '✓' : '○'}</span>
-                    <span class="text-xs text-slate-600">Solicitud de revisión del borrador adjunta</span>
-                </div>
+                    <span class="badge ${findDoc(type) ? 'badge-success' : 'badge-neutral'} text-[10px]">${findDoc(type) ? '✓' : '○'}</span>
+                    <span class="text-xs text-slate-600">${label}</span>
+                </div>`).join('')}
             </div>
-            ${!hasConformity || !hasBorrador || !hasSolicitud
-                ? `<p class="text-[10px] text-amber-700 mt-3">Debe adjuntar los tres documentos antes de enviar.</p>`
+            ${!listo
+                ? `<p class="text-[10px] text-amber-700 mt-3">Debe adjuntar los documentos pendientes antes de enviar.</p>`
                 : canSubmit
                     ? `<button type="button" class="btn btn-primary w-full" id="e2s9SendBtn">
                         <i data-lucide="send" class="w-4 h-4"></i><span>Enviar expediente para revisión del jurado</span>

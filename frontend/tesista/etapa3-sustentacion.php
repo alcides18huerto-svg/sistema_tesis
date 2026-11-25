@@ -44,25 +44,16 @@ include '../includes/sidebar.php';
                     <span class="badge badge-neutral">Etapa 3 · Sustentación</span>
                 </div>
                 <div class="card-body stack-sm">
-                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                        <p class="text-xs font-bold text-slate-800 mb-1">Archivo principal</p>
+                    <div class="flex gap-3 rounded-xl bg-slate-50 border border-slate-200 p-4">
+                        <span class="badge badge-primary shrink-0">1</span>
                         <p class="text-[13px] text-slate-600 leading-relaxed">
-                            Versión definitiva de la tesis aprobada: empastado digital / PDF final con firmas
-                            y hojas preliminares completas.
+                            <strong>Sube:</strong> Solicitud, recibo final y ejemplar listo para defensa.
                         </p>
                     </div>
-                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                        <p class="text-xs font-bold text-slate-800 mb-1">Documentos administrativos</p>
+                    <div class="flex gap-3 rounded-xl bg-slate-50 border border-slate-200 p-4">
+                        <span class="badge badge-primary shrink-0">2</span>
                         <p class="text-[13px] text-slate-600 leading-relaxed">
-                            Solicitud de fecha y hora de sustentación; recibo de pago por derecho de sustentación;
-                            constancia de no adeudo (biblioteca / laboratorios) y, si el reglamento lo exige,
-                            certificados de idiomas / ofimática.
-                        </p>
-                    </div>
-                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                        <p class="text-xs font-bold text-slate-800 mb-1">Material de exposición (opcional)</p>
-                        <p class="text-[13px] text-slate-600 leading-relaxed">
-                            Diapositivas de exposición, según configuración de la unidad de posgrado.
+                            <strong>Consulta</strong> la fecha, hora y aula o enlace programados por Secretaría.
                         </p>
                     </div>
                 </div>
