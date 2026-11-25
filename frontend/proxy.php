@@ -70,7 +70,7 @@ $target_url = backend_api_url($path) . ($qs !== '' ? ('?' . $qs) : '');
 
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $body = file_get_contents('php://input');
-error_log('PROXY_BODY=' . $body, 3, 'C:/xampp/htdocs/SISTEMA-TESIS-UNHEVAL/debug_proxy.log');
+error_log('PROXY_BODY=' . $body, 3, sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'sistema_tesis_debug_proxy.log');
 
 if (function_exists('getallheaders')) {
     $incoming = getallheaders();
