@@ -1,6 +1,6 @@
 <?php
 $page_title  = "Detalle del Expediente";
-$module_name = "Revisión de Tesis";
+$module_name = "Portal del Jurado Evaluador";
 
 if (empty($_GET['id'])) {
     $jury_target = 'detalle.php';
@@ -71,6 +71,39 @@ include '../includes/sidebar.php';
             <nav class="stage-tabs" id="stageTabs">
                 <!-- Renderizado dinámico por jurado.js -->
             </nav>
+
+            <!-- Plantilla Word + justificación del dictamen (visible en cada pestaña de etapa) -->
+            <section id="justificacionPanel" class="panel">
+                <div class="card-header">
+                    <div class="section-title">
+                        <i data-lucide="file-check-2" width="17" height="17" style="color:var(--c-primary)"></i>
+                        Informe firmado — justificación del dictamen
+                    </div>
+                    <p class="page-subtitle">Plantilla Word institucional y documento con el que se sustenta el Aprobado, Observado o Rechazado de esta etapa.</p>
+                </div>
+                <div class="card-body stack">
+                    <div class="field">
+                        <label class="label">1. Descargar plantilla Word</label>
+                        <p class="text-muted" style="font-size:.75rem;margin-bottom:.5rem">
+                            Descargue el informe, registre sus revisiones y guárdelo como PDF o Word.
+                        </p>
+                        <button type="button" id="juryTemplateBtnDetalle" class="btn btn-outline btn-block">
+                            <i data-lucide="download" width="16" height="16"></i>
+                            <span>Descargar Word</span>
+                        </button>
+                    </div>
+                    <div class="field">
+                        <label class="label">2. Informe adjunto a esta etapa</label>
+                        <div id="justificacionList" class="stack-sm">
+                            <p class="text-muted" style="font-size:.75rem">Cargando…</p>
+                        </div>
+                    </div>
+                    <a id="justificacionEvalLink" href="evaluacion.php" class="btn btn-primary btn-block">
+                        <i data-lucide="send" width="16" height="16"></i>
+                        <span>Registrar dictamen y subir justificación</span>
+                    </a>
+                </div>
+            </section>
 
             <!-- Visor + panel de datos -->
             <div class="split-review" style="grid-template-columns:1fr">

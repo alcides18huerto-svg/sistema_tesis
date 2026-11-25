@@ -10,6 +10,7 @@ const Etapa3Sustentacion = (() => {
     let thesisId = null;
     let role = 'TESISTA';
     let thesis = null;
+    let stage2 = null;
     let stage3 = null;
 
     const STEPS = [
@@ -47,6 +48,7 @@ const Etapa3Sustentacion = (() => {
 
         thesisId = flow.thesis.id;
         thesis = (await loadThesisDetail(thesisId)) || flow.thesis;
+        stage2 = flow.stages.find(s => s.order === 2) || null;
         stage3 = flow.stages.find(s => s.order === 3) || flow.stages[2];
 
         // Cabecera global: stepper de 3 etapas + estado + semáforo de 15 días.
@@ -83,6 +85,7 @@ const Etapa3Sustentacion = (() => {
         if (flow.error) return;
         thesisId = flow.thesis.id;
         thesis = (await loadThesisDetail(thesisId)) || flow.thesis;
+        stage2 = flow.stages.find(s => s.order === 2) || null;
         stage3 = flow.stages.find(s => s.order === 3) || flow.stages[2];
         renderExpedienteHeader(flow);
         renderContinuidad();
@@ -109,9 +112,7 @@ const Etapa3Sustentacion = (() => {
         const msg = document.getElementById('e3ContinuidadMsg');
         if (!box) return;
 
-        const stage2Completed = stage3 && stage3.order > 2
-            ? (stage2 && stage2.status === 'completado')
-            : false;
+        const stage2Completed = Boolean(stage2 && stage2.status === 'completado');
 
         if (!stage2Completed) {
             box.classList.remove('hidden');
@@ -128,7 +129,7 @@ const Etapa3Sustentacion = (() => {
     }
 
     function renderMeta(t) {
-        const titleEl = document.getElementById('e3Title');
+        const titleEl = document.getElementById('e3MetaTitle') || document.getElementById('e3Title');
         const codeEl = document.getElementById('e3MetaCode');
         const statusEl = document.getElementById('e3MetaStatus');
         const advisorEl = document.getElementById('e3MetaAdvisor');
@@ -138,7 +139,7 @@ const Etapa3Sustentacion = (() => {
         if (titleEl) titleEl.textContent = t.title || 'Sustentación de Tesis';
         if (codeEl) codeEl.textContent = t.expediente_code || '—';
         if (statusEl) {
-            statusEl.textContent = (t.status || 'EN_REVISION').replace(/_/g, ' ');
+            statusEl.textContent = estadoLabel(t.status);
             statusEl.className = `badge ${statusBadgeClass(t.status)} shrink-0`;
         }
         if (advisorEl) advisorEl.textContent = t.advisor_name || 'Pendiente de designación';
@@ -176,6 +177,15 @@ const Etapa3Sustentacion = (() => {
             badge.className = 'badge badge-primary shrink-0';
         }
         if (progText) { progText.classList.remove('hidden'); progText.textContent = pct + '%'; }
+    }
+
+    /** Etiquetas de estado en lenguaje del tesista. */
+    function estadoLabel(status) {
+        return {
+            REGISTRADO: 'En trámite', EN_REVISION: 'En dictamen del jurado',
+            OBSERVADO: 'En subsanación', APROBADO: 'Aprobado',
+            RECHAZADO: 'Rechazado', SUSTENTADO: 'Sustentado'
+        }[String(status || '').toUpperCase()] || String(status || 'En trámite').replace(/_/g, ' ');
     }
 
     function statusBadgeClass(status) {
@@ -494,7 +504,7 @@ const Etapa3Sustentacion = (() => {
     }
 
     function renderStep10Query() {
-        const juries = Array.isArray(thesis ? thesis.juries : []);
+        const juries = Array.isArray(thesis && thesis.juries) ? thesis.juries : [];
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
             <p class="text-sm text-slate-600 mb-4">Integrantes del jurado asignados a su sustentación.</p>
@@ -603,7 +613,15 @@ const Etapa3Sustentacion = (() => {
             document.getElementById('e3Resolucion').textContent = thesis.defense_act_number || '—';
             document.getElementById('e3EstadoProg').textContent = thesis.defense_result ? 'Realizada' : 'Programada';
         } else {
-            section.classList.add('hidden');
+            // La etapa 3 sigue visible aunque Secretaría aún no programe:
+            // el tesista debe poder consultar que está pendiente de fecha.
+            section.classList.remove('hidden');
+            document.getElementById('e3Fecha').textContent = 'Pendiente de programación';
+            document.getElementById('e3Hora').textContent = '—';
+            document.getElementById('e3Lugar').textContent = '—';
+            document.getElementById('e3Modalidad').textContent = thesis.defense_modality || '—';
+            document.getElementById('e3Resolucion').textContent = '—';
+            document.getElementById('e3EstadoProg').textContent = 'Sin programar';
         }
     }
 
@@ -611,7 +629,7 @@ const Etapa3Sustentacion = (() => {
         const section = document.getElementById('e3JuradoSection');
         const list = document.getElementById('e3JuradoList');
         if (!section || !list) return;
-        const juries = Array.isArray(thesis ? thesis.juries : []);
+        const juries = Array.isArray(thesis && thesis.juries) ? thesis.juries : [];
         if (juries.length) {
             section.classList.remove('hidden');
             list.innerHTML = juries.map(j => `
@@ -746,7 +764,9 @@ const Etapa3Sustentacion = (() => {
                 const btn = input.closest('.doc-card-upload') || input.closest('.dropzone');
                 UI.setLoading(btn, true, 'Subiendo…');
                 try {
-                    const data = await (window.services?.documents?.upload(thesisId, input.files[0], { name: input.files[0].name, type: docType }) || api.post('/documents/upload', fd));
+                    const data = await (stage3 && window.services?.documents?.uploadToStage
+                        ? window.services.documents.uploadToStage(thesisId, stage3.id, input.files[0], { name: input.files[0].name, type: docType })
+                        : window.services?.documents?.upload(thesisId, input.files[0], { name: input.files[0].name, type: docType }) || api.post('/documents/upload', fd));
                     if (data && data.error) { UI.notify(data.error || 'Error al subir', 'error'); }
                     else { UI.notify('Documento subido', 'success'); input.value = ''; await reload(); }
                 } finally { UI.setLoading(btn, false); }

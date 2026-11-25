@@ -1822,3 +1822,21 @@
         }
     }
 }
+
+/* --------------------------------------------------------------------------
+   Vista resumida de las etapas del tesista
+   -------------------------------------------------------------------------- */
+@layer components {
+    .resumen-oculto { display: none !important; }
+
+    /* Pulido de tablas operativas (Secretaría y bandejas). */
+    .table.is-compact tbody tr { transition: background-color .12s ease; }
+    .table.is-compact tbody tr:hover { background-color: #f8fafc; }
+    .table-wrap { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+    .table-wrap::-webkit-scrollbar { height: 6px; }
+    .table-wrap::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+
+    /* Terna asignada (jurado): 5 integrantes compactos por fila. */
+    .terna-cell { min-width: 12rem; }
+    .terna-cell .badge { line-height: 1.1; }
+}

@@ -53,6 +53,9 @@ class ThesisStage(db.Model):
     status = db.Column(db.String(20), default="pendiente")
     submitted_at = db.Column(db.DateTime, nullable=True)
     completed_at = db.Column(db.DateTime, nullable=True)
+    # Plazo del tesista para subsanar cuando la etapa fue observada.
+    # Se calcula con 15 días hábiles desde la fecha de la observación.
+    subsanacion_due_date = db.Column(db.DateTime, nullable=True)
     validated_by_user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     validated_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -71,6 +74,8 @@ class ThesisStage(db.Model):
             "order": self.order_index, "status": self.status,
             "submitted_at": self.submitted_at.strftime("%Y-%m-%d %H:%M") if self.submitted_at else None,
             "completed_at": self.completed_at.strftime("%Y-%m-%d %H:%M") if self.completed_at else None,
+            "subsanacion_due_date": (self.subsanacion_due_date.strftime("%Y-%m-%d %H:%M")
+                                     if self.subsanacion_due_date else None),
             "validated_at": self.validated_at.strftime("%Y-%m-%d %H:%M") if self.validated_at else None,
             "documents": [{"id": d.id, "name": d.name, "type": d.type,
                            "file_path": (d.file_path or "").replace("\\", "/").split("/")[-1],

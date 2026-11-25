@@ -1,6 +1,6 @@
 <?php
 $page_title  = "Dictamen de Evaluación";
-$module_name = "Formulario de Evaluación";
+$module_name = "Portal del Jurado Evaluador";
 
 if (empty($_GET['id'])) {
     $jury_target = 'evaluacion.php';
@@ -54,6 +54,9 @@ include '../includes/sidebar.php';
                 </div>
             </div>
 
+            <!-- Pestañas de Etapa (igual que en el detalle) -->
+            <nav class="stage-tabs" id="stageTabs" aria-label="Etapas de la tesis"></nav>
+
             <!-- Informe firmado, rúbrica y dictamen agrupados en un solo panel -->
             <div class="split-review jury-eval-grid">
 
@@ -73,7 +76,7 @@ include '../includes/sidebar.php';
                         <div class="field">
                             <label class="label">1. Descargar plantilla Word</label>
                             <p class="text-muted" style="font-size:.75rem;margin-bottom:.5rem">
-                                Descargue el informe, registre sus revisiones y guárdelo como PDF.
+                                Descargue el informe, registre sus revisiones y guárdelo como PDF o Word.
                             </p>
                             <button type="button" id="juryTemplateBtn" class="btn btn-outline btn-block">
                                 <i data-lucide="download" width="16" height="16"></i>
@@ -82,14 +85,22 @@ include '../includes/sidebar.php';
                         </div>
 
                         <div class="field">
-                            <label class="label" for="signedReportFile">2. Subir informe firmado (PDF)</label>
-                            <input type="file" id="signedReportFile" class="input" accept=".pdf,application/pdf">
-                            <p class="text-xs text-slate-400 mt-1">Seleccione únicamente un archivo PDF firmado.</p>
+                            <label class="label" for="signedReportFile">2. Subir informe firmado (PDF o Word)</label>
+                            <input type="file" id="signedReportFile" class="input"
+                                   accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+                            <p class="text-xs text-slate-400 mt-1">Puede subir el informe en PDF o Word (DOC/DOCX), según la plantilla institucional.</p>
                         </div>
 
                         <div class="alert alert-info">
                             <i data-lucide="info" width="16" height="16"></i>
-                            <p id="signedReportStatus">No hay informe PDF adjunto.</p>
+                            <p id="signedReportStatus">No hay informe adjunto.</p>
+                        </div>
+
+                        <div class="field">
+                            <label class="label">3. Justificaciones registradas en esta etapa</label>
+                            <div id="signedReportList" class="stack-sm">
+                                <p class="text-muted" style="font-size:.75rem">Cargando…</p>
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -185,6 +196,30 @@ include '../includes/sidebar.php';
                                 <strong>Importante:</strong> una vez enviado el dictamen, la decisión
                                 quedará registrada formalmente y no podrá ser modificada.
                             </p>
+                        </div>
+
+                        <!-- Observaciones puntuales del jurado -->
+                        <div class="field" style="margin-top:1rem">
+                            <label class="label" for="obsInput">
+                                Observaciones por sección
+                                <span class="badge badge-neutral" id="obsCount">0</span>
+                            </label>
+                            <p class="text-muted" style="font-size:.75rem;margin-bottom:.35rem">
+                                Registre comentarios puntuales. Requieren un dictamen «Observado».
+                            </p>
+                            <div class="row gap-2 row-wrap">
+                                <input type="text" id="obsInput" class="input flex-1"
+                                       placeholder="Ej: Ampliar el marco teórico, capítulo II…">
+                                <input type="number" id="obsPage" class="input" style="width:5.5rem"
+                                       min="1" placeholder="Pág.">
+                                <button type="button" id="addObsBtn" class="btn btn-outline btn-sm">
+                                    <i data-lucide="plus" width="14" height="14"></i><span>Agregar</span>
+                                </button>
+                            </div>
+                            <div id="obsEmptyState" class="text-muted" style="font-size:.75rem;padding:.75rem 0">
+                                Sin observaciones registradas.
+                            </div>
+                            <ul id="obsList" class="stack-sm" style="margin-top:.25rem"></ul>
                         </div>
 
                         <button type="button" id="btnSubmitEval" class="btn btn-primary btn-block" style="margin-top:auto">

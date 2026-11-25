@@ -63,6 +63,9 @@ const Etapa1Proyecto = (() => {
         renderDocuments();
         renderChecklist();
         renderObservations();
+        // El panel de subsanación se inyecta en renderObservations: enlazar
+        // sus botones DESPUÉS de insertarlo (antes no existen en el DOM).
+        attachActionListeners();
         renderTimeline(flow.events || []);
         renderResolution();
 
@@ -84,6 +87,9 @@ const Etapa1Proyecto = (() => {
         renderDocuments();
         renderChecklist();
         renderObservations();
+        // El panel de subsanación se inyecta en renderObservations: enlazar
+        // sus botones DESPUÉS de insertarlo (antes no existen en el DOM).
+        attachActionListeners();
         renderTimeline(flow.events || []);
         renderResolution();
     }
@@ -103,7 +109,7 @@ const Etapa1Proyecto = (() => {
     }
 
     function renderMeta(t) {
-        const titleEl = document.getElementById('e1Title');
+        const titleEl = document.getElementById('e1MetaTitle') || document.getElementById('e1Title');
         const codeEl = document.getElementById('e1MetaCode');
         const statusEl = document.getElementById('e1MetaStatus');
         const advisorEl = document.getElementById('e1MetaAdvisor');
@@ -113,7 +119,7 @@ const Etapa1Proyecto = (() => {
         if (titleEl) titleEl.textContent = t.title || 'Proyecto de Tesis';
         if (codeEl) codeEl.textContent = t.expediente_code || '—';
         if (statusEl) {
-            statusEl.textContent = (t.status || 'EN_REVISION').replace(/_/g, ' ');
+            statusEl.textContent = estadoLabel(t.status);
             statusEl.className = `badge ${statusBadgeClass(t.status)} shrink-0`;
         }
         if (advisorEl) advisorEl.textContent = t.advisor_name || 'Pendiente de designación';
@@ -151,6 +157,15 @@ const Etapa1Proyecto = (() => {
             badge.className = 'badge badge-primary shrink-0';
         }
         if (progText) { progText.classList.remove('hidden'); progText.textContent = pct + '%'; }
+    }
+
+    /** Etiquetas de estado en lenguaje del tesista. */
+    function estadoLabel(status) {
+        return {
+            REGISTRADO: 'En trámite', EN_REVISION: 'En dictamen del jurado',
+            OBSERVADO: 'En subsanación', APROBADO: 'Aprobado',
+            RECHAZADO: 'Rechazado', SUSTENTADO: 'Sustentado'
+        }[String(status || '').toUpperCase()] || String(status || 'En trámite').replace(/_/g, ' ');
     }
 
     function statusBadgeClass(status) {
@@ -263,8 +278,10 @@ const Etapa1Proyecto = (() => {
         const stageStatusNow = stage1 ? stage1.status : 'pendiente';
         // Cuando la etapa está en subsanación (observado), el formulario de
         // corrección vive en la vista dividida Observaciones ↔ Subsanación.
-        const plazoHtml = (stageStatusNow !== 'observado') && window.StageDocuments
-            ? window.StageDocuments.deadlineHtml(stage1 && stage1.deadline) : '';
+        const plazoUsar = (stageStatusNow === 'observado' && stage1 && stage1.deadline_subsanacion)
+            ? stage1.deadline_subsanacion : (stage1 && stage1.deadline);
+        const plazoHtml = window.StageDocuments
+            ? window.StageDocuments.deadlineHtml(plazoUsar) : '';
         const docsHtml = (stageStatusNow !== 'observado') && window.StageDocuments
             ? window.StageDocuments.uploadFieldsHtml('PROYECTO', (thesis && thesis.documents) || [], {
                 observado: stageStatusNow === 'observado',
@@ -535,7 +552,7 @@ const Etapa1Proyecto = (() => {
     }
 
     function renderStep13Query() {
-        const juries = Array.isArray(thesis ? thesis.juries : []);
+        const juries = Array.isArray(thesis && thesis.juries) ? thesis.juries : [];
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
             <p class="text-sm text-slate-600 mb-4">Estado de evaluación del proyecto por el jurado.</p>
@@ -819,7 +836,9 @@ const Etapa1Proyecto = (() => {
                 const btn = input.closest('.doc-card-upload') || input.closest('.dropzone');
                 UI.setLoading(btn, true, 'Subiendo…');
                 try {
-                    const data = await (window.services?.documents?.upload(thesisId, input.files[0], { name: input.files[0].name, type: docType }) || api.post('/documents/upload', fd));
+                    const data = await (stage1 && window.services?.documents?.uploadToStage
+                        ? window.services.documents.uploadToStage(thesisId, stage1.id, input.files[0], { name: input.files[0].name, type: docType })
+                        : window.services?.documents?.upload(thesisId, input.files[0], { name: input.files[0].name, type: docType }) || api.post('/documents/upload', fd));
                     if (data && data.error) { UI.notify(data.error || 'Error al subir', 'error'); }
                     else { UI.notify('Documento subido', 'success'); input.value = ''; await reload(); }
                 } finally { UI.setLoading(btn, false); }

@@ -28,8 +28,8 @@ include '../includes/header.php'; include '../includes/sidebar.php';
     const flow = await api.get('/stages/my/flow');
     if (!flow || flow.error || !flow.thesis) { UI.emptyState(root,'inbox','Sin expediente', flow?.error || 'Aún no tienes un expediente registrado.'); return; }
     thesisId = flow.thesis.id;
-    StageFlow.render(root, flow, 'ESTUDIANTE');
+    StageFlow.render(root, flow, 'TESISTA');
   }
-  StageFlow.bind(root,()=>thesisId,'ESTUDIANTE',load); load();
+  StageFlow.bind(root,()=>thesisId,'TESISTA',load); load();
 })();
 </script>

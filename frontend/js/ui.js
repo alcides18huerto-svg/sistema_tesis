@@ -241,6 +241,11 @@
      */
     function currentStage(thesis) {
         const t = thesis || {};
+        // El backend envía `current_stage` (actualizado al aprobar cada etapa).
+        // Se prefiere sobre `stage` (1-6, legacy) para no retroceder de etapa.
+        if (t.current_stage && STAGE_CODES.indexOf(t.current_stage) !== -1) {
+            return t.current_stage;
+        }
         let stage = parseInt(t.stage, 10);
         if (!stage || stage < 1) stage = 1;
 

@@ -202,6 +202,7 @@ def create_app(config_class=Config):
     from backend.routes.evaluation_routes import evaluation_bp
     from backend.routes.jury_routes import jury_bp
     from backend.routes.notification_routes import notification_bp
+    from backend.routes.message_routes import message_bp
     from backend.routes.observation_routes import observation_bp
     from backend.routes.report_routes import report_bp
     from backend.routes.stage_routes import stage_bp
@@ -215,6 +216,7 @@ def create_app(config_class=Config):
     app.register_blueprint(evaluation_bp, url_prefix='/api/evaluations')
     app.register_blueprint(jury_bp, url_prefix='/api/juries')
     app.register_blueprint(notification_bp, url_prefix='/api/notifications')
+    app.register_blueprint(message_bp, url_prefix='/api/messages')
     app.register_blueprint(observation_bp, url_prefix='/api/observations')
     app.register_blueprint(report_bp, url_prefix='/api/reports')
     app.register_blueprint(stage_bp, url_prefix='/api/stages')

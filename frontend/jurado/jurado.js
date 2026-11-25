@@ -31,7 +31,7 @@ function getActiveStage() {
 }
 
 /** Estado local de la bandeja (usado por el buscador y el filtro). */
-const JuryState = { theses: [], filtered: [] };
+const JuryState = { theses: [], filtered: [], juries: {}, docs: {} };
 
 document.addEventListener('DOMContentLoaded', () => {
     if (typeof checkSession === 'function') checkSession();
@@ -71,6 +71,24 @@ async function loadAssignedTheses() {
     }
 
     JuryState.theses = data;
+
+    // La terna se asigna una sola vez por tesista: se carga una vez y se
+    // muestra igual en las 3 etapas.
+    await Promise.all(data.map(async t => {
+        try {
+            const jury = await api.get(`/juries/thesis/${t.id}`);
+            JuryState.juries[t.id] = Array.isArray(jury) ? jury : [];
+        } catch (_e) {
+            JuryState.juries[t.id] = [];
+        }
+        try {
+            const docs = await api.get(`/documents/thesis/${t.id}`);
+            JuryState.docs[t.id] = Array.isArray(docs) && docs.length ? docs[0] : null;
+        } catch (_e) {
+            JuryState.docs[t.id] = null;
+        }
+    }));
+
     updateJuryKpis();
     applyJuryFilters();
 }
@@ -146,10 +164,18 @@ function renderThesesTable(list) {
                     <div class="progress is-${dl.tone}"><span style="width:${dl.progress}%"></span></div>
                 </div>
             </td>
-            <td class="col-actions">
-                <button type="button" onclick="openAiModalForThesis('${encodeURIComponent(t.id)}', '${UI.escapeAttr(t.title || '')}', '${UI.escapeAttr(t.author || '')}', '${UI.escapeAttr(t.current_stage || 'PROYECTO')}')"
-                        class="btn btn-outline btn-sm !text-indigo-600 !border-indigo-200 hover:!bg-indigo-50 font-medium"
-                        title="Revisar estructura y predicción con IA">
+            <td class="terna-cell">
+                ${window.TernaLabels ? window.TernaLabels.compactHtml(JuryState.juries[t.id]) : '—'}
+            </td>
+            <td class="col-actions is-wrap">
+                <button type="button" class="btn btn-outline btn-sm" onclick="juradoAbrirDocumento('${encodeURIComponent(t.id)}')"
+                        title="Abrir el PDF o Word asignado">
+                    <i data-lucide="file-text" width="14" height="14"></i>
+                    <span>Abrir</span>
+                </button>
+                <button type="button" class="btn btn-outline btn-sm !text-indigo-600 !border-indigo-200 hover:!bg-indigo-50"
+                        onclick="openAiModalForThesis('${encodeURIComponent(t.id)}', '', '', '${encodeURIComponent(t.current_stage || 'PROYECTO')}')"
+                        title="Revisión con IA (ayuda a la revisión)">
                     <i data-lucide="sparkles" width="14" height="14"></i>
                     <span>IA</span>
                 </button>
@@ -157,21 +183,43 @@ function renderThesesTable(list) {
                     <i data-lucide="eye" width="14" height="14"></i>
                     <span>Detalle</span>
                 </a>
-                ${evalDone
-                ? `<a href="evaluacion.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(t.current_stage || 'PROYECTO')}" class="btn btn-outline btn-sm">
-                         <i data-lucide="file-text" width="14" height="14"></i>
-                         <span>Detalles</span>
-                       </a>`
-                : `<a href="evaluacion.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(t.current_stage || 'PROYECTO')}" class="btn btn-primary btn-sm">
-                         <i data-lucide="edit-3" width="14" height="14"></i>
-                         <span>Evaluar</span>
-                       </a>`}
+                <a href="evaluacion.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(t.current_stage || 'PROYECTO')}"
+                   class="btn ${evalDone ? 'btn-outline' : 'btn-primary'} btn-sm"
+                   ${evalDone ? 'title="Dictamen registrado · vista de solo lectura"' : 'title="Registrar dictamen"'}>
+                    <i data-lucide="${evalDone ? 'file-check-2' : 'edit-3'}" width="14" height="14"></i>
+                    <span>Evaluar</span>
+                </a>
             </td>
         </tr>`;
     }).join('');
 
     UI.refreshIcons();
 }
+
+/** Abre en una pestaña nueva el PDF/Word del expediente (descarga autenticada). */
+window.juradoAbrirDocumento = async function (thesisId) {
+    const id = decodeURIComponent(thesisId);
+    const doc = JuryState.docs[id];
+    if (!doc || !doc.id) {
+        UI.notify('Esta tesis aún no tiene un documento adjunto.', 'warning');
+        return;
+    }
+    try {
+        const blob = await api.getBlob(`/documents/file/${doc.id}`);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (err) {
+        console.error('[Jurado] No se pudo abrir el documento:', err);
+        UI.notify('No se pudo abrir el documento.', 'error');
+    }
+};
 
 /** Badge visual para la etapa actual. */
 function renderStageBadge(stage) {
@@ -200,7 +248,7 @@ function updateJuryKpis() {
 /** Fila de tabla con un único mensaje centrado. */
 function renderRowMessage(message, tone) {
     const color = tone === 'danger' ? 'var(--c-red-600)' : 'var(--c-slate-400)';
-    return `<tr><td colspan="6" class="text-center" style="padding:2.5rem;color:${color}">
+    return `<tr><td colspan="7" class="text-center" style="padding:2.5rem;color:${color}">
                 ${UI.escapeHTML(message)}
             </td></tr>`;
 }
@@ -221,6 +269,7 @@ async function loadThesisDetail() {
     }
 
     const activeStage = getActiveStage() || 'PROYECTO';
+    // El backend filtra las evaluaciones según la etapa solicitada.
     const thesis = await api.get(`/theses/${id}?stage=${activeStage}`);
 
     if (!thesis || thesis.error || !thesis.title) {
@@ -233,6 +282,14 @@ async function loadThesisDetail() {
     renderThesisMeta(thesis);
     renderStageTabs(thesis, activeStage);
     renderJuries(thesis.juries || []);
+
+    // Plantilla Word + justificación del dictamen, dentro de la pestaña activa.
+    const evalLink = document.getElementById('justificacionEvalLink');
+    if (evalLink) evalLink.href = `evaluacion.php?id=${encodeURIComponent(id)}&stage=${activeStage}`;
+    const templateBtn = document.getElementById('juryTemplateBtnDetalle');
+    if (templateBtn) templateBtn.onclick = () => downloadJuryReportTemplate(templateBtn);
+    await renderSignedReportList('justificacionList', id, activeStage);
+
     await renderThesisDocument(thesis);
 
     UI.refreshIcons();
@@ -439,6 +496,9 @@ async function initEvaluationView() {
         const docLink = document.getElementById('evalDocLink');
         if (docLink) docLink.href = `detalle.php?id=${encodeURIComponent(thesis.id)}&stage=${resolvedStage}`;
 
+        // Misma navegación por etapas que en el detalle.
+        renderStageTabs(thesis, resolvedStage);
+
         // Adaptar interfaz según etapa
         adaptEvaluationUI(resolvedStage, thesis);
     }
@@ -446,8 +506,17 @@ async function initEvaluationView() {
     const resolvedStage = EvaluationState.stage || 'PROYECTO';
     await resolvePendingEvaluation(id, resolvedStage);
     await loadExistingSignedReport(resolvedStage);
+    await renderSignedReportList(
+        'signedReportList', id, resolvedStage,
+        EvaluationState.evaluation ? EvaluationState.evaluation.jury_id : null);
+
+    if (EvaluationState.evaluation && EvaluationState.evaluation.id) {
+        await loadObservations(EvaluationState.evaluation.id);
+    }
+    refreshObservationsState();
 
     document.getElementById('btnSubmitEval')?.addEventListener('click', submitDictamen);
+    document.getElementById('addObsBtn')?.addEventListener('click', addObservation);
     document.getElementById('signedReportFile')?.addEventListener('change', uploadSignedStageReport);
     document.getElementById('juryTemplateBtn')?.addEventListener('click', downloadJuryReportTemplate);
 
@@ -672,6 +741,50 @@ function refreshObservationsState() {
 /* Envío del dictamen                                                    */
 /* ===================================================================== */
 
+/**
+ * Muestra, dentro de la pestaña de etapa, el informe Word/PDF con el que el
+ * jurado justificó su Aprobado, Observado o Rechazado.
+ */
+async function renderSignedReportList(containerId, thesisId, stage, juryId) {
+    const box = document.getElementById(containerId);
+    if (!box) return;
+    box.innerHTML = '<p class="text-muted" style="font-size:.75rem">Cargando…</p>';
+    try {
+        const docs = await api.get(`/documents/thesis/${encodeURIComponent(thesisId)}`);
+        const stageTag = String(stage || '').toLowerCase();
+        const juryTag = juryId == null ? '' : `jurado ${juryId}`;
+        const reports = (Array.isArray(docs) ? docs : []).filter(d => {
+            if (String(d.type || '').toUpperCase() !== 'INFORME_JURADO') return false;
+            const name = String(d.file_name || d.name || '').toLowerCase();
+            return (!stageTag || name.includes(stageTag)) && (!juryTag || name.includes(juryTag));
+        });
+        if (!reports.length) {
+            box.innerHTML = '<p class="text-muted" style="font-size:.75rem">Aún no hay informe adjunto para esta etapa.</p>';
+            return;
+        }
+        box.innerHTML = reports.map(d => {
+            const url = `../proxy.php?path=${encodeURIComponent('/api/documents/file/' + d.id)}&download=1`;
+            return `<div class="list-item" style="padding:.6rem 0;border-bottom:1px solid var(--border-soft)">
+                <div class="row-between gap-2 min-w-0">
+                    <div class="min-w-0">
+                        <p class="font-semibold truncate" style="font-size:.8125rem" title="${UI.escapeAttr(d.name || '')}">
+                            <i data-lucide="file-check-2" width="14" height="14"></i>
+                            ${UI.escapeHTML(d.name || d.file_name || 'Informe del jurado')}
+                        </p>
+                        <p class="text-muted" style="font-size:.7rem">${UI.escapeHTML(d.uploaded_at || '')}</p>
+                    </div>
+                    <a href="${url}" target="_blank" class="btn btn-outline btn-sm shrink-0">
+                        <i data-lucide="download" width="13" height="13"></i><span>Descargar</span>
+                    </a>
+                </div>
+            </div>`;
+        }).join('');
+        UI.refreshIcons();
+    } catch (err) {
+        box.innerHTML = '<p class="text-muted" style="font-size:.75rem">No se pudieron cargar los informes.</p>';
+    }
+}
+
 async function loadExistingSignedReport(stage) {
     const docs = await api.get(`/documents/thesis/${encodeURIComponent(EvaluationState.thesisId)}`);
     if (!Array.isArray(docs)) return;
@@ -681,13 +794,13 @@ async function loadExistingSignedReport(stage) {
     if (report) {
         EvaluationState.signedReportId = report.id;
         const status = document.getElementById('signedReportStatus');
-        if (status) status.textContent = `PDF firmado adjunto: ${report.file_name || report.name}`;
+        if (status) status.textContent = `Informe firmado adjunto: ${report.file_name || report.name}`;
     }
 }
 
 /** Descarga la plantilla Word del informe (compartida por todas las etapas). */
-async function downloadJuryReportTemplate() {
-    const button = document.getElementById('juryTemplateBtn');
+async function downloadJuryReportTemplate(button) {
+    button = button || document.getElementById('juryTemplateBtn');
     let token = (typeof getCachedToken === 'function') ? getCachedToken() : null;
     if (!token && typeof getApiToken === 'function') token = await getApiToken();
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
@@ -722,8 +835,8 @@ async function uploadSignedStageReport() {
     const status = document.getElementById('signedReportStatus');
     const file = fileInput && fileInput.files ? fileInput.files[0] : null;
     if (!file) return;
-    if (!/\.pdf$/i.test(file.name) || file.type && file.type !== 'application/pdf') {
-        UI.notify('El informe firmado debe ser un archivo PDF.', 'error');
+    if (!/\.(pdf|docx?)$/i.test(file.name)) {
+        UI.notify('El informe firmado debe ser PDF o Word (DOC/DOCX).', 'error');
         fileInput.value = '';
         return;
     }
@@ -750,8 +863,8 @@ async function uploadSignedStageReport() {
         return;
     }
     EvaluationState.signedReportId = response.document.id;
-    if (status) status.textContent = `PDF firmado adjunto: ${response.document.name}`;
-    UI.notify('Informe PDF firmado enviado a Secretaría.', 'success');
+    if (status) status.textContent = `Informe firmado adjunto: ${response.document.name}`;
+    UI.notify('Informe firmado enviado a Secretaría.', 'success');
 }
 
 async function submitDictamen() {
@@ -776,7 +889,7 @@ async function submitDictamen() {
 
     const button = document.getElementById('btnSubmitEval');
     if (result !== 'OBSERVADO' && !EvaluationState.signedReportId) {
-        UI.notify('Adjunte el informe PDF firmado antes de aprobar o rechazar la etapa.', 'error');
+        UI.notify('Adjunte el informe firmado antes de aprobar o rechazar la etapa.', 'error');
         document.getElementById('signedReportFile')?.focus();
         return;
     }

@@ -5,7 +5,7 @@ asesor/jurado y visto bueno de Secretaría; al completarse, la siguiente
 pasa automáticamente de `pendiente` a `en_proceso`. El tesista nunca
 puede saltar etapas: `submit` exige etapa `en_proceso` y PDF cargado.
 """
-from datetime import datetime
+from datetime import date, datetime
 from backend.extensions import db
 from backend.models.thesis_stage import STAGE_DEFS, STAGE_REQUIRED_DOCS, ThesisStage, StageObservation, StageEvent
 from backend.models.document import Document
@@ -94,11 +94,16 @@ class StageFlowService:
         types_present = {(d.type or '').upper() for d in docs}
         items = []
         missing = []
+        # Al subsanar, el proyecto/borrador corregido y la matriz de
+        # levantamiento dejan de ser opcionales: son la subsanación misma.
+        subsanando = stage.status == "observado"
         for doc_type, label, optional in required:
+            es_subsanacion = doc_type.endswith("_CORREGIDO") or doc_type == "MATRIZ_LEVANTAMIENTO"
+            required_now = (not optional) or (subsanando and es_subsanacion)
             uploaded = doc_type.upper() in types_present
             items.append({"type": doc_type, "label": label,
-                          "optional": bool(optional), "uploaded": uploaded})
-            if not uploaded and not optional:
+                          "optional": not required_now, "uploaded": uploaded})
+            if not uploaded and required_now:
                 missing.append(label)
         return {"items": items, "missing": missing, "complete": not missing}
 
@@ -107,6 +112,23 @@ class StageFlowService:
         return {"id": d.id, "name": d.name, "type": d.type,
                 "file_path": (d.file_path or "").replace("\\", "/").split("/")[-1],
                 "uploaded_at": d.uploaded_at.strftime("%Y-%m-%d %H:%M") if d.uploaded_at else None}
+
+    @staticmethod
+    def _juries_payload(thesis):
+        """Terna del expediente (una sola, reutilizada en las 3 etapas)."""
+        rows = []
+        for j in thesis.juries:
+            teacher = j.teacher
+            user = teacher.user if teacher else None
+            rows.append({
+                "id": j.id,
+                "role": j.role,
+                "status": j.status,
+                "teacher_id": j.teacher_id,
+                "name": (f"{user.first_name} {user.last_name}".strip() if user else "—"),
+                "category": teacher.category if teacher else None,
+            })
+        return rows
 
     @staticmethod
     def _stage_deadline(thesis, stage_code):
@@ -130,6 +152,21 @@ class StageFlowService:
         return info
 
     @staticmethod
+    def _subsanacion_deadline(stage):
+        """Plazo de 15 días hábiles del tesista, iniciado en la observación."""
+        from backend.services.business_days_service import BusinessDaysService
+        if stage.status != "observado" or not stage.subsanacion_due_date:
+            return None
+        info = BusinessDaysService.business_day_status(stage.subsanacion_due_date.date())
+        info.update({
+            "due_datetime": stage.subsanacion_due_date.strftime("%Y-%m-%d %H:%M"),
+            "plazo_dias_habiles": BusinessDaysService.get_business_days_deadline(),
+            "stage": stage.code,
+            "tipo": "subsanacion",
+        })
+        return info
+
+    @staticmethod
     def get_flow(thesis):
         stages = StageFlowService.ensure_stages(thesis)
         db.session.commit() if db.session.new or db.session.dirty else None
@@ -142,6 +179,7 @@ class StageFlowService:
         for s in stages:
             payload = s.to_dict(checklist=StageFlowService._checklist(thesis, s))
             payload["deadline"] = StageFlowService._stage_deadline(thesis, s.code)
+            payload["deadline_subsanacion"] = StageFlowService._subsanacion_deadline(s)
             stages_payload.append(payload)
             if current is not None and s.id == current.id:
                 current_payload = payload
@@ -154,6 +192,7 @@ class StageFlowService:
                        "advisor_name": thesis.advisor_name,
                        "members": members,
                        "modality": "GRUPAL" if (thesis.extra_members or []) else "INDIVIDUAL",
+                       "juries": StageFlowService._juries_payload(thesis),
                        "documents": [StageFlowService._doc_payload(d) for d in thesis_docs]},
             "stages": stages_payload,
             "progress_percent": round(completed / len(stages) * 100) if stages else 0,
@@ -182,8 +221,14 @@ class StageFlowService:
             raise StageFlowError(f"Faltan documentos requeridos para enviar a revisión: {faltan}", 400)
         if not stage.documents and not StageFlowService._thesis_documents(thesis):
             raise StageFlowError("Debe subir al menos un PDF antes de enviar a revisión", 400)
+        if (stage.status == "observado" and stage.subsanacion_due_date
+                and datetime.utcnow() > stage.subsanacion_due_date):
+            raise StageFlowError(
+                "Venció el plazo de 15 días hábiles para subsanar. "
+                "Solicite una prórroga a Secretaría.", 409)
         stage.status = "en_revision"
         stage.submitted_at = datetime.utcnow()
+        stage.subsanacion_due_date = None
         StageFlowService._event(thesis.id, stage.id, user.id, role, "envio_revision",
                                 f"Tesista envió '{stage.name}' a revisión")
         advisor_uid = thesis.advisor.user_id if getattr(thesis, "advisor", None) else None
@@ -208,7 +253,14 @@ class StageFlowService:
             StageFlowService._event(thesis.id, stage.id, user.id, role, "etapa_aprobada_docente",
                                     f"Docente aprobó '{stage.name}'")
         elif decision in ("observado", "observar", "rechazado"):
+            from backend.services.business_days_service import BusinessDaysService
+            from backend.utils.constants import WORKING_DAYS_DEADLINE
             stage.status = "observado"
+            # El tesista tiene 15 días hábiles (sin sábados, domingos ni
+            # feriados) desde esta observación para presentar la subsanación.
+            vencimiento = BusinessDaysService.calculate_due_date(
+                date.today(), WORKING_DAYS_DEADLINE)
+            stage.subsanacion_due_date = datetime.combine(vencimiento, datetime.max.time())
             StageFlowService._event(thesis.id, stage.id, user.id, role, "etapa_observada",
                                     f"Docente observó/rechazó '{stage.name}'")
         else:

@@ -30,6 +30,7 @@ include '../includes/header.php'; include '../includes/sidebar.php';
 <script src="../js/stage-documents.js?v=<?php echo @filemtime(__DIR__ . '/../js/stage-documents.js') ?: 1; ?>"></script>
 <script src="../js/stage-flow.js?v=<?php echo @filemtime(__DIR__ . '/../js/stage-flow.js') ?: 1; ?>"></script>
 <script src="../js/control-etapas-secretaria.js?v=<?php echo @filemtime(__DIR__ . '/../js/control-etapas-secretaria.js') ?: 1; ?>"></script>
+<script src="../js/secretaria-resumen.js?v=<?php echo @filemtime(__DIR__ . '/../js/secretaria-resumen.js') ?: 1; ?>"></script>
 <script>
 (function(){
   const root=document.getElementById('stageFlowRoot'), sel=document.getElementById('thesisSelect');

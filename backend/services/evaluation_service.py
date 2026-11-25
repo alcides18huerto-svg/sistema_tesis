@@ -144,14 +144,18 @@ class EvaluationService:
         if ThesisStateMachine.is_terminal(thesis):
             return None, "El expediente ya está dictaminado."
 
-        from backend.models.document import Document
-        report_tag = f"jurado {evaluation.jury_id} {evaluation.eval_stage}".lower()
-        signed_report = Document.query.filter_by(
-            thesis_id=thesis.id,
-            type="INFORME_JURADO",
-        ).filter(Document.name.ilike(f"%{report_tag}%")).first()
-        if not signed_report or not (signed_report.file_path or "").lower().endswith(".pdf"):
-            return None, "Debe adjuntar el informe PDF firmado de esta etapa antes de enviar el dictamen."
+        # El informe firmado se exige para aprobar o rechazar. Si el dictamen
+        # es "Observado", el expediente vuelve al tesista y no se cierra la etapa.
+        if result in ("APROBADO", "RECHAZADO"):
+            from backend.models.document import Document
+            report_tag = f"jurado {evaluation.jury_id} {evaluation.eval_stage}".lower()
+            signed_report = Document.query.filter_by(
+                thesis_id=thesis.id,
+                type="INFORME_JURADO",
+            ).filter(Document.name.ilike(f"%{report_tag}%")).first()
+            ext = (signed_report.file_path or "").lower()
+            if not signed_report or not ext.endswith((".pdf", ".doc", ".docx")):
+                return None, "Debe adjuntar el informe firmado (PDF o Word) de esta etapa antes de enviar el dictamen."
 
         # Validar que no esté evaluando una etapa futura
         if EVAL_STAGE_ORDER.get(evaluation.eval_stage, 0) > EVAL_STAGE_ORDER.get(thesis.current_stage or 'PROYECTO', 0):

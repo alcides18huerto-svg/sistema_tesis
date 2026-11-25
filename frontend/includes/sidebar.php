@@ -37,10 +37,9 @@ $menus = [
         ['tesista/mensajes.php',           'message-square',  'Mensajes'],
     ],
     'JURADO' => [
-        ['jurado/flujo-etapas.php',          'git-branch',       'Flujo de Etapas'],
-        ['jurado/listado.php',               'book-open',        'Tesis Asignadas'],
-        ['jurado/detalle.php',               'file-text',        'Detalle de Tesis'],
-        ['jurado/evaluacion.php',            'clipboard-check',  'Evaluaciones'],
+        ['jurado/listado.php',      'inbox',           '1. Tesis Asignadas'],
+        ['jurado/evaluacion.php',   'clipboard-check', '2. Revisión y Dictamen'],
+        ['jurado/flujo-etapas.php', 'calendar-clock',  '3. Sustentaciones'],
     ],
     'SECRETARIA' => [
         ['secretaria/dashboard.php',         'layout-grid',      'Panel de Control'],
@@ -68,12 +67,10 @@ $mobile_labels = [
     'Historial' => 'Historial',
     'Tesis Asignadas' => 'Tesis', 'Dashboard' => 'Inicio',
     'Etapa 1: Proyectos' => 'Proy.', 'Etapa 2: Borradores' => 'Borr.',
-    'Etapa 3: Sustentaciones' => 'Sust.', 'Documentos por revisar' => 'Docs.',
-    'Mis observaciones' => 'Obs.', 'Mis dictámenes' => 'Dict.',
-    'Subsanaciones pendientes' => 'Subs.', 'Cronograma' => 'Crono.',
-    'Historial de evaluaciones' => 'Hist.', 'Notificaciones' => 'Avisos',
-    'Mi perfil' => 'Perfil', 'Detalle de Tesis' => 'Detalle',
-    'Evaluaciones' => 'Evaluar',     'Panel de Control' => 'Panel',
+    'Etapa 3: Sustentaciones' => 'Sust.',
+    'Detalle de Tesis' => 'Detalle', 'Panel de Control' => 'Panel',
+    '1. Tesis Asignadas' => 'Tesis', '2. Revisión y Dictamen' => 'Dictamen',
+    '3. Sustentaciones' => 'Sustent.',
     'Expedientes' => 'Exped.',       'Asignar Jurados' => 'Jurados',
     'Cargar Tesis' => 'Cargar',      'Dashboard' => 'Inicio',
 ];
@@ -101,8 +98,10 @@ function nav_url($file) {
             bg-white border-t border-slate-200
             flex items-center justify-start gap-1 overflow-x-auto px-2 shadow-[0_-2px_10px_rgba(15,23,42,0.06)]">
     <?php foreach ($items as [$file, $icon, $label]):
+        $_parts = explode('?', $file, 2);
+        $_file_key = basename($_parts[0]) . (isset($_parts[1]) ? '?' . $_parts[1] : '');
         $active = strpos($file, '?') !== false
-            ? ($file === $current_page_key)
+            ? ($_file_key === $current_page_key)
             : (basename($file) === $current_page); ?>
         <a href="<?php echo htmlspecialchars(nav_url($file)); ?>"
            class="shrink-0 min-w-[3.5rem] flex flex-col items-center justify-center gap-0.5 py-1
@@ -138,8 +137,10 @@ function nav_url($file) {
             Navegación
         </p>
         <?php foreach ($items as [$file, $icon, $label]):
+            $_parts = explode('?', $file, 2);
+            $_file_key = basename($_parts[0]) . (isset($_parts[1]) ? '?' . $_parts[1] : '');
             $active = strpos($file, '?') !== false
-                ? ($file === $current_page_key)
+                ? ($_file_key === $current_page_key)
                 : (basename($file) === $current_page); ?>
             <a href="<?php echo htmlspecialchars(nav_url($file)); ?>"
                class="nav-item <?php echo $active ? 'nav-item-active' : ''; ?>">

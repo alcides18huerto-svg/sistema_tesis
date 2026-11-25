@@ -75,6 +75,7 @@ include '../includes/sidebar.php';
                         <div class="field">
                             <label for="presidentSelect" class="label">
                                 Presidente <span class="text-danger">*</span>
+                                <span class="badge badge-primary">Importante</span>
                             </label>
                             <select id="presidentSelect" class="select">
                                 <option value="">Cargando jurados…</option>
@@ -82,17 +83,9 @@ include '../includes/sidebar.php';
                         </div>
 
                         <div class="field">
-                            <label for="secretarySelect" class="label">
-                                Secretario <span class="text-danger">*</span>
-                            </label>
-                            <select id="secretarySelect" class="select">
-                                <option value="">Cargando jurados…</option>
-                            </select>
-                        </div>
-
-                        <div class="field">
                             <label for="vocalSelect" class="label">
                                 Vocal <span class="text-danger">*</span>
+                                <span class="badge badge-primary">Importante</span>
                             </label>
                             <select id="vocalSelect" class="select">
                                 <option value="">Cargando jurados…</option>
@@ -101,7 +94,8 @@ include '../includes/sidebar.php';
 
                         <div class="field">
                             <label for="auxiliarSelect" class="label">
-                                Jurado auxiliar (asesor) <span class="text-danger">*</span>
+                                Asesor <span class="text-danger">*</span>
+                                <span class="badge badge-primary">Importante</span>
                             </label>
                             <select id="auxiliarSelect" class="select">
                                 <option value="">Cargando jurados…</option>
@@ -110,21 +104,32 @@ include '../includes/sidebar.php';
                         </div>
 
                         <div class="field">
+                            <label for="secretarySelect" class="label">
+                                Accesitario 1 <span class="badge badge-neutral">Opcional</span>
+                            </label>
+                            <select id="secretarySelect" class="select">
+                                <option value="">Cargando jurados…</option>
+                            </select>
+                            <span class="text-muted" style="font-size:.72rem">Categoría principal (respaldo).</span>
+                        </div>
+
+                        <div class="field">
                             <label for="auditorSelect" class="label">
-                                Auditor (jurado auditor) <span class="text-danger">*</span>
+                                Accesitario 2 <span class="badge badge-neutral">Opcional</span>
                             </label>
                             <select id="auditorSelect" class="select">
                                 <option value="">Cargando jurados…</option>
                             </select>
-                            <span class="text-muted" style="font-size:.72rem">Se propone al azar entre los auditores.</span>
+                            <span class="text-muted" style="font-size:.72rem">Categoría auditor (respaldo).</span>
                         </div>
 
                         <div class="alert alert-warning">
                             <i data-lucide="clock" width="16" height="16"></i>
                             <p>
-                                <strong>Regla de conformación:</strong> Presidente, Secretario y Vocal deben pertenecer a la categoría
-                                <strong>principal</strong>. El asesor corresponde a la categoría auxiliar y el auditor a la categoría auditor;
-                                estos dos roles se proponen al azar. Al confirmar comenzará el plazo de <strong>15 días hábiles</strong>.
+                                <strong>Regla de conformación:</strong> la terna se asigna <strong>una sola vez por tesista</strong> y
+                                permanece durante las tres etapas. Los roles importantes son <strong>Asesor, Presidente y Vocal</strong>;
+                                <strong>Accesitario 1 y Accesitario 2</strong> son de respaldo. Al confirmar comenzará el plazo de
+                                <strong>15 días hábiles</strong>.
                             </p>
                         </div>
 

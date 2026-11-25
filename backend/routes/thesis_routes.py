@@ -675,11 +675,22 @@ def create_thesis():
 
 
 @thesis_bp.route('/<int:thesis_id>', methods=['PUT'])
-@role_required(ROLE_SECRETARIA, 'ADMINISTRADOR')
+@role_required(ROLE_SECRETARIA, 'ADMINISTRADOR', ROLE_TESISTA)
 def update_thesis(thesis_id):
-    # Completa los datos del expediente (docente asesor y número de expediente).""
+    # Completa los datos del expediente (título, docente asesor y número de expediente).
     thesis = Thesis.query.get_or_404(thesis_id)
     data = request.get_json() or {}
+
+    role = canonical_role_name(get_request_role())
+    if role == ROLE_TESISTA:
+        # El tesista registra su título y propone asesor, pero nunca puede
+        # alterar el número de expediente ni los datos de control de Secretaría.
+        if not can_access_thesis(get_request_user(), role, thesis):
+            return jsonify({"error": "No tiene permiso para editar este expediente"}), 403
+        permitidos = {'title', 'advisor_name', 'advisor_teacher_id'}
+        extra = set(data) - permitidos
+        if extra:
+            return jsonify({"error": "El tesista solo puede editar título y asesor propuesto"}), 403
 
     # El asesor se cambia por ID; `advisor_name` queda como etiqueta derivada.
     if 'advisor_teacher_id' in data:

@@ -170,12 +170,12 @@ def complete_evaluation(evaluation_id):
             type='INFORME_JURADO',
         ).first()
         expected_tag = f"jurado {evaluation.jury_id} {evaluation.eval_stage}".lower()
-        if not signed_report or not (signed_report.file_path or '').lower().endswith('.pdf'):
-            return jsonify({"error": "El informe firmado debe ser un PDF válido de esta etapa."}), 400
+        if not signed_report or not (signed_report.file_path or '').lower().endswith(('.pdf', '.doc', '.docx')):
+            return jsonify({"error": "El informe firmado debe ser PDF o Word de esta etapa."}), 400
         if expected_tag not in (signed_report.name or '').lower():
             return jsonify({"error": "El informe firmado no pertenece a su jurado y etapa."}), 403
     elif result in ('APROBADO', 'RECHAZADO'):
-        return jsonify({"error": "Adjunte el informe PDF firmado antes de enviar el dictamen final."}), 400
+        return jsonify({"error": "Adjunte el informe firmado (PDF o Word) antes de enviar el dictamen final."}), 400
 
     # Comentarios generales: opcionales, solo se guardan si se escribieron.
     if comments and evaluation:

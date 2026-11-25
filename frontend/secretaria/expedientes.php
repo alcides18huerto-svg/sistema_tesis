@@ -82,6 +82,9 @@ include '../includes/sidebar.php';
                 </div>
             </section>
 
+            <!-- Mensajería con los tesistas -->
+            <div id="mensajeriaRoot"></div>
+
         </div>
     </main>
 </div>
@@ -151,3 +154,10 @@ $base = rtrim($base, '/');
 <script src="<?php echo htmlspecialchars($base); ?>/js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: time(); ?>"></script>
 <script src="<?php echo htmlspecialchars($base); ?>/js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: time(); ?>"></script>
 <script src="<?php echo htmlspecialchars($base); ?>/secretaria/secretaria.js?v=<?php echo @filemtime(__DIR__ . '/secretaria.js') ?: time(); ?>"></script>
+<script src="<?php echo htmlspecialchars($base); ?>/js/mensajeria.js?v=<?php echo @filemtime(__DIR__ . '/../js/mensajeria.js') ?: time(); ?>"></script>
+<script src="<?php echo htmlspecialchars($base); ?>/js/secretaria-resumen.js?v=<?php echo @filemtime(__DIR__ . '/../js/secretaria-resumen.js') ?: time(); ?>"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    if (window.Mensajeria) Mensajeria.mount({ containerId: 'mensajeriaRoot' });
+});
+</script>

@@ -17,33 +17,13 @@ include '../includes/sidebar.php';
                     <p class="eyebrow">Comunicaciones</p>
                     <h1 class="page-title">Mis mensajes</h1>
                     <p class="page-subtitle">
-                        Notificaciones del sistema sobre recepción de documentos, observaciones del jurado,
-                        asignación de jurados y programación de sustentación.
+                        Escriba a Secretaría sobre su expediente y adjunte archivos cuando lo necesite.
+                        Aquí también verá las respuestas.
                     </p>
                 </div>
             </div>
 
-            <section id="etapaMessages" class="card card-pad">
-                <div class="card-header">
-                    <div class="section-title">
-                        <i data-lucide="message-square" class="w-4 h-4 text-slate-500"></i>
-                        Bandeja de mensajes
-                    </div>
-                    <div class="row gap-2">
-                        <button type="button" class="btn btn-outline btn-sm" onclick="MensajesPanel.load()">
-                            <i data-lucide="refresh-cw" width="14" height="14"></i><span>Actualizar</span>
-                        </button>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="MensajesPanel.markAll()">
-                            <i data-lucide="check-check" width="14" height="14"></i><span>Marcar todo como leído</span>
-                        </button>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <div id="etapaMessagesList" class="stack-sm">
-                        <p class="text-xs text-slate-400 text-center py-4"><span class="spinner"></span> Cargando mensajes…</p>
-                    </div>
-                </div>
-            </section>
+            <div id="mensajeriaRoot"></div>
 
         </div>
     </main>
@@ -53,4 +33,10 @@ include '../includes/sidebar.php';
 <script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/ui.js?v=<?php echo @filemtime(__DIR__ . '/../js/ui.js') ?: 1; ?>"></script>
-<script src="../js/mensajes.js?v=<?php echo @filemtime(__DIR__ . '/../js/mensajes.js') ?: 1; ?>"></script>
+<script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
+<script src="../js/mensajeria.js?v=<?php echo @filemtime(__DIR__ . '/../js/mensajeria.js') ?: 1; ?>"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    if (window.Mensajeria) Mensajeria.mount({ containerId: 'mensajeriaRoot' });
+});
+</script>
