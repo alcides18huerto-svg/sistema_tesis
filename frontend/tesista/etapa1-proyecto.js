@@ -68,6 +68,7 @@ const Etapa1Proyecto = (() => {
         attachActionListeners();
         renderTimeline(flow.events || []);
         renderResolution();
+        applyTabs();
 
         window.UI.refreshIcons();
     }
@@ -92,6 +93,18 @@ const Etapa1Proyecto = (() => {
         attachActionListeners();
         renderTimeline(flow.events || []);
         renderResolution();
+        applyTabs();
+    }
+
+    /** Reordena los cards existentes en las 4 pestañas de la etapa. */
+    function applyTabs() {
+        if (!window.EtapaTabs) return;
+        window.EtapaTabs.mount('e1Tabs', {
+            docs: ['e1GuiaSection', 'e1ActionPanel', 'e1ChecklistSection', 'e1DocsSection'],
+            seg: ['seguimientoEtapas', 'e1StepsSection', 'e1Timeline', 'etapaMessages'],
+            sub: ['e1ObsSection'],
+            res: ['e1ResSection'],
+        });
     }
 
     function renderExpedienteHeader(flow) {
@@ -248,12 +261,17 @@ const Etapa1Proyecto = (() => {
         return states;
     }
 
-    function renderActionPanel() {
+    async function renderActionPanel() {
         const container = document.getElementById('e1ActionPanel');
         if (!container) return;
 
         const states = computeStepStates();
-        const currentStep = STEPS.find(s => states[s.n] === 'actual') || STEPS.find(s => states[s.n] === 'pendiente') || STEPS[0];
+        const accionables = s => s.type === 'upload' || s.type === 'action';
+        const currentStep = STEPS.find(s => states[s.n] === 'actual' && accionables(s))
+            || STEPS.find(s => states[s.n] === 'pendiente' && accionables(s))
+            || STEPS.find(s => states[s.n] === 'actual')
+            || STEPS.find(s => states[s.n] === 'pendiente')
+            || STEPS[0];
 
         let html = '';
 
@@ -261,7 +279,7 @@ const Etapa1Proyecto = (() => {
             case 2: html = renderStep2Form(); break;
             case 3: html = renderStep3Form(); break;
             case 4: html = renderStep4Form(); break;
-            case 5: html = renderStep5Form(); break;
+            case 5: html = await renderStep5Form(); break;
             case 6: html = renderStep6Upload(); break;
             case 7: html = renderStep7Action(); break;
             case 8: html = renderStep8Query(); break;

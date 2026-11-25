@@ -66,6 +66,9 @@ const Etapa3Sustentacion = (() => {
         renderProgramacion();
         renderJurado();
         renderCalificacion();
+        // Reafirmar el bloqueo y ordenar el contenido en pestañas.
+        renderContinuidad();
+        applyTabs();
 
         window.UI.refreshIcons();
     }
@@ -98,6 +101,19 @@ const Etapa3Sustentacion = (() => {
         renderProgramacion();
         renderJurado();
         renderCalificacion();
+        renderContinuidad();
+        applyTabs();
+    }
+
+    /** Reordena los cards existentes en las 4 pestañas de la etapa. */
+    function applyTabs() {
+        if (!window.EtapaTabs) return;
+        window.EtapaTabs.mount('e3Tabs', {
+            docs: ['e3GuiaSection', 'e3ActionPanel', 'e3ChecklistSection', 'e3DocsSection'],
+            seg: ['seguimientoEtapas', 'e3StepsSection', 'etapaMessages'],
+            jur: ['e3JuradoSection'],
+            res: ['e3ProgramacionSection', 'e3CalificacionSection'],
+        });
     }
 
     function renderExpedienteHeader(flow) {

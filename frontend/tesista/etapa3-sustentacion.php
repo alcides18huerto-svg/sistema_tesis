@@ -18,8 +18,24 @@ include '../includes/sidebar.php';
             <!-- Cabecera del expediente: stepper de 3 etapas + estado + semáforo -->
             <div id="expedienteHeader"></div>
 
+            <!-- Navegación por pestañas de la etapa -->
+            <nav class="tabs-nav" id="e3Tabs" data-active="docs" aria-label="Secciones de la Etapa 3">
+                <button type="button" class="tab-btn" data-tab="docs" aria-selected="true">
+                    <i data-lucide="folder-check" width="15" height="15"></i><span>Documentos</span>
+                </button>
+                <button type="button" class="tab-btn" data-tab="seg" aria-selected="false">
+                    <i data-lucide="activity" width="15" height="15"></i><span>Seguimiento</span>
+                </button>
+                <button type="button" class="tab-btn" data-tab="jur" aria-selected="false">
+                    <i data-lucide="users" width="15" height="15"></i><span>Jurado</span>
+                </button>
+                <button type="button" class="tab-btn" data-tab="res" aria-selected="false">
+                    <i data-lucide="calendar-clock" width="15" height="15"></i><span>Programación y acta</span>
+                </button>
+            </nav>
+
             <!-- Guía normativa: qué debe subir el tesista en ESTA etapa -->
-            <section class="card card-pad">
+            <section class="card card-pad" id="e3GuiaSection">
                 <div class="card-header">
                     <div class="section-title">
                         <i data-lucide="info" class="w-4 h-4 text-slate-500"></i>
@@ -121,7 +137,7 @@ include '../includes/sidebar.php';
             </section>
 
             <!-- Wizard de pasos -->
-            <section class="card card-pad">
+            <section class="card card-pad" id="e3StepsSection">
                 <div class="card-header">
                     <div class="section-title">
                         <i data-lucide="list-checks" class="w-4 h-4 text-slate-500"></i>
@@ -265,7 +281,7 @@ include '../includes/sidebar.php';
             </section>
 
             <!-- Línea de tiempo / trazabilidad del expediente -->
-            <section class="card card-pad mt-4">
+            <section class="card card-pad mt-4 tab-oculto">
                 <div class="card-header">
                     <div class="section-title">
                         <i data-lucide="activity" class="w-4 h-4 text-slate-500"></i>
@@ -298,6 +314,7 @@ include '../includes/sidebar.php';
     <script src="../js/checklist.js?v=2026111001"></script>
     <script src="../js/expediente-ui.js?v=<?php echo @filemtime(__DIR__ . '/../js/expediente-ui.js') ?: 1; ?>"></script>
     <script src="../js/stage-documents.js?v=<?php echo @filemtime(__DIR__ . '/../js/stage-documents.js') ?: 1; ?>"></script>
+    <script src="../js/etapa-tabs.js?v=<?php echo @filemtime(__DIR__ . '/../js/etapa-tabs.js') ?: 1; ?>"></script>
     <script src="etapa3-sustentacion.js?v=<?php echo @filemtime(__DIR__ . '/etapa3-sustentacion.js') ?: 1; ?>"></script>
     <script>
     document.addEventListener('DOMContentLoaded', () => {

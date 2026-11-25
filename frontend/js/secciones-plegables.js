@@ -18,6 +18,9 @@
     const RESULT_RE = /(ResSection|DictamenSection|ProgramacionSection|CalificacionSection|JuradoSection)$/;
 
     function init() {
+        // Las etapas del tesista usan su propia barra de pestañas;la vista
+        // resumida competiría con ella y ocultaría secciones esperadas.
+        if (document.querySelector('.tabs-nav')) return;
         const main = document.querySelector('main');
         if (!main) return;
         const container = main.querySelector('.max-w-7xl') || main;

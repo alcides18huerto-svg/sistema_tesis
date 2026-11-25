@@ -1828,6 +1828,9 @@
    -------------------------------------------------------------------------- */
 @layer components {
     .resumen-oculto { display: none !important; }
+    /* Pestañas del módulo Tesista: oculta sin pelear con el atributo `hidden`
+       que usan los renderers para el estado de negocio de cada etapa. */
+    .tab-oculto { display: none !important; }
 
     /* Pulido de tablas operativas (Secretaría y bandejas). */
     .table.is-compact tbody tr { transition: background-color .12s ease; }

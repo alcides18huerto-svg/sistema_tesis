@@ -71,6 +71,9 @@ const Etapa2Borrador = (() => {
         attachActionListeners();
         renderTimeline(flow.events || []);
         renderDictamen();
+        // Reafirmar el bloqueo después de que los renderers quitaron `hidden`.
+        renderContinuidad();
+        applyTabs();
 
         window.UI.refreshIcons();
     }
@@ -95,6 +98,19 @@ const Etapa2Borrador = (() => {
         attachActionListeners();
         renderTimeline(flow.events || []);
         renderDictamen();
+        renderContinuidad();
+        applyTabs();
+    }
+
+    /** Reordena los cards existentes en las 4 pestañas de la etapa. */
+    function applyTabs() {
+        if (!window.EtapaTabs) return;
+        window.EtapaTabs.mount('e2Tabs', {
+            docs: ['e2GuiaSection', 'e2ActionPanel', 'e2ChecklistSection', 'e2DocsSection'],
+            seg: ['seguimientoEtapas', 'e2StepsSection', 'e2Timeline', 'etapaMessages'],
+            sub: ['e2ObsSection'],
+            res: ['e2DictamenSection'],
+        });
     }
 
     function renderExpedienteHeader(flow) {

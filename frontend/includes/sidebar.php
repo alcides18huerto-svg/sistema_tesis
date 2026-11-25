@@ -29,11 +29,9 @@ $menus = [
         ['administrador/auditoria.php',      'shield-check',     'Logs de Auditoría'],
     ],
     'TESISTA' => [
-        // Solo 4 entradas: las 3 etapas y Mensajes.
-        // Los procesos de seguimiento y los mensajes también viven dentro de cada etapa.
-        ['tesista/etapa1-proyecto.php',    'file-text',       'Etapa 1: Proyecto'],
-        ['tesista/etapa2-borrador.php',    'copy',            'Etapa 2: Borrador'],
-        ['tesista/etapa3-sustentacion.php','award',           'Etapa 3: Sustentación'],
+        ['tesista/etapa1-proyecto.php',    'file-text',       '1. Proyecto'],
+        ['tesista/etapa2-borrador.php',    'copy',            '2. Borrador'],
+        ['tesista/etapa3-sustentacion.php','award',           '3. Sustentación'],
         ['tesista/mensajes.php',           'message-square',  'Mensajes'],
     ],
     'JURADO' => [
@@ -62,7 +60,8 @@ $mobile_labels = [
     'Etapa 1: Proyecto' => 'Etapa 1',
     'Etapa 2: Borrador' => 'Etapa 2',
     'Etapa 3: Sustentación' => 'Etapa 3',
-    'Mensajes' => 'Mensajes',
+    '1. Proyecto' => 'Proyecto', '2. Borrador' => 'Borrador',
+    '3. Sustentación' => 'Sustent.', 'Mensajes' => 'Mensajes',
     'Seguimiento' => 'Seguim.',      'Solicitar Trámite' => 'Trámite',
     'Historial' => 'Historial',
     'Tesis Asignadas' => 'Tesis', 'Dashboard' => 'Inicio',
