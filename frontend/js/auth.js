@@ -7,7 +7,6 @@
 
     function getFrontendBase() {
         if (window.APP_CONFIG && window.APP_CONFIG.frontendBase) return window.APP_CONFIG.frontendBase;
-        if (typeof window.frontendBase === 'function') return window.frontendBase();
         const marker = '/frontend/';
         const path = window.location.pathname || '/';
         const idx = path.toLowerCase().indexOf(marker);
