@@ -2,6 +2,12 @@
 $page_title  = "Dictamen de Evaluación";
 $module_name = "Formulario de Evaluación";
 
+if (empty($_GET['id'])) {
+    $jury_target = 'evaluacion.php';
+    include '../includes/jury-selector.php';
+    return;
+}
+
 include '../includes/header.php';
 include '../includes/sidebar.php';
 ?>

@@ -2,6 +2,12 @@
 $page_title  = "Detalle del Expediente";
 $module_name = "Revisión de Tesis";
 
+if (empty($_GET['id'])) {
+    $jury_target = 'detalle.php';
+    include '../includes/jury-selector.php';
+    return;
+}
+
 include '../includes/header.php';
 include '../includes/sidebar.php';
 ?>
