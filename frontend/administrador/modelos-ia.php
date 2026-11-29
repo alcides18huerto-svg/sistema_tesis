@@ -25,10 +25,6 @@ include '../includes/sidebar.php';
                         <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Configuración avanzada
                     </p>
                     <h1 class="page-title text-slate-900">Configuración avanzada de IA</h1>
-                    <p class="page-subtitle text-slate-500">
-                        Configure la credencial del agente IA externo. El modelo predictivo ya entrenado
-                        sigue activo e intacto en el sistema.
-                    </p>
                 </div>
                 <div class="row gap-2 shrink-0">
                     <button type="button" class="btn btn-outline btn-sm" onclick="loadAgentApiKey()">

@@ -53,9 +53,11 @@ function initJuryList() {
     const search = document.getElementById('searchInput');
     const filter = document.getElementById('statusFilter');
     const stageFilter = document.getElementById('stageFilter');
+    const lineFilter = document.getElementById('lineFilter');
     if (search) search.addEventListener('input', applyJuryFilters);
     if (filter) filter.addEventListener('change', applyJuryFilters);
     if (stageFilter) stageFilter.addEventListener('change', applyJuryFilters);
+    if (lineFilter) lineFilter.addEventListener('change', applyJuryFilters);
 }
 
 async function loadAssignedTheses() {
@@ -98,6 +100,7 @@ function applyJuryFilters() {
     const term = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
     const status = document.getElementById('statusFilter')?.value || '';
     const stageF = (document.getElementById('stageFilter')?.value || '').toUpperCase();
+    const lineF = (document.getElementById('lineFilter')?.value || '').toUpperCase();
 
     JuryState.filtered = JuryState.theses.filter(t => {
         const matchesTerm = !term
@@ -105,7 +108,8 @@ function applyJuryFilters() {
             || String(t.title || '').toLowerCase().includes(term);
         const matchesStatus = !status || (t.status || 'EN_REVISION') === status;
         const matchesStage = !stageF || (t.current_stage || 'PROYECTO') === stageF;
-        return matchesTerm && matchesStatus && matchesStage;
+        const matchesLine = !lineF || (t.academic_line || 'M2.1') === lineF;
+        return matchesTerm && matchesStatus && matchesStage && matchesLine;
     });
 
     renderThesesTable(JuryState.filtered);
@@ -145,6 +149,7 @@ function renderThesesTable(list) {
                             ${UI.escapeHTML(t.author || 'Tesista registrado')}
                         </p>
                         <p class="text-muted" style="font-size:.6875rem">${UI.escapeHTML(code)}</p>
+                        ${window.Academico ? window.Academico.badgeHtml(t, t.current_stage, true) : ''}
                     </div>
                 </div>
             </td>
@@ -221,6 +226,24 @@ window.juradoAbrirDocumento = async function (thesisId) {
     }
 };
 
+/** Descarga autenticada usada por document-viewer.js en el panel del jurado. */
+window.downloadDocument = async function (documentId, fileName) {
+    try {
+        const blob = await api.getBlob(`/documents/file/${documentId}?download=1`);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName || 'documento';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (err) {
+        console.error('[Jurado] No se pudo descargar el documento:', err);
+        UI.notify('No se pudo descargar el documento.', 'error');
+    }
+};
+
 /** Badge visual para la etapa actual. */
 function renderStageBadge(stage) {
     const cfg = STAGES[stage] || STAGES.PROYECTO;
@@ -278,6 +301,8 @@ async function loadThesisDetail() {
         return;
     }
 
+    if (window.Academico) window.Academico.mount('academicoBadge', thesis, activeStage, true);
+
     renderThesisHeader(thesis);
     renderThesisMeta(thesis);
     renderStageTabs(thesis, activeStage);
@@ -297,7 +322,7 @@ async function loadThesisDetail() {
 
 
 
-function renderStageTabs(thesis, activeStage) {
+function renderStageTabs(thesis, activeStage, baseFile) {
     const container = document.getElementById('stageTabs');
     if (!container) return;
     const currentStage = thesis.current_stage || 'PROYECTO';
@@ -310,7 +335,8 @@ function renderStageTabs(thesis, activeStage) {
         const isCompleted = cfg.order < currentOrder;
         const cls = isActive ? 'stage-tab active' : isFuture ? 'stage-tab disabled' : 'stage-tab';
         const icon = isCompleted ? 'check-circle-2' : cfg.icon;
-        const href = isFuture ? '#' : `detalle.php?id=${thesis.id}&stage=${key}`;
+        const page = baseFile || 'detalle.php';
+        const href = isFuture ? '#' : `${page}?id=${thesis.id}&stage=${key}`;
 
         return `<a href="${href}" class="${cls}" ${isFuture ? 'onclick="return false" aria-disabled="true"' : ''}>
                     <i data-lucide="${icon}" width="16" height="16"></i>
@@ -337,6 +363,7 @@ function renderThesisMeta(t) {
     const badge = document.getElementById('thesisStatusBadge');
     if (badge) badge.innerHTML = UI.statusBadge(t.stage_status || t.status);
 
+    setText('thesisProgram', t.program_type || '—');
     setText('thesisSubmissionDate', UI.formatDateTime(t.submission_date));
 
     const stage = getActiveStage() || t.current_stage || 'PROYECTO';
@@ -364,19 +391,44 @@ function renderJuries(juries) {
     const list = document.getElementById('juriesList');
     if (!list) return;
 
-    if (!juries.length) {
+    // Orden del procedimiento, no el orden de llegada de la API.
+    const ORDER = { PRESIDENTE: 1, SECRETARIO: 2, VOCAL: 3, AUXILIAR: 4, AUDITOR: 5, ACCESITARIO: 6, ASESOR: 7 };
+    const roleOf = (j) => String((j && j.role) || '').toUpperCase();
+    const sorted = (Array.isArray(juries) ? juries : []).slice()
+        .sort((a, b) => (ORDER[roleOf(a)] || 99) - (ORDER[roleOf(b)] || 99));
+
+    // Resumen compacto: 3 titulares + 1 auxiliar + 1 auditor + quorum.
+    const summary = document.getElementById('jurySummary');
+    if (summary) {
+        const count = (role) => sorted.filter(j => roleOf(j) === role).length;
+        const titulares = sorted.filter(j => ['PRESIDENTE', 'SECRETARIO', 'VOCAL'].includes(roleOf(j)));
+        const aprobados = titulares.filter(j => String(j.evaluation_status || '').toUpperCase() === 'APROBADO').length;
+        summary.innerHTML = `
+            <span class="badge badge-primary">${count('PRESIDENTE') + count('SECRETARIO') + count('VOCAL')}/3 titulares</span>
+            <span class="badge badge-neutral">${count('AUXILIAR')}/1 auxiliar</span>
+            <span class="badge badge-neutral">${count('AUDITOR')}/1 auditor</span>
+            <span class="badge ${aprobados === 3 ? 'badge-success' : 'badge-warning'}">Dictamen ${aprobados}/3</span>`;
+    }
+
+    if (!sorted.length) {
         list.innerHTML = `<li class="text-muted text-center" style="font-size:.75rem;padding:.75rem">
                             No se registró jurado para este expediente.</li>`;
         return;
     }
 
-    list.innerHTML = juries.map(j => {
+    list.innerHTML = sorted.map(j => {
         const status = j.evaluation_status || 'PENDIENTE';
         const tone = {
             APROBADO: 'badge-success',
             RECHAZADO: 'badge-danger',
             OBSERVADO: 'badge-warning'
         }[status] || 'badge-neutral';
+        const role = roleOf(j);
+        const roleLabel = (window.TernaLabels && TernaLabels.LABELS[role] && TernaLabels.LABELS[role].label) || role || 'Jurado';
+        const category = String(j.category || '').toUpperCase();
+        const categoryBadge = category
+            ? `<span class="badge badge-neutral shrink-0" style="font-size:9px">${UI.escapeHTML(category)}</span>`
+            : '';
 
         const juryStatusBadge = j.status === 'ACEPTADO'
             ? '<span class="badge badge-success shrink-0" title="Aceptación de participación registrada"><i data-lucide="check" width="10" height="10"></i> Aceptado</span>'
@@ -392,8 +444,9 @@ function renderJuries(juries) {
                     <p class="truncate text-xs font-bold" style="color:var(--c-slate-800)">
                         ${UI.escapeHTML(j.teacher_name || j.jury_name || 'Jurado no disponible')}
                     </p>
-                    <span class="text-muted" style="font-size:.6875rem">${UI.escapeHTML(j.role || 'Jurado')}</span>
+                    <span class="text-muted" style="font-size:.6875rem">${UI.escapeHTML(roleLabel)}</span>
                 </div>
+                ${categoryBadge}
             </div>
             <div class="row gap-1.5 shrink-0 items-center">
                 ${juryStatusBadge}
@@ -401,6 +454,8 @@ function renderJuries(juries) {
             </div>
         </li>`;
     }).join('');
+
+    if (window.UI && typeof UI.refreshIcons === 'function') UI.refreshIcons();
 }
 
 /** Prepara el visor (inline + descarga) y renderiza el contenido del documento. */
@@ -441,16 +496,13 @@ async function prepareDocumentLink(elementId, documentId, asDownload) {
     const el = document.getElementById(elementId);
     if (!el) return;
 
-    let token = (typeof getCachedToken === 'function') ? getCachedToken() : null;
-    if (!token && typeof getApiToken === 'function') token = await getApiToken();
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
     const suffix = asDownload ? '?download=1' : '';
 
     try {
-        const res = await fetch(`${API_BASE_URL}/documents/file/${documentId}${suffix}`, { headers });
-        if (!res.ok) return;
-
-        el.href = URL.createObjectURL(await res.blob());
+        // api.getBlob añade /api y el JWT; el fetch crudo con API_BASE_URL
+        // era rechazado por el proxy (403 forbidden_path).
+        const blob = await api.getBlob(`/documents/file/${documentId}${suffix}`);
+        el.href = URL.createObjectURL(blob);
         el.classList.remove('is-disabled');
     } catch (err) {
         console.error(`[Jurado] No se pudo preparar el enlace ${elementId}:`, err);
@@ -487,6 +539,8 @@ async function initEvaluationView() {
         EvaluationState.stage = resolvedStage;
         const stageCfg = STAGES[resolvedStage] || STAGES.PROYECTO;
 
+        if (window.Academico) window.Academico.mount('academicoBadge', thesis, resolvedStage, true);
+
         const stageLabel = document.getElementById('evalStageLabel');
         if (stageLabel) stageLabel.innerHTML = renderStageBadge(resolvedStage);
 
@@ -497,7 +551,7 @@ async function initEvaluationView() {
         if (docLink) docLink.href = `detalle.php?id=${encodeURIComponent(thesis.id)}&stage=${resolvedStage}`;
 
         // Misma navegación por etapas que en el detalle.
-        renderStageTabs(thesis, resolvedStage);
+        renderStageTabs(thesis, resolvedStage, 'evaluacion.php');
 
         // Adaptar interfaz según etapa
         adaptEvaluationUI(resolvedStage, thesis);
@@ -763,7 +817,6 @@ async function renderSignedReportList(containerId, thesisId, stage, juryId) {
             return;
         }
         box.innerHTML = reports.map(d => {
-            const url = `../proxy.php?path=${encodeURIComponent('/api/documents/file/' + d.id)}&download=1`;
             return `<div class="list-item" style="padding:.6rem 0;border-bottom:1px solid var(--border-soft)">
                 <div class="row-between gap-2 min-w-0">
                     <div class="min-w-0">
@@ -773,9 +826,10 @@ async function renderSignedReportList(containerId, thesisId, stage, juryId) {
                         </p>
                         <p class="text-muted" style="font-size:.7rem">${UI.escapeHTML(d.uploaded_at || '')}</p>
                     </div>
-                    <a href="${url}" target="_blank" class="btn btn-outline btn-sm shrink-0">
+                    <button type="button" class="btn btn-outline btn-sm shrink-0"
+                            onclick="downloadDocument('${UI.escapeAttr(d.id)}','${UI.escapeAttr(d.name || 'informe')}')">
                         <i data-lucide="download" width="13" height="13"></i><span>Descargar</span>
-                    </a>
+                    </button>
                 </div>
             </div>`;
         }).join('');
@@ -800,21 +854,19 @@ async function loadExistingSignedReport(stage) {
 
 /** Descarga la plantilla Word del informe (compartida por todas las etapas). */
 async function downloadJuryReportTemplate(button) {
+    // Acepta tanto el botón como el evento: los onclick inline pueden pasar
+    // el evento como primer argumento.
+    if (button && button.type === 'event') {
+        button = button.currentTarget || document.getElementById('juryTemplateBtn');
+    }
     button = button || document.getElementById('juryTemplateBtn');
-    let token = (typeof getCachedToken === 'function') ? getCachedToken() : null;
-    if (!token && typeof getApiToken === 'function') token = await getApiToken();
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const target = button && button.tagName ? button : null;
 
-    UI.setLoading(button, true, 'Descargando…');
+    if (target) UI.setLoading(target, true, 'Descargando…');
     try {
-        const res = await fetch(`${API_BASE_URL}/documents/jury-report-template`, { headers });
-        if (!res.ok) {
-            const error = await res.json().catch(() => ({}));
-            UI.notify(error.error || 'No se pudo descargar la plantilla Word.', 'error');
-            return;
-        }
+        const blob = await api.getBlob('/documents/jury-report-template');
 
-        const url = URL.createObjectURL(await res.blob());
+        const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
         link.download = 'Informe_de_etapa_Jurado.docx';
@@ -826,7 +878,7 @@ async function downloadJuryReportTemplate(button) {
         console.error('[Jurado] No se pudo descargar la plantilla Word:', err);
         UI.notify('No se pudo descargar la plantilla Word.', 'error');
     } finally {
-        UI.setLoading(button, false);
+        if (target) UI.setLoading(target, false);
     }
 }
 
@@ -854,10 +906,16 @@ async function uploadSignedStageReport() {
     formData.append('type', 'INFORME_JURADO');
     formData.append('stage', EvaluationState.stage);
 
-    const button = fileInput;
-    UI.setLoading(button, true, 'Subiendo PDF…');
-    const response = await api.request('/documents/upload', { method: 'POST', body: formData });
-    UI.setLoading(button, false);
+    // UI.setLoading no aplica sobre <input type="file">; se deshabilita y se
+    // informa por el texto de estado.
+    fileInput.disabled = true;
+    if (status) status.textContent = 'Subiendo informe…';
+    let response;
+    try {
+        response = await api.request('/documents/upload', { method: 'POST', body: formData });
+    } finally {
+        fileInput.disabled = false;
+    }
     if (!response || response.error || !response.document) {
         UI.notify((response && response.error) || 'No se pudo subir el informe firmado.', 'error');
         return;
@@ -971,7 +1029,7 @@ window.openAiModalForThesis = async function (thesisId, thesisTitle, authorName,
         modalTitle.textContent = `Revisión con IA: ${cleanTitle}`;
     }
     if (modalSubtitle) {
-        modalSubtitle.textContent = `Tesista: ${authorName || 'No especificado'} · Etapa: ${stageCfg.fullLabel} · Análisis de estructura, similitud y predicción`;
+        modalSubtitle.textContent = `Tesista: ${authorName || '—'} · Etapa: ${stageCfg.fullLabel}`;
     }
 
     modalBody.innerHTML = `

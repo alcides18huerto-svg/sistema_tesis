@@ -35,6 +35,23 @@
         return STATUS[stage && stage.status] || STATUS.pendiente;
     }
 
+    /** Barra gráfica del estado normativo: Registro → Revisión → Subsanación → Aprobado. */
+    function pipelineHtml(status) {
+        const pasos = ['Registro', 'Revisión', 'Subsanación', 'Aprobado'];
+        const indice = {
+            pendiente: 0, en_proceso: 0, en_revision: 1, observado: 2, completado: 3,
+        }[status] ?? 0;
+        return `<div class="flex items-center gap-1 mt-3" aria-label="Estado del procedimiento">
+            ${pasos.map((nombre, i) => `
+                ${i > 0 ? '<span class="flex-1 h-0.5 ' + (i <= indice ? 'bg-emerald-400' : 'bg-slate-200') + '"></span>' : ''}
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${i === indice
+                    ? 'bg-emerald-600 text-white'
+                    : i < indice ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-400'}">
+                    ${esc(nombre)}
+                </span>`).join('')}
+        </div>`;
+    }
+
     function ownerOf(stage) {
         switch (stage && stage.status) {
             case 'en_revision': return { label: 'Jurado evaluador', icon: 'users' };
@@ -98,6 +115,7 @@
                 </div>
                 <span class="badge ${st.badge} shrink-0"><i data-lucide="${st.icon}" class="w-3 h-3"></i> ${esc(st.label)}</span>
             </div>
+            ${pipelineHtml(stage.status)}
             <ul class="mt-4 divide-y divide-slate-100 border-y border-slate-100">${milestonesHtml}</ul>
             <div class="mt-4 flex items-center justify-between gap-2 text-[11px]">
                 <span class="flex items-center gap-1.5 text-slate-500 min-w-0">

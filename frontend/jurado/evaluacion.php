@@ -30,14 +30,12 @@ include '../includes/sidebar.php';
                         <i data-lucide="arrow-left" width="17" height="17"></i>
                     </a>
                     <div class="min-w-0">
+                        <div id="academicoBadge" class="mb-1"></div>
                         <div class="row gap-2 items-center" style="margin-bottom:.25rem">
                             <p class="eyebrow" id="evalExpId">Expediente</p>
                             <span id="evalStageLabel"></span>
                         </div>
                         <h1 class="page-title" id="evalStageTitle">Dictamen de evaluación</h1>
-                        <p class="page-subtitle">
-                            Tesista: <strong id="evalAuthorName">—</strong>
-                        </p>
                     </div>
                 </div>
 
@@ -54,6 +52,7 @@ include '../includes/sidebar.php';
                 </div>
             </div>
 
+
             <!-- Pestañas de Etapa (igual que en el detalle) -->
             <nav class="stage-tabs" id="stageTabs" aria-label="Etapas de la tesis"></nav>
 
@@ -68,16 +67,12 @@ include '../includes/sidebar.php';
                                 <i data-lucide="file-check-2" width="17" height="17" style="color:var(--c-primary)"></i>
                                 Informe de esta etapa firmado (PDF)
                             </div>
-                            <p class="page-subtitle">Adjunte el informe oficial firmado por el jurado.</p>
                         </div>
                     </div>
 
                     <div class="card-body stack">
                         <div class="field">
                             <label class="label">1. Descargar plantilla Word</label>
-                            <p class="text-muted" style="font-size:.75rem;margin-bottom:.5rem">
-                                Descargue el informe, registre sus revisiones y guárdelo como PDF o Word.
-                            </p>
                             <button type="button" id="juryTemplateBtn" class="btn btn-outline btn-block">
                                 <i data-lucide="download" width="16" height="16"></i>
                                 <span>Descargar Word</span>
@@ -88,7 +83,6 @@ include '../includes/sidebar.php';
                             <label class="label" for="signedReportFile">2. Subir informe firmado (PDF o Word)</label>
                             <input type="file" id="signedReportFile" class="input"
                                    accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
-                            <p class="text-xs text-slate-400 mt-1">Puede subir el informe en PDF o Word (DOC/DOCX), según la plantilla institucional.</p>
                         </div>
 
                         <div class="alert alert-info">
@@ -113,32 +107,22 @@ include '../includes/sidebar.php';
                                 <i data-lucide="clipboard-check" width="17" height="17" style="color:var(--c-primary)"></i>
                                 Rúbrica de Evaluación
                             </div>
-                            <p class="page-subtitle">Califique cada criterio de la sustentación (escala 0-20).</p>
                         </div>
                     </div>
 
                     <div class="card-body stack">
                         <div class="field">
                             <label class="label" for="rubric_dominio">Dominio del tema</label>
-                            <p class="text-muted" style="font-size:.75rem;margin-bottom:.25rem">
-                                Conocimiento profundo del marco teórico, antecedentes y problemática.
-                            </p>
                             <input type="number" id="rubric_dominio" class="input rubric-input"
                                    min="0" max="20" step="1" placeholder="0 - 20">
                         </div>
                         <div class="field">
                             <label class="label" for="rubric_metodologia">Metodología</label>
-                            <p class="text-muted" style="font-size:.75rem;margin-bottom:.25rem">
-                                Adecuación del diseño, instrumentos, procedimiento y análisis de datos.
-                            </p>
                             <input type="number" id="rubric_metodologia" class="input rubric-input"
                                    min="0" max="20" step="1" placeholder="0 - 20">
                         </div>
                         <div class="field">
                             <label class="label" for="rubric_defensa">Defensa y respuestas</label>
-                            <p class="text-muted" style="font-size:.75rem;margin-bottom:.25rem">
-                                Capacidad de exposición, claridad argumentativa y respuestas a preguntas del jurado.
-                            </p>
                             <input type="number" id="rubric_defensa" class="input rubric-input"
                                    min="0" max="20" step="1" placeholder="0 - 20">
                         </div>
@@ -158,7 +142,6 @@ include '../includes/sidebar.php';
                                 <i data-lucide="clipboard-check" width="17" height="17" style="color:var(--c-primary)"></i>
                                 Dictamen del jurado
                             </div>
-                            <p class="page-subtitle">Seleccione el veredicto oficial del expediente.</p>
                         </div>
                     </div>
 
@@ -190,23 +173,12 @@ include '../includes/sidebar.php';
                                 placeholder="Escriba sus comentarios y recomendaciones generales para el tesista…"></textarea>
                         </div>
 
-                        <div class="alert alert-warning">
-                            <i data-lucide="alert-circle" width="16" height="16"></i>
-                            <p>
-                                <strong>Importante:</strong> una vez enviado el dictamen, la decisión
-                                quedará registrada formalmente y no podrá ser modificada.
-                            </p>
-                        </div>
-
                         <!-- Observaciones puntuales del jurado -->
                         <div class="field" style="margin-top:1rem">
                             <label class="label" for="obsInput">
                                 Observaciones por sección
                                 <span class="badge badge-neutral" id="obsCount">0</span>
                             </label>
-                            <p class="text-muted" style="font-size:.75rem;margin-bottom:.35rem">
-                                Registre comentarios puntuales. Requieren un dictamen «Observado».
-                            </p>
                             <div class="row gap-2 row-wrap">
                                 <input type="text" id="obsInput" class="input flex-1"
                                        placeholder="Ej: Ampliar el marco teórico, capítulo II…">
@@ -239,7 +211,6 @@ include '../includes/sidebar.php';
                         Revisión con IA
                         <span class="badge badge-neutral">Sugerencia</span>
                     </div>
-                    <p class="page-subtitle">Análisis automático del expediente: estructura, similitud y predicción.</p>
                 </div>
                 <div class="card-body" id="aiReviewResults"></div>
             </section>
@@ -251,6 +222,7 @@ include '../includes/sidebar.php';
 <?php include '../includes/footer.php'; ?>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
+<script src="../js/academico.js?v=<?php echo @filemtime(__DIR__ . '/../js/academico.js') ?: 1; ?>"></script>
 <script src="jurado.js?v=<?php echo @filemtime(__DIR__ . '/jurado.js') ?: 1; ?>"></script>
 
 <script>

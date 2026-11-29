@@ -22,6 +22,7 @@ from backend.utils.constants import (
     TEACHER_CATEGORY_LABELS,
     TEACHER_CATEGORY_PRINCIPAL,
     THESIS_PRINCIPALS_COUNT,
+    THESIS_RANDOM_COMPLEMENTS,
 )
 
 
@@ -113,17 +114,13 @@ class TeacherService:
         warnings = []
         missing = {}
 
-        # 1) Los PRINCIPALES siempre revisan: todos integran la terna.
-        main_teachers = sorted(principals, key=lambda t: t.id)
-        if len(main_teachers) < len(PRINCIPAL_JURY_ROLES):
-            missing[TEACHER_CATEGORY_PRINCIPAL] = len(PRINCIPAL_JURY_ROLES) - len(main_teachers)
+        # 1) Se proponen exactamente 3 PRINCIPALES (Presidente, Secretario y Vocal).
+        #    El inventario completo se reporta en `counts` para la vista de Secretaría.
+        main_teachers = sorted(principals, key=lambda t: t.id)[:THESIS_PRINCIPALS_COUNT]
+        if len(principals) < THESIS_PRINCIPALS_COUNT:
+            missing[TEACHER_CATEGORY_PRINCIPAL] = THESIS_PRINCIPALS_COUNT - len(principals)
             warnings.append(
-                f"Se requieren al menos 3 docentes PRINCIPAL y hay {len(main_teachers)}."
-            )
-        elif len(main_teachers) < THESIS_PRINCIPALS_COUNT:
-            warnings.append(
-                f"Hay {len(main_teachers)} docentes PRINCIPAL; la plena docente contempla "
-                f"{THESIS_PRINCIPALS_COUNT}."
+                f"Se requieren {THESIS_PRINCIPALS_COUNT} docentes PRINCIPAL y hay {len(principals)}."
             )
 
         # 2) AUXILIAR y AUDITOR: uno de cada uno, al azar.
@@ -155,10 +152,11 @@ class TeacherService:
         ]
 
         total = len(main) + len(extra_members)
-        if total < THESIS_PRINCIPALS_COUNT:
+        expected = THESIS_PRINCIPALS_COUNT + THESIS_RANDOM_COMPLEMENTS
+        if total < expected:
             warnings.append(
-                f"La terna propuesta tiene {total} miembros; la regla exige "
-                f"{THESIS_PRINCIPALS_COUNT} (3 principales + 1 auxiliar + 1 auditor)."
+                f"La terna propuesta tiene {total} especialistas; la regla exige "
+                f"{expected} (3 titulares + 1 auxiliar + 1 auditor)."
             )
 
         return {

@@ -184,12 +184,18 @@ class StageFlowService:
             if current is not None and s.id == current.id:
                 current_payload = payload
         from backend.services.student_history_service import StudentHistoryService
+        from backend.utils import academic_config
         members = StudentHistoryService._members(thesis)
         return {
             "thesis": {"id": thesis.id, "title": thesis.title, "status": thesis.status,
                        "stage": getattr(thesis, "stage", 1),
                        "cut_code": thesis.cut_code, "expediente_code": thesis.expediente_code,
                        "advisor_name": thesis.advisor_name,
+                       "program_type": getattr(thesis, "program_type", None),
+                       **academic_config.public_config(
+                           getattr(thesis, "program_type", None),
+                           academic_line=getattr(thesis, "academic_line", None),
+                       ),
                        "members": members,
                        "modality": "GRUPAL" if (thesis.extra_members or []) else "INDIVIDUAL",
                        "juries": StageFlowService._juries_payload(thesis),

@@ -29,7 +29,10 @@ from backend.utils.constants import (
     TEACHER_CATEGORY_AUXILIAR,
     TEACHER_CATEGORY_PRINCIPAL,
     THESIS_MIN_JURIES,
+    DEFENSE_MIN_SCORE,
+    ENFORCE_DEFENSE_MIN_SCORE,
 )
+from backend.utils import academic_config
 from backend.services.teacher_service import TeacherService, category_label
 from backend.utils.validators import sanitize_string, get_extension
 from backend.utils.access_control import (
@@ -80,6 +83,11 @@ def _thesis_traffic_light(thesis):
         if evaluation and evaluation.due_date:
             return BusinessDaysService.get_traffic_light_status(evaluation.due_date.date())
     return None
+
+@thesis_bp.route('/academic-config', methods=['GET'])
+def get_academic_config():
+    """Catálogo oficial de líneas académicas de Posgrado UNHEVAL (M2.1 y M2.2)."""
+    return jsonify(academic_config.get_full_catalog()), 200
 
 @thesis_bp.route('/', methods=['GET'])
 @token_required
@@ -181,6 +189,7 @@ def list_theses():
             "stage_status": getattr(t, 'stage_status', 'EN_REVISION') or 'EN_REVISION',
             "cut_code": cut,
             "program_type": getattr(t, 'program_type', 'Maestría en Psicología') or 'Maestría en Psicología',
+            **academic_config.public_config(getattr(t, 'program_type', None), getattr(t, 'academic_line', None)),
             "research_line": getattr(t, 'research_line', 'Psicología Clínica y de la Salud') or 'Psicología Clínica y de la Salud',
             "turnitin_percentage": getattr(t, 'turnitin_percentage', None),
             "turnitin_status": getattr(t, 'turnitin_status', 'PENDIENTE') or 'PENDIENTE',
@@ -234,11 +243,14 @@ def get_thesis(thesis_id):
             eval_status = stage_eval.status if stage_eval else "PENDIENTE"
         else:
             eval_status = j.evaluations[0].status if j.evaluations else "PENDIENTE"
+        category = TeacherService.category_of(teacher) if teacher else 'AUXILIAR'
         juries_data.append({
             "jury_id": j.id,
             "teacher_id": j.teacher_id,
             "role": j.role,
             "teacher_name": teacher_name,
+            "category": category,
+            "category_label": category_label(category),
             "status": j.status,
             "acceptance_date": j.acceptance_date.strftime("%Y-%m-%d %H:%M") if getattr(j, 'acceptance_date', None) else None,
             "acceptance_document_id": getattr(j, 'acceptance_document_id', None),
@@ -293,6 +305,7 @@ def get_thesis(thesis_id):
         "stage_status": getattr(t, 'stage_status', 'EN_REVISION') or 'EN_REVISION',
         "cut_code": cut,
         "program_type": getattr(t, 'program_type', 'Maestría en Psicología') or 'Maestría en Psicología',
+        **academic_config.public_config(getattr(t, 'program_type', None), getattr(t, 'academic_line', None)),
         "research_line": getattr(t, 'research_line', 'Psicología Clínica y de la Salud') or 'Psicología Clínica y de la Salud',
         "turnitin_percentage": getattr(t, 'turnitin_percentage', None),
         "turnitin_status": getattr(t, 'turnitin_status', 'PENDIENTE') or 'PENDIENTE',
@@ -335,10 +348,13 @@ def assign_jury(thesis_id):
     juries_list = data.get('juries')
 
     if not juries_list:
-        # Compatibilidad con formato anterior de 3 jurados
+        # Compatibilidad con el formato plano (3 titulares + auxiliar + auditor)
         p = data.get('president_id')
         s = data.get('secretary_id')
         v = data.get('vocal_id')
+        aux = data.get('auxiliar_id')
+        aud = data.get('auditor_id')
+        acc = data.get('accesitario_id')
         juries_list = []
         if p:
             juries_list.append({"teacher_id": int(p), "role": "PRESIDENTE"})
@@ -346,81 +362,48 @@ def assign_jury(thesis_id):
             juries_list.append({"teacher_id": int(s), "role": "SECRETARIO"})
         if v:
             juries_list.append({"teacher_id": int(v), "role": "VOCAL"})
+        if aux:
+            juries_list.append({"teacher_id": int(aux), "role": "AUXILIAR"})
+        if aud:
+            juries_list.append({"teacher_id": int(aud), "role": "AUDITOR"})
+        if acc:
+            juries_list.append({"teacher_id": int(acc), "role": "ACCESITARIO"})
 
     if not juries_list or len(juries_list) == 0:
         return jsonify({"error": "Debe asignar al menos un docente o miembro del jurado"}), 400
 
-    # ── Reglas de negocio de la terna ────────────────────────────────────────
-    # 3 roles obligatorios: PRESIDENTE, SECRETARIO y VOCAL (docentes PRINCIPAL).
-    # 2 roles complementarios: ASESOR (auxiliar) y AUDITOR, elegidos al azar.
-    REQUIRED_ROLES = set(PRINCIPAL_JURY_ROLES)
+    # ── Reglas de conformación de jurado en Posgrado (SGC UNHEVAL M2.1 y M2.2) ──
+    # 3 titulares obligatorios (PRESIDENTE, SECRETARIO, VOCAL) + 1 AUXILIAR + 1 AUDITOR.
+    # ACCESITARIO se conserva sólo como figura legal de sustitución por resolución.
+    REQUIRED_ROLES = {"PRESIDENTE", "SECRETARIO", "VOCAL"}
+    ALLOWED_POSGRADO_ROLES = {
+        "PRESIDENTE", "SECRETARIO", "VOCAL", "AUXILIAR",
+        "AUDITOR", "ACCESITARIO", "ASESOR", "JURADO",  # JURADO: compatibilidad legada
+    }
     MAX_JURIES = THESIS_MIN_JURIES
-    REQUIRED_EXTRA_ROLES = set(CATEGORY_EXTRA_ROLE.values())
 
     assigned_roles = [(item.get('role') or 'JURADO').upper() for item in juries_list]
     missing = REQUIRED_ROLES - set(assigned_roles)
     if missing:
         return jsonify({
             "error": (
-                "Faltan roles obligatorios en la terna: "
+                "Faltan roles titulares obligatorios en el jurado de Posgrado: "
                 + ", ".join(sorted(missing))
-                + ". La terna exige Presidente, Secretario y Vocal."
-            )
-        }), 400
-
-    # Regla UNHEVAL: la terna siempre incluye 1 auxiliar y 1 auditor.
-    missing_extras = REQUIRED_EXTRA_ROLES - set(assigned_roles)
-    if missing_extras:
-        return jsonify({
-            "error": (
-                "La terna debe incluir un docente AUXILIAR (rol ASESOR) y un docente "
-                "AUDITOR (rol AUDITOR), elegidos al azar. Falta: "
-                + ", ".join(sorted(missing_extras))
+                + ". Se requiere Presidente, Secretario y Vocal."
             )
         }), 400
 
     if len(juries_list) > MAX_JURIES:
         return jsonify({
-            "error": f"La terna admite como máximo {MAX_JURIES} jurados (3 principales + 1 auxiliar + 1 auditor)"
-        }), 400
-
-    if len(juries_list) < THESIS_MIN_JURIES:
-        return jsonify({
-            "error": f"La terna debe tener {THESIS_MIN_JURIES} jurados como mínimo"
+            "error": (
+                f"El jurado de Posgrado admite como máximo {MAX_JURIES} especialistas "
+                "(3 titulares + 1 auxiliar + 1 auditor)"
+            )
         }), 400
 
     teacher_ids = [int(item['teacher_id']) for item in juries_list if item.get('teacher_id')]
     if not teacher_ids:
         return jsonify({"error": "Debe seleccionar los docentes para la asignación"}), 400
-
-    # ── Coherencia categoria <-> rol de terna ────────────────────────────────
-    teachers_by_id = {
-        t.id: t for t in Teacher.query.filter(Teacher.id.in_(teacher_ids)).all()
-    }
-    for item in juries_list:
-        try:
-            teacher = teachers_by_id.get(int(item.get('teacher_id')))
-        except (TypeError, ValueError):
-            teacher = None
-        if not teacher:
-            continue
-        role_name = (item.get('role') or 'JURADO').upper()
-        category = TeacherService.category_of(teacher)
-        if role_name == CATEGORY_EXTRA_ROLE[TEACHER_CATEGORY_AUXILIAR] and category != TEACHER_CATEGORY_AUXILIAR:
-            return jsonify({
-                "error": f"El rol ASESOR corresponde a un docente AUXILIAR; "
-                         f"el docente {teacher.teacher_code} es {category_label(category)}."
-            }), 400
-        if role_name == CATEGORY_EXTRA_ROLE[TEACHER_CATEGORY_AUDITOR] and category != TEACHER_CATEGORY_AUDITOR:
-            return jsonify({
-                "error": f"El rol AUDITOR corresponde a un docente AUDITOR; "
-                         f"el docente {teacher.teacher_code} es {category_label(category)}."
-            }), 400
-        if role_name in PRINCIPAL_JURY_ROLES and category != TEACHER_CATEGORY_PRINCIPAL:
-            return jsonify({
-                "error": f"El rol {role_name} debe recaer en un docente PRINCIPAL; "
-                         f"el docente {teacher.teacher_code} es {category_label(category)}."
-            }), 400
 
     # Ningún docente puede ocupar dos roles en la misma terna
     if len(set(teacher_ids)) != len(teacher_ids):
@@ -431,6 +414,20 @@ def assign_jury(thesis_id):
     for tid in teacher_ids:
         if tid not in existing_ids:
             return jsonify({"error": f"El docente con ID {tid} no existe"}), 404
+
+    # Los complementos deben respetar la categoría docente (1 auxiliar + 1 auditor).
+    teachers_by_id = {t.id: t for t in existing_teachers}
+    for item in juries_list:
+        role = (item.get('role') or 'JURADO').upper()
+        if role not in ALLOWED_POSGRADO_ROLES:
+            return jsonify({"error": f"Rol de jurado no permitido: {role}"}), 400
+        if role in CATEGORY_EXTRA_ROLE.values():
+            expected = next(c for c, r in CATEGORY_EXTRA_ROLE.items() if r == role)
+            teacher = teachers_by_id.get(int(item['teacher_id']))
+            if teacher and TeacherService.category_of(teacher) != expected:
+                return jsonify({
+                    "error": f"El rol {role} requiere un docente {category_label(expected).lower()}"
+                }), 400
 
     requester_role = canonical_role_name(get_request_role())
     solo_jurados = _is_truthy(data.get('solo_jurados'))
@@ -551,6 +548,8 @@ def create_thesis():
         return coauthor_error
 
     program_type = sanitize_string(data.get('program_type', 'Maestría en Psicología')) or 'Maestría en Psicología'
+    raw_line = sanitize_string(data.get('academic_line', ''))
+    academic_line = raw_line if raw_line in (academic_config.LINE_M21, academic_config.LINE_M22) else academic_config.normalize_program(program_type)
     research_line = sanitize_string(data.get('research_line', 'Psicología Clínica y de la Salud')) or 'Psicología Clínica y de la Salud'
     stage = int(data.get('stage', 1)) if data.get('stage') else 1
     cut_code = sanitize_string(data.get('cut_code', ''))
@@ -593,6 +592,7 @@ def create_thesis():
             resume_thesis.expediente_code = expediente_code
         resume_thesis.letter_number = letter_number or None
         resume_thesis.program_type = program_type
+        resume_thesis.academic_line = academic_line
         resume_thesis.research_line = research_line
         resume_thesis.stage = stage
         resume_thesis.advisor_teacher_id = advisor_teacher.id if advisor_teacher else None
@@ -623,6 +623,7 @@ def create_thesis():
         student_id=student.id,
         status="REGISTRADO",
         stage=stage,
+        academic_line=academic_line,
         program_type=program_type,
         research_line=research_line,
         cut_code=cut_code or None,
@@ -1029,6 +1030,20 @@ def update_ethics(thesis_id):
     }), 200
 
 
+@thesis_bp.route('/<int:thesis_id>/subprocess-flow', methods=['GET'])
+@token_required
+def get_subprocess_flow(thesis_id):
+    """FASE 2: estado de los 6 subprocesos SGC derivado de etapas reales."""
+    t = db.session.get(Thesis, thesis_id)
+    if not t:
+        return jsonify({"error": "Tesis no encontrada"}), 404
+    denied = _thesis_access_or_403(thesis_id)
+    if denied:
+        return denied
+    from backend.services import subprocess_flow_service
+    return jsonify(subprocess_flow_service.get_flow(t)), 200
+
+
 @thesis_bp.route('/<int:thesis_id>/resolution', methods=['GET'])
 @token_required
 def get_resolution_data(thesis_id):
@@ -1063,6 +1078,7 @@ def get_resolution_data(thesis_id):
         "author": author_name,
         "student_code": t.author.student_code if t.author else "",
         "program_type": getattr(t, 'program_type', 'Maestría en Psicología') or 'Maestría en Psicología',
+        **academic_config.public_config(getattr(t, 'program_type', None), getattr(t, 'academic_line', None)),
         "research_line": getattr(t, 'research_line', 'Psicología Clínica y de la Salud') or 'Psicología Clínica y de la Salud',
         "faculty": "Facultad de Psicología - Unidad de Posgrado",
         "university": "Universidad Nacional Hermilio Valdizán (UNHEVAL)",
@@ -1190,12 +1206,26 @@ def save_defense_act(thesis_id):
     if not result or result not in ('UNANIMIDAD', 'MAYORIA', 'DESAPROBADO'):
         return jsonify({"error": "Resultado de sustentación inválido. Debe ser: UNANIMIDAD, MAYORIA o DESAPROBADO"}), 400
 
-    t.defense_result = result
-    if score is not None:
+    nota = None
+    if score is not None and str(score).strip() != '':
         try:
-            t.defense_score = float(score)
-        except ValueError:
-            pass
+            nota = float(score)
+        except (ValueError, TypeError):
+            return jsonify({"error": "La nota de sustentación debe ser numérica."}), 400
+        if not (0 <= nota <= 20):
+            return jsonify({"error": "La nota debe estar entre 0 y 20."}), 400
+        # Regla PENDIENTE DE VALIDACIÓN INSTITUCIONAL: solo se aplica si se
+        # habilita explícitamente tras validar la ficha SGC M2.1.5.5 / M2.2.5.5.
+        if ENFORCE_DEFENSE_MIN_SCORE:
+            aprobado = result in ('UNANIMIDAD', 'MAYORIA')
+            if aprobado and nota < DEFENSE_MIN_SCORE:
+                return jsonify({"error": f"El promedio mínimo aprobatorio es {DEFENSE_MIN_SCORE:.0f}. Con {nota:.1f} el resultado debe ser DESAPROBADO."}), 400
+            if result == 'DESAPROBADO' and nota >= DEFENSE_MIN_SCORE:
+                return jsonify({"error": f"Con un promedio de {nota:.1f} el resultado no puede ser DESAPROBADO."}), 400
+
+    t.defense_result = result
+    if nota is not None:
+        t.defense_score = nota
 
     t.defense_act_signed = True
     year = t.submission_date.year if t.submission_date else datetime.utcnow().year

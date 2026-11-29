@@ -1,19 +1,23 @@
 /**
- * terna-labels.js — Nombres de la terna para la interfaz.
- * Solo cambia las etiquetas visibles: los roles reales en BD y las reglas de
- * evaluación siguen siendo los mismos (PRESIDENTE, SECRETARIO, VOCAL, ASESOR,
- * AUDITOR). La terna se asigna una sola vez por tesista y rige las 3 etapas.
+ * terna-labels.js — Nombres y conformación del Jurado de Posgrado UNHEVAL (SGC M2.1 y M2.2).
+ * Estructura oficial (SGC M2.1 y M2.2):
+ * - 3 titulares: PRESIDENTE, SECRETARIO, VOCAL (quorum 3/3).
+ * - 1 AUXILIAR y 1 AUDITOR como complementos.
+ * - ACCESITARIO: figura legal de sustitución por resolución (no suma).
  */
 (function (window) {
     'use strict';
 
-    const ORDER = ['ASESOR', 'PRESIDENTE', 'VOCAL', 'SECRETARIO', 'AUDITOR'];
+    const ORDER = ['PRESIDENTE', 'SECRETARIO', 'VOCAL', 'AUXILIAR', 'AUDITOR', 'ACCESITARIO'];
     const LABELS = {
-        ASESOR: { label: 'Asesor', short: 'Asesor', kind: 'importante' },
-        PRESIDENTE: { label: 'Presidente', short: 'Pres.', kind: 'importante' },
-        VOCAL: { label: 'Vocal', short: 'Vocal', kind: 'importante' },
-        SECRETARIO: { label: 'Accesitario 1', short: 'Acc. 1', kind: 'opcional' },
-        AUDITOR: { label: 'Accesitario 2', short: 'Acc. 2', kind: 'opcional' },
+        PRESIDENTE: { label: 'Presidente', short: 'Pres.', kind: 'titular' },
+        SECRETARIO: { label: 'Secretario', short: 'Sec.', kind: 'titular' },
+        VOCAL: { label: 'Vocal', short: 'Vocal', kind: 'titular' },
+        AUXILIAR: { label: 'Docente auxiliar', short: 'Aux.', kind: 'complemento' },
+        AUDITOR: { label: 'Docente auditor', short: 'Aud.', kind: 'complemento' },
+        ACCESITARIO: { label: 'Accesitario (sustitución)', short: 'Acc.', kind: 'legal' },
+        // Compatibilidad con registros heredados
+        ASESOR: { label: 'Asesor', short: 'Asesor', kind: 'asesor' },
     };
 
     function esc(v) {
@@ -36,7 +40,7 @@
         const list = Array.isArray(juries) ? juries : [];
         return ORDER.map(role => {
             const found = list.find(j => String(j.role || '').toUpperCase() === role);
-            const meta = LABELS[role];
+            const meta = LABELS[role] || { label: role, short: role, kind: 'neutral' };
             return {
                 role,
                 label: meta.label,
@@ -49,19 +53,16 @@
     }
 
     window.TernaLabels = {
-        ORDER,
-        LABELS,
         items,
-
-        /** Lista compacta para celdas de tabla (5 nombres con etiqueta corta). */
         compactHtml(juries) {
-            const rows = items(juries);
-            return '<div class="space-y-0.5">' + rows.map(r => `
-                <div class="flex items-center gap-1.5 ${r.assigned ? '' : 'opacity-50'}" title="${esc(r.label + ': ' + r.name)}">
-                    <span class="badge ${r.kind === 'importante' ? 'badge-primary' : 'badge-neutral'}"
-                          style="min-width:3.1rem;justify-content:center;font-size:9px">${esc(r.short)}</span>
-                    <span class="truncate" style="max-width:7.5rem;font-size:10px">${esc(r.name)}</span>
-                </div>`).join('') + '</div>';
+            const data = items(juries);
+            const badges = data.filter(d => d.assigned).map(d => {
+                const tone = d.kind === 'titular' ? 'badge-primary' : 'badge-neutral';
+                return `<span class="badge ${tone}" title="${esc(d.label)}: ${esc(d.name)}" style="font-size:10px">
+                    ${esc(d.short)}: ${esc(d.name.split(' ')[0] || d.name)}
+                </span>`;
+            }).join(' ');
+            return badges || '<span class="text-muted" style="font-size:11px">Pendiente</span>';
         }
     };
 })(window);

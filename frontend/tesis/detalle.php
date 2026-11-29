@@ -90,7 +90,6 @@ include '../includes/sidebar.php';
                                 Contenido del Documento
                             </h3>
                             <div id="docViewerContainer" class="min-h-[220px] flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-4">
-                                <p class="text-xs text-slate-400">Seleccione un documento para ver su contenido.</p>
                             </div>
                         </div>
                     </div>

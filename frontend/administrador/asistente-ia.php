@@ -19,11 +19,6 @@ include '../includes/sidebar.php';
                         <i data-lucide="bot" class="w-3.5 h-3.5"></i> Asistente Externo (LLM)
                     </p>
                     <h1 class="page-title text-slate-900">Asistente IA de Revisión de Tesis</h1>
-                    <p class="page-subtitle text-slate-500">
-                        Conecte una API key compatible con OpenAI (OpenAI, Groq, DeepSeek, OpenRouter, Gemini…)
-                        para que el asistente lea el documento y emita un dictamen académico: fortalezas,
-                        debilidades, metodología, originalidad y preguntas para la defensa.
-                    </p>
                 </div>
                 <div class="row gap-2 shrink-0">
                     <span id="connBadge" class="badge badge-neutral">
@@ -75,7 +70,6 @@ include '../includes/sidebar.php';
                     <div class="md:col-span-2">
                         <label for="llmBaseUrl" class="label">URL base (endpoint compatible con OpenAI) *</label>
                         <input type="url" id="llmBaseUrl" class="input" placeholder="https://api.openai.com/v1" maxlength="255">
-                        <p class="text-[11px] text-slate-400 mt-1">Sin barra final: se le agrega <code>/chat/completions</code>.</p>
                     </div>
 
                     <div class="md:col-span-2">

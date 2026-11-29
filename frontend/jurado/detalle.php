@@ -44,12 +44,9 @@ include '../includes/sidebar.php';
                         <i data-lucide="arrow-left" width="17" height="17"></i>
                     </a>
                     <div class="min-w-0">
+                        <div id="academicoBadge" class="mb-1"></div>
                         <p class="eyebrow" id="thesisExpId">Expediente</p>
                         <h1 class="page-title" id="thesisTitle">Cargando expediente…</h1>
-                        <p class="page-subtitle">
-                            Tesista: <strong id="thesisAuthorName">—</strong>
-                            · Código: <strong id="thesisStudentCode">—</strong>
-                        </p>
                     </div>
                 </div>
 
@@ -67,6 +64,7 @@ include '../includes/sidebar.php';
                 </div>
             </div>
 
+
             <!-- Pestañas de Etapa -->
             <nav class="stage-tabs" id="stageTabs">
                 <!-- Renderizado dinámico por jurado.js -->
@@ -79,14 +77,10 @@ include '../includes/sidebar.php';
                         <i data-lucide="file-check-2" width="17" height="17" style="color:var(--c-primary)"></i>
                         Informe firmado — justificación del dictamen
                     </div>
-                    <p class="page-subtitle">Plantilla Word institucional y documento con el que se sustenta el Aprobado, Observado o Rechazado de esta etapa.</p>
                 </div>
                 <div class="card-body stack">
                     <div class="field">
                         <label class="label">1. Descargar plantilla Word</label>
-                        <p class="text-muted" style="font-size:.75rem;margin-bottom:.5rem">
-                            Descargue el informe, registre sus revisiones y guárdelo como PDF o Word.
-                        </p>
                         <button type="button" id="juryTemplateBtnDetalle" class="btn btn-outline btn-block">
                             <i data-lucide="download" width="16" height="16"></i>
                             <span>Descargar Word</span>
@@ -154,7 +148,6 @@ include '../includes/sidebar.php';
                         Revisión con IA
                         <span class="badge badge-neutral">Sugerencia</span>
                     </div>
-                    <p class="page-subtitle">Análisis automático del expediente: estructura, similitud y predicción.</p>
                 </div>
                 <div class="card-body" id="aiReviewResults"></div>
             </section>
@@ -176,12 +169,12 @@ include '../includes/sidebar.php';
                                 <dd id="thesisStatusBadge">—</dd>
                             </div>
                             <div class="row-between" style="padding-bottom:.5rem;border-bottom:1px solid var(--border-soft)">
-                                <dt class="text-muted">Facultad</dt>
-                                <dd class="font-semibold">FIIS · UNHEVAL</dd>
+                                <dt class="text-muted">Unidad</dt>
+                                <dd class="font-semibold">Posgrado · Facultad de Psicología</dd>
                             </div>
                             <div class="row-between" style="padding-bottom:.5rem;border-bottom:1px solid var(--border-soft)">
-                                <dt class="text-muted">Escuela</dt>
-                                <dd class="font-semibold">Ingeniería de Sistemas</dd>
+                                <dt class="text-muted">Programa</dt>
+                                <dd class="font-semibold" id="thesisProgram">—</dd>
                             </div>
                             <div class="row-between" style="padding-bottom:.5rem;border-bottom:1px solid var(--border-soft)">
                                 <dt class="text-muted">Fecha de envío</dt>
@@ -196,6 +189,24 @@ include '../includes/sidebar.php';
                             </div>
                         </dl>
                     </div>
+                </div>
+            </section>
+
+            <!-- Terna conformada: 3 titulares + 1 auxiliar + 1 auditor -->
+            <section class="card card-pad" style="margin-top:1rem">
+                <div class="card-header">
+                    <div class="section-title">
+                        <i data-lucide="users" class="w-4 h-4 text-slate-500"></i>
+                        Terna conformada
+                    </div>
+                    <div id="jurySummary" class="flex flex-wrap items-center gap-1.5"></div>
+                </div>
+                <div class="card-body">
+                    <ul id="juriesList" class="stack-sm">
+                        <li class="text-muted text-center" style="font-size:.75rem;padding:.75rem">
+                            <span class="spinner"></span> Cargando jurados…
+                        </li>
+                    </ul>
                 </div>
             </section>
             </div>
@@ -213,5 +224,7 @@ include '../includes/sidebar.php';
 <script src="../assets/vendor/jszip/jszip.min.js?v=<?php echo @filemtime(__DIR__ . '/../assets/vendor/jszip/jszip.min.js') ?: 1; ?>"></script>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
+<script src="../js/academico.js?v=<?php echo @filemtime(__DIR__ . '/../js/academico.js') ?: 1; ?>"></script>
+<script src="../js/terna-labels.js?v=<?php echo @filemtime(__DIR__ . '/../js/terna-labels.js') ?: 1; ?>"></script>
 <script src="../js/document-viewer.js?v=<?php echo @filemtime(__DIR__ . '/../js/document-viewer.js') ?: 1; ?>"></script>
 <script src="jurado.js?v=<?php echo @filemtime(__DIR__ . '/jurado.js') ?: 1; ?>"></script>

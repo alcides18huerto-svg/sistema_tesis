@@ -144,7 +144,7 @@
             if (stageStatus === 'completado') {
                 return { label: 'Validado', badge: 'badge-success', icon: 'check-circle-2', tone: 'is-uploaded' };
             }
-            return { label: 'Cargado', badge: 'badge-success', icon: 'check-circle-2', tone: 'is-uploaded' };
+            return { label: 'Ya subido', badge: 'badge-success', icon: 'check-circle-2', tone: 'is-uploaded' };
         }
         if (conditional) {
             return { label: 'Requerido', badge: 'badge-danger', icon: 'alert-circle', tone: 'is-pending' };
@@ -215,7 +215,7 @@
                     <p class="doc-card-title">${esc(doc.type || 'Documento adicional')}</p>
                     <p class="doc-card-hint">Archivo adicional del expediente</p>
                 </div>
-                <span class="badge badge-success doc-card-badge">Cargado</span>
+                <span class="badge badge-success doc-card-badge">Ya subido</span>
             </div>
             ${fileRowHtml(doc)}
         </article>`;
@@ -271,7 +271,7 @@
                     </p>
                 </div>
                 <span class="badge ${uploadedCount === fields.length ? 'badge-success' : 'badge-neutral'}">
-                    ${uploadedCount}/${fields.length} cargados
+                    ${uploadedCount}/${fields.length} ya subidos
                 </span>
             </div>
             <div class="doc-grid">${cards}${extrasHtml}</div>

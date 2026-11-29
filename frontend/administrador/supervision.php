@@ -16,10 +16,6 @@ include '../includes/sidebar.php';
                 <div class="min-w-0">
                     <p class="eyebrow">Gobierno del sistema</p>
                     <h1 class="page-title">Supervisión de expedientes</h1>
-                    <p class="page-subtitle">
-                        Monitoreo global de las 3 etapas con alertas de vencimiento de los
-                        <strong>15 días hábiles</strong> normativos.
-                    </p>
                 </div>
                 <button type="button" id="supervisionReloadBtn" class="btn btn-outline shrink-0">
                     <i data-lucide="refresh-cw" width="15" height="15"></i><span>Actualizar</span>

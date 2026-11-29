@@ -97,7 +97,7 @@
             return {
                 tone: 'neutral',
                 label: 'Sin plazo activo',
-                detail: 'El contador inicia al enviar la etapa a revisión.',
+                detail: '',
                 icon: 'calendar-clock',
                 days: null
             };
@@ -244,7 +244,7 @@
             <div class="min-w-0">
                 <p class="exp-sla-label">Semáforo de 15 días hábiles</p>
                 <p class="exp-sla-value">${esc(sla.label)}</p>
-                <p class="exp-sla-hint">${esc(sla.detail)}</p>
+                ${sla.detail ? `<p class="exp-sla-hint">${esc(sla.detail)}</p>` : ''}
             </div>
         </div>`;
     }

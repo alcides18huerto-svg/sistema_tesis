@@ -23,9 +23,6 @@ include '../includes/sidebar.php';
                 <div class="min-w-0">
                     <p class="eyebrow">Repositorio institucional</p>
                     <h1 class="page-title">Documentos del Expediente</h1>
-                    <p class="page-subtitle">
-                        Archivos oficiales adjuntos a esta tesis. Solo usuarios autenticados pueden descargarlos.
-                    </p>
                 </div>
                 <a href="listado.php" class="btn btn-outline">
                     <i data-lucide="arrow-left" class="w-4 h-4"></i>
@@ -38,7 +35,6 @@ include '../includes/sidebar.php';
                 <i data-lucide="alert-triangle" width="16" height="16"></i>
                 <div>
                     <p class="font-bold">No se especificó un expediente.</p>
-                    <p class="text-xs mt-0.5 text-slate-600">Acceda desde el listado de tesis para ver sus documentos.</p>
                 </div>
             </div>
             <?php else: ?>

@@ -24,9 +24,6 @@ include '../includes/sidebar.php';
                             <span class="badge badge-success text-[11px]">Sistema Oficial UNHEVAL</span>
                         </div>
                         <h1 class="page-title text-slate-900 font-extrabold tracking-tight">Gestión del Procedimiento de Tesis</h1>
-                        <p class="page-subtitle text-slate-600">
-                            Flujo normativo integral de 6 etapas: desde el registro en Mesa de Partes hasta el depósito en Repositorio Institucional.
-                        </p>
                     </div>
                 </div>
 
@@ -90,12 +87,20 @@ include '../includes/sidebar.php';
 
                         <form id="newExpedienteForm" onsubmit="handleCreateExpediente(event)" class="space-y-4">
                             <div class="field">
-                                <label class="label text-xs">Título del Proyecto de Tesis *</label>
-                                <textarea id="expTitle" class="input text-xs" rows="3" required placeholder="Ej: Efectos del programa de mindfulness en la autorregulación emocional en estudiantes..."></textarea>
+                                <label class="label text-xs">Línea Académica de Posgrado (SGC) *</label>
+                                <select id="expAcademicLine" class="select text-xs" onchange="onAcademicLineChange()">
+                                    <option value="M2.1">Línea M2.1: Maestrías y Doctorados (FP M2.1.5)</option>
+                                    <option value="M2.2">Línea M2.2: Segunda Especialidad Profesional (FP M2.2.5)</option>
+                                </select>
                             </div>
 
                             <div class="field">
-                                <label class="label text-xs">Código de Estudiante / Maestrando *</label>
+                                <label class="label text-xs" id="lblExpTitle">Título del Proyecto de Tesis *</label>
+                                <textarea id="expTitle" class="input text-xs" rows="3" required placeholder="Ej: Efectos del programa de mindfulness en la autorregulación emocional..."></textarea>
+                            </div>
+
+                            <div class="field">
+                                <label class="label text-xs" id="lblStudentCode">Código de Estudiante / Maestrando *</label>
                                 <input type="text" id="expStudentCode" class="input text-xs" required placeholder="Ej: EST2026">
                             </div>
 
@@ -104,6 +109,8 @@ include '../includes/sidebar.php';
                                 <select id="expProgramType" class="select text-xs">
                                     <option value="Maestría en Psicología">Maestría en Psicología</option>
                                     <option value="Doctorado en Psicología">Doctorado en Psicología</option>
+                                    <option value="Maestría en Educación">Maestría en Educación</option>
+                                    <option value="Doctorado en Educación">Doctorado en Educación</option>
                                 </select>
                             </div>
 

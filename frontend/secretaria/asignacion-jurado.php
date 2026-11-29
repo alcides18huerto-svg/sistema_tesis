@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $page_title  = "Asignación de Jurados";
 $module_name = "Asignación de Jurados";
 
@@ -19,16 +19,12 @@ include '../includes/sidebar.php';
                         <i data-lucide="scale" width="18" height="18"></i>
                     </div>
                     <div class="min-w-0">
-                        <p class="eyebrow">Conformación de terna</p>
+                        <p class="eyebrow">Conformación del Jurado de Posgrado</p>
                         <h1 class="page-title">Asignar jurados a expediente</h1>
-                        <p class="page-subtitle">
-                            Designe la terna evaluadora para iniciar el periodo formal de revisión.
-                            Los <strong>principales</strong> siempre revisan; el <strong>auxiliar</strong> y el
-                            <strong>auditor</strong> se eligen al azar.
-                        </p>
                     </div>
                 </div>
             </div>
+
 
             <div class="panel overflow-hidden">
                 <div class="grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
@@ -52,7 +48,7 @@ include '../includes/sidebar.php';
 
                         <div id="thesisInfo" class="alert alert-info">
                             <i data-lucide="info" width="16" height="16"></i>
-                            <p>Seleccione un expediente para visualizar sus detalles.</p>
+                            <p>Sin selección</p>
                         </div>
                     </div>
                 </section>
@@ -67,15 +63,22 @@ include '../includes/sidebar.php';
                     </div>
 
                     <div class="card-body stack">
-                        <button type="button" id="suggestCommitteeBtn" class="btn btn-outline btn-block">
-                            <i data-lucide="dices" width="16" height="16"></i>
-                            <span>Proponer terna automáticamente</span>
-                        </button>
+                        <!-- Propuesta + inventario de especialistas (sin párrafos) -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="suggestCommitteeBtn" class="btn btn-outline">
+                                <i data-lucide="dices" width="16" height="16"></i>
+                                <span>Proponer jurado</span>
+                            </button>
+                            <div id="specialistCounts" class="flex flex-wrap items-center gap-1.5"
+                                 aria-label="Especialistas disponibles por categoría">
+                                <span class="badge badge-neutral">Cargando especialistas…</span>
+                            </div>
+                        </div>
                         <div id="committeeSuggestionInfo" class="hidden"></div>
                         <div class="field">
                             <label for="presidentSelect" class="label">
-                                Presidente <span class="text-danger">*</span>
-                                <span class="badge badge-primary">Importante</span>
+                                Presidente (Titular) <span class="text-danger">*</span>
+                                <span class="badge badge-primary">Titular</span>
                             </label>
                             <select id="presidentSelect" class="select">
                                 <option value="">Cargando jurados…</option>
@@ -83,9 +86,19 @@ include '../includes/sidebar.php';
                         </div>
 
                         <div class="field">
+                            <label for="secretarySelect" class="label">
+                                Secretario (Titular) <span class="text-danger">*</span>
+                                <span class="badge badge-primary">Titular</span>
+                            </label>
+                            <select id="secretarySelect" class="select">
+                                <option value="">Cargando jurados…</option>
+                            </select>
+                        </div>
+
+                        <div class="field">
                             <label for="vocalSelect" class="label">
-                                Vocal <span class="text-danger">*</span>
-                                <span class="badge badge-primary">Importante</span>
+                                Vocal (Titular) <span class="text-danger">*</span>
+                                <span class="badge badge-primary">Titular</span>
                             </label>
                             <select id="vocalSelect" class="select">
                                 <option value="">Cargando jurados…</option>
@@ -94,48 +107,33 @@ include '../includes/sidebar.php';
 
                         <div class="field">
                             <label for="auxiliarSelect" class="label">
-                                Asesor <span class="text-danger">*</span>
-                                <span class="badge badge-primary">Importante</span>
+                                Docente auxiliar <span class="text-danger">*</span>
+                                <span class="badge badge-neutral">Complemento</span>
                             </label>
                             <select id="auxiliarSelect" class="select">
                                 <option value="">Cargando jurados…</option>
                             </select>
-                            <span class="text-muted" style="font-size:.72rem">Se propone al azar entre los auxiliares.</span>
-                        </div>
-
-                        <div class="field">
-                            <label for="secretarySelect" class="label">
-                                Accesitario 1 <span class="badge badge-neutral">Opcional</span>
-                            </label>
-                            <select id="secretarySelect" class="select">
-                                <option value="">Cargando jurados…</option>
-                            </select>
-                            <span class="text-muted" style="font-size:.72rem">Categoría principal (respaldo).</span>
                         </div>
 
                         <div class="field">
                             <label for="auditorSelect" class="label">
-                                Accesitario 2 <span class="badge badge-neutral">Opcional</span>
+                                Docente auditor <span class="text-danger">*</span>
+                                <span class="badge badge-neutral">Complemento</span>
                             </label>
                             <select id="auditorSelect" class="select">
                                 <option value="">Cargando jurados…</option>
                             </select>
-                            <span class="text-muted" style="font-size:.72rem">Categoría auditor (respaldo).</span>
                         </div>
 
-                        <div class="alert alert-warning">
-                            <i data-lucide="clock" width="16" height="16"></i>
-                            <p>
-                                <strong>Regla de conformación:</strong> la terna se asigna <strong>una sola vez por tesista</strong> y
-                                permanece durante las tres etapas. Los roles importantes son <strong>Asesor, Presidente y Vocal</strong>;
-                                <strong>Accesitario 1 y Accesitario 2</strong> son de respaldo. Al confirmar comenzará el plazo de
-                                <strong>15 días hábiles</strong>.
-                            </p>
+                        <!-- Regla en una línea: el detalle normativo vive en el manual -->
+                        <div class="flex items-center gap-2 text-[11px] text-slate-500">
+                            <i data-lucide="check-circle-2" width="14" height="14" class="text-[#15803d] shrink-0"></i>
+                            <span><strong>Regla SGC:</strong> 3 titulares (conformidad 3/3) + 1 auxiliar + 1 auditor.</span>
                         </div>
 
                         <button type="button" id="assignJuryBtn" class="btn btn-primary btn-block">
                             <i data-lucide="check-circle-2" width="16" height="16"></i>
-                            <span>Confirmar asignación</span>
+                            <span>Confirmar asignación de jurado</span>
                         </button>
                     </div>
                 </section>

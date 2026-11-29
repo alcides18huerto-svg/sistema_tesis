@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $page_title  = "Gestión de Expedientes";
 $module_name = "Gestión de Expedientes";
 
@@ -17,15 +17,13 @@ include '../includes/sidebar.php';
                 <div class="min-w-0">
                     <p class="eyebrow">Mesa de partes</p>
                     <h1 class="page-title">Todos los expedientes</h1>
-                    <p class="page-subtitle">
-                        Expedientes oficiales registrados y en proceso normativo.
-                    </p>
                 </div>
-                <a href="subir-tesis.php" class="btn btn-primary shrink-0">
-                    <i data-lucide="plus-circle" width="16" height="16"></i>
-                    <span>Subir tesis oficial</span>
+                <a href="flujo-etapas.php" class="btn btn-primary shrink-0">
+                    <i data-lucide="git-branch" width="16" height="16"></i>
+                    <span>Ver flujo de etapas</span>
                 </a>
             </div>
+
 
             <!-- Tabla con filtros -->
             <section class="card card-flush">
@@ -155,7 +153,6 @@ $base = rtrim($base, '/');
 <script src="<?php echo htmlspecialchars($base); ?>/js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: time(); ?>"></script>
 <script src="<?php echo htmlspecialchars($base); ?>/secretaria/secretaria.js?v=<?php echo @filemtime(__DIR__ . '/secretaria.js') ?: time(); ?>"></script>
 <script src="<?php echo htmlspecialchars($base); ?>/js/mensajeria.js?v=<?php echo @filemtime(__DIR__ . '/../js/mensajeria.js') ?: time(); ?>"></script>
-<script src="<?php echo htmlspecialchars($base); ?>/js/secretaria-resumen.js?v=<?php echo @filemtime(__DIR__ . '/../js/secretaria-resumen.js') ?: time(); ?>"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     if (window.Mensajeria) Mensajeria.mount({ containerId: 'mensajeriaRoot' });

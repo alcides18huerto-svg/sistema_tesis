@@ -75,7 +75,8 @@ CREATE TABLE IF NOT EXISTS theses (
     -- Posgrado Psicología (Manual de Procedimientos)
     stage INTEGER DEFAULT 1,
     cut_code VARCHAR(50),
-    program_type VARCHAR(100) DEFAULT 'Maestría en Psicología',
+    academic_line VARCHAR(10) DEFAULT 'M2.1' CHECK (academic_line IN ('M2.1', 'M2.2')),
+    program_type VARCHAR(150) DEFAULT 'Maestría en Psicología',
     research_line VARCHAR(150) DEFAULT 'Psicología Clínica y de la Salud',
     turnitin_percentage FLOAT,
     turnitin_status VARCHAR(50) DEFAULT 'PENDIENTE',

@@ -18,18 +18,32 @@ THESIS_STATUS_APROBADO = 'APROBADO'
 THESIS_STATUS_RECHAZADO = 'RECHAZADO'
 THESIS_STATUS_SUSTENTADO = 'SUSTENTADO'
 
-# Roles de Jurado
+# Roles de Jurado en Posgrado (SGC UNHEVAL M2.1.5 y M2.2.5: 3 titulares + 1 auxiliar + 1 auditor)
 JURY_ROLE_PRESIDENTE = 'PRESIDENTE'
 JURY_ROLE_SECRETARIO = 'SECRETARIO'
 JURY_ROLE_VOCAL = 'VOCAL'
-# Complementos de la terna (categoria docente AUXILIAR / AUDITOR)
-JURY_ROLE_ASESOR = 'ASESOR'
-JURY_ROLE_AUDITOR = 'AUDITOR'
+JURY_ROLE_ACCESITARIO = 'ACCESITARIO'  # Figura legal heredada: sustitución por resolución
+JURY_ROLE_AUXILIAR = 'AUXILIAR'
 
-# ── Categorias docentes y conformacion de ternas ────────────────────────────
-# PRINCIPAL: siempre revisa (integran la terna obligatoria de 3).
-# AUXILIAR: 1 elegido al azar por terna.
-# AUDITOR:  1 elegido al azar por terna.
+# Roles titulares obligatorios que evalúan y emiten dictamen
+TITULAR_JURY_ROLES = (
+    JURY_ROLE_PRESIDENTE,
+    JURY_ROLE_SECRETARIO,
+    JURY_ROLE_VOCAL,
+)
+# Compatibilidad retroactiva con código legado
+PRINCIPAL_JURY_ROLES = TITULAR_JURY_ROLES
+
+ALL_POSGRADO_JURY_ROLES = (
+    JURY_ROLE_PRESIDENTE,
+    JURY_ROLE_SECRETARIO,
+    JURY_ROLE_VOCAL,
+    JURY_ROLE_AUXILIAR,
+    'AUDITOR',
+    JURY_ROLE_ACCESITARIO,
+)
+
+# Categorias docentes (escalafón universitario)
 TEACHER_CATEGORY_PRINCIPAL = 'PRINCIPAL'
 TEACHER_CATEGORY_AUXILIAR = 'AUXILIAR'
 TEACHER_CATEGORY_AUDITOR = 'AUDITOR'
@@ -46,16 +60,33 @@ TEACHER_CATEGORY_LABELS = {
     TEACHER_CATEGORY_AUDITOR: 'Docente auditor',
 }
 
-# Los PRINCIPALES ocupan solo los 3 roles obligatorios de la terna.
-PRINCIPAL_JURY_ROLES = (
-    JURY_ROLE_PRESIDENTE,
-    JURY_ROLE_SECRETARIO,
-    JURY_ROLE_VOCAL,
+# Líneas Académicas Oficiales SGC - Unidad de Posgrado UNHEVAL
+ACADEMIC_LINE_M2_1 = 'M2.1'  # Maestrías y Doctorados
+ACADEMIC_LINE_M2_2 = 'M2.2'  # Segunda Especialidad Profesional
+ACADEMIC_LINES = (ACADEMIC_LINE_M2_1, ACADEMIC_LINE_M2_2)
+
+# Tipos de Programa de Posgrado
+PROGRAM_TYPE_MAESTRIA = 'MAESTRIA'
+PROGRAM_TYPE_DOCTORADO = 'DOCTORADO'
+PROGRAM_TYPE_SEGUNDA_ESPECIALIDAD = 'SEGUNDA_ESPECIALIDAD'
+PROGRAM_TYPES = (
+    PROGRAM_TYPE_MAESTRIA,
+    PROGRAM_TYPE_DOCTORADO,
+    PROGRAM_TYPE_SEGUNDA_ESPECIALIDAD,
 )
 
-# Rol de terna que corresponde a cada categoria elegible al azar.
+# Conteo normativo de jurados de Posgrado (3 titulares + 1 auxiliar + 1 auditor = 5)
+THESIS_TITULAR_JURIES_COUNT = 3
+THESIS_ACCESITARIOS_COUNT = 1  # No cuenta en la terna evaluadora; se activa por resolución
+THESIS_TOTAL_JURIES_COUNT = 5
+THESIS_MIN_JURIES = 5
+
+# Roles legados mantenidos exclusivamente para compatibilidad transicional
+JURY_ROLE_ASESOR = 'ASESOR'
+JURY_ROLE_AUDITOR = 'AUDITOR'
+# Los complementos se eligen por categoría docente (1 auxiliar + 1 auditor).
 CATEGORY_EXTRA_ROLE = {
-    TEACHER_CATEGORY_AUXILIAR: JURY_ROLE_ASESOR,
+    TEACHER_CATEGORY_AUXILIAR: JURY_ROLE_AUXILIAR,
     TEACHER_CATEGORY_AUDITOR: JURY_ROLE_AUDITOR,
 }
 
@@ -80,13 +111,18 @@ STAGE_DEADLINE_DAYS = {
     EVAL_STAGE_SUSTENTACION: 15,
 }
 
-# Reglas de Negocio UNHEVAL
-# Cantidad de docentes PRINCIPALES que revisan cada tesis (regla del usuario).
-THESIS_PRINCIPALS_COUNT = 7
-# Complementos elegidos al azar por terna (1 auxiliar + 1 auditor).
+# Reglas de Negocio UNHEVAL - Unidad de Posgrado (SGC M2.1 y M2.2)
+# Conformación de terna: 3 titulares + 1 auxiliar + 1 auditor = 5 especialistas.
+# (Eliminada regla obsoleta de pregrado de 7 principales + 2 aleatorios)
+THESIS_PRINCIPALS_COUNT = 3
 THESIS_RANDOM_COMPLEMENTS = 2
-# Total minimo de la terna: 3 principales + 1 auxiliar + 1 auditor.
 THESIS_MIN_JURIES = 5
+
+# PENDIENTE DE VALIDACIÓN INSTITUCIONAL (Fase 0):
+# El valor 14/20 no aparece en ninguna ficha SGC versionada. Se conserva como
+# referencia, pero su aplicación está DESACTIVADA hasta validación oficial.
+DEFENSE_MIN_SCORE = 14.0
+ENFORCE_DEFENSE_MIN_SCORE = False
 
 WORKING_DAYS_DEADLINE = 15  # 15 días hábiles para revisión de jurados
 WARNING_DAYS_URGENT = 2     # Semáforo rojo a falta de 2 días

@@ -11,7 +11,6 @@ include __DIR__ . '/sidebar.php';
         <div class="max-w-7xl mx-auto space-y-6">
             <section class="card card-pad space-y-4">
                 <h1 class="page-title"><?php echo htmlspecialchars($page_title); ?></h1>
-                <p class="page-subtitle">Seleccione una tesis asignada para continuar.</p>
                 <p id="jurySelectionStatus" role="status">Cargando tesis asignadas…</p>
                 <form id="jurySelectionForm" action="<?php echo htmlspecialchars($jury_target); ?>" method="get" hidden>
                     <label class="label" for="juryThesisSelect">Tesis asignada</label>

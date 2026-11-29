@@ -54,7 +54,9 @@ async function runPrediction() {
     const areaId    = parseInt(document.getElementById('area')?.value    ?? 1);
 
     const btn = document.querySelector('[onclick="runPrediction()"]');
-    if (btn) { btn.disabled = true; btn.textContent = '⏳ Calculando...'; }
+    const btnLabel = btn?.querySelector('[data-ia-label]');
+    if (btn) btn.disabled = true;
+    if (btnLabel) btnLabel.textContent = 'Calculando…';
 
     try {
         const result = await api.post('/ai/predict', {
@@ -71,7 +73,8 @@ async function runPrediction() {
         document.getElementById('predScore').textContent = 'Error';
         document.getElementById('predLabel').textContent = 'No se pudo conectar con el modelo.';
     } finally {
-        if (btn) { btn.disabled = false; btn.innerHTML = '🔮 Ejecutar Predicción'; }
+        if (btn) btn.disabled = false;
+        if (btnLabel) btnLabel.textContent = 'Ejecutar predicción';
     }
 }
 
@@ -107,10 +110,12 @@ function renderPredictionResult(result) {
 
 async function analyzeKeywords() {
     const text = document.getElementById('nlpTextInput')?.value?.trim();
-    if (!text) { alert('⚠️ Ingrese el texto de la tesis para analizar.'); return; }
+    if (!text) { alert('Ingrese el texto de la tesis para analizar.'); return; }
 
     const btn = document.querySelector('[onclick="analyzeKeywords()"]');
-    if (btn) { btn.disabled = true; btn.textContent = '⏳ Analizando...'; }
+    const btnLabel = btn?.querySelector('[data-ia-label]');
+    if (btn) btn.disabled = true;
+    if (btnLabel) btnLabel.textContent = 'Analizando…';
 
     try {
         const result = await api.post('/ai/nlp/keywords', { text, top_n: 12 });
@@ -124,7 +129,8 @@ async function analyzeKeywords() {
         const container = document.getElementById('wordCloudContainer');
         if (container) container.innerHTML = `<p style="color:var(--color-danger);">No se pudo analizar el texto: ${iEscape(e.message)}</p>`;
     } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '🔍 Extraer Palabras Clave'; }
+        if (btn) btn.disabled = false;
+        if (btnLabel) btnLabel.textContent = 'Extraer palabras clave';
     }
 }
 
@@ -132,10 +138,12 @@ async function analyzeSimilarity() {
     const t1 = document.getElementById('simText1')?.value?.trim();
     const t2 = document.getElementById('simText2')?.value?.trim();
 
-    if (!t1 || !t2) { alert('⚠️ Ingrese ambos textos para calcular la similitud.'); return; }
+    if (!t1 || !t2) { alert('Ingrese ambos textos para calcular la similitud.'); return; }
 
     const btn = document.querySelector('[onclick="analyzeSimilarity()"]');
-    if (btn) { btn.disabled = true; btn.textContent = '⏳ Calculando...'; }
+    const btnLabel = btn?.querySelector('[data-ia-label]');
+    if (btn) btn.disabled = true;
+    if (btnLabel) btnLabel.textContent = 'Calculando…';
 
     try {
         const result = await api.post('/ai/nlp/similarity', { text1: t1, text2: t2 });
@@ -145,11 +153,12 @@ async function analyzeSimilarity() {
         console.error('[IA] Error en similitud:', e);
         const el = document.getElementById('simResult');
         if (el) {
-            el.innerHTML = `<p style="color:var(--color-danger);text-align:center;padding:var(--space-4);">No se pudo calcular la similitud: ${iEscape(e.message)}</p>`;
-            el.style.display = 'block';
+            el.innerHTML = `<p class="text-xs text-red-600 text-center">No se pudo calcular la similitud: ${iEscape(e.message)}</p>`;
+            el.classList.remove('hidden');
         }
     } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '📐 Calcular Similitud'; }
+        if (btn) btn.disabled = false;
+        if (btnLabel) btnLabel.textContent = 'Calcular similitud';
     }
 }
 
@@ -183,20 +192,17 @@ function renderSimilarityResult(pct, label) {
     const el = document.getElementById('simResult');
     if (!el) return;
 
-    const colors = { 'Alta': 'var(--color-danger)', 'Media': 'var(--color-warning)', 'Baja': 'var(--color-success)' };
-    const color  = colors[label] || 'var(--color-primary)';
-    const icons  = { 'Alta': '🔴', 'Media': '🟡', 'Baja': '🟢' };
+    const tones = { 'Alta': 'badge-danger', 'Media': 'badge-warning', 'Baja': 'badge-success' };
+    const tone = tones[label] || 'badge-primary';
 
     el.innerHTML = `
-        <div style="text-align:center; padding:var(--space-4);">
-            <div style="font-size:3rem; font-weight:bold; color:${color};">${icons[label] || ''} ${pct.toFixed(1)}%</div>
-            <p style="font-size:1.1rem; font-weight:600; color:${color}; margin-top:var(--space-2);">Similitud ${label}</p>
-            <p style="color:var(--color-text-muted); font-size:0.82rem; margin-top:var(--space-2);">Algoritmo: Similitud de Jaccard sobre tokens de 3+ caracteres</p>
-            <div style="background:var(--color-surface-hover); border-radius:8px; height:12px; margin-top:var(--space-3); overflow:hidden;">
-                <div style="width:${Math.min(pct, 100)}%; height:100%; background:${color}; border-radius:8px; transition:width 0.8s ease;"></div>
-            </div>
+        <div class="space-y-3 text-center">
+            <div class="text-3xl font-black text-slate-900">${pct.toFixed(1)}%</div>
+            <div><span class="badge ${tone}">Similitud ${iEscape(label)}</span></div>
+            <div class="progress h-2"><span style="width:${Math.min(pct, 100)}%"></span></div>
+            <p class="text-[11px] text-slate-500">Jaccard sobre tokens de 3+ caracteres</p>
         </div>`;
-    el.style.display = 'block';
+    el.classList.remove('hidden');
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -21,10 +21,6 @@ include '../includes/sidebar.php';
                     <div class="min-w-0">
                         <p class="eyebrow">Mesa de partes virtual</p>
                         <h1 class="page-title">Solicitud de ingreso de expediente</h1>
-                        <p class="page-subtitle">
-                            Envía tu solicitud formal para que <strong>Secretaría Académica</strong>
-                            valide tus requisitos y registre oficialmente tu tesis.
-                        </p>
                     </div>
                 </div>
             </div>
@@ -91,10 +87,6 @@ include '../includes/sidebar.php';
                                        readonly placeholder="Se completa automáticamente">
                             </div>
                         </div>
-                        <p class="text-xs text-slate-500">
-                            El segundo tesista debe estar registrado en el sistema. Sus datos se
-                            vincularán a este expediente como coautor, sin mezclarse con los suyos.
-                        </p>
                     </div>
 
                     <div class="field">
@@ -106,10 +98,6 @@ include '../includes/sidebar.php';
                     <!-- Adjuntos administrativos; el PDF de tesis se presenta después de la revisión. -->
                     <div class="stack">
                         <span class="label">Documentos obligatorios *</span>
-                        <p class="text-xs text-slate-500 -mt-2">
-                            Adjunte los cuatro documentos. Carta, boleta y FUT en PDF, DOC o DOCX;
-                            el PDF de la tesis solo en PDF · Máx 20 MB c/u.
-                        </p>
 
                         <div class="field">
                             <span class="label text-xs">Carta de aceptación del asesor *</span>
@@ -165,21 +153,7 @@ include '../includes/sidebar.php';
                             <div id="tesisFileName" class="alert alert-success hidden" style="margin-top:.5rem">
                                 <i data-lucide="check-circle-2" class="w-4 h-4"></i><span id="tesisFileNameText"></span>
                             </div>
-                            <p class="text-xs text-slate-500">
-                                Secretaría validará este documento y lo adjuntará oficialmente al
-                                expediente antes de designar la terna de jurados.
-                            </p>
                         </div>
-                    </div>
-
-                    <div class="alert alert-info">
-                        <i data-lucide="info" class="w-5 h-5"></i>
-                        <p>
-                            <strong>Nota normativa:</strong> la solicitud se envía con la carta de aceptación,
-                            la boleta de pago, el FUT y el PDF del proyecto de tesis. Secretaría Académica
-                            revisará los requisitos, registrará oficialmente el expediente y procederá con
-                            la designación del docente asesor y la asignación de la terna de jurados.
-                        </p>
                     </div>
 
                     <button type="submit" id="submitRequestBtn" class="btn btn-primary btn-block">

@@ -31,9 +31,11 @@ class Thesis(db.Model):
     formal_review_at = db.Column(db.DateTime, nullable=True)
     # Código Único de Trámite (CUT)
     cut_code = db.Column(db.String(50), nullable=True)
-    # Programa de posgrado: 'Maestría en Psicología' o 'Doctorado en Psicología'
-    program_type = db.Column(db.String(100), default='Maestría en Psicología')
-    # Línea de investigación en Psicología (Facultad de Psicología - Posgrado)
+    # Línea Académica Oficial SGC: 'M2.1' (Maestrías y Doctorados) o 'M2.2' (Segunda Especialidad)
+    academic_line = db.Column(db.String(10), default='M2.1', nullable=True)
+    # Programa de posgrado (ej: 'Maestría en Psicología', 'Segunda Especialidad en Psicología Clínica')
+    program_type = db.Column(db.String(150), default='Maestría en Psicología')
+    # Línea de investigación de Posgrado
     research_line = db.Column(db.String(150), default='Psicología Clínica y de la Salud')
     # Control antiplagio (Turnitin)
     turnitin_percentage = db.Column(db.Float, nullable=True)
@@ -62,6 +64,23 @@ class Thesis(db.Model):
     juries = db.relationship('Jury', backref='thesis', lazy=True)
     advisor = db.relationship('Teacher', foreign_keys=[advisor_teacher_id],
                               backref=db.backref('advised_theses', lazy=True))
+
+    def get_academic_line(self) -> str:
+        """Devuelve la línea académica oficial ('M2.1' o 'M2.2')."""
+        if self.academic_line in ('M2.1', 'M2.2'):
+            return self.academic_line
+        from backend.utils import academic_config
+        return academic_config.normalize_program(self.program_type)
+
+    def get_deliverable_name(self, stage_key: str) -> str:
+        """Devuelve la denominación oficial del entregable según la línea."""
+        from backend.utils import academic_config
+        return academic_config.deliverable_name(self.get_academic_line(), stage_key)
+
+    def get_award_name(self) -> str:
+        """Devuelve la denominación del grado o título a otorgar."""
+        from backend.utils import academic_config
+        return academic_config.result_label(self.program_type)
 
     def __repr__(self):
         return f"<Thesis {self.title}>"

@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $page_title  = "Panel de Secretaría";
 $module_name = "Gestión Administrativa y Secretaría";
 
@@ -17,14 +17,12 @@ include '../includes/sidebar.php';
                 <div class="min-w-0">
                     <p class="eyebrow">Mesa de partes</p>
                     <h1 class="page-title">Flujo de revisiones</h1>
-                    <p class="page-subtitle">
-                        Monitoreo y administración de solicitudes y expedientes en trámite.
-                    </p>
                 </div>
                 <span class="badge badge-primary shrink-0">
                     <span class="status-dot"></span> Mesa de partes activa
                 </span>
             </div>
+
 
             <!-- Indicadores -->
             <div class="grid grid-3">
@@ -68,20 +66,11 @@ include '../includes/sidebar.php';
                                 <i data-lucide="zap" width="17" height="17" style="color:var(--c-primary)"></i>
                                 Gestión inmediata
                             </div>
-                            <p class="page-subtitle">Tareas normativas prioritarias.</p>
                         </div>
                     </div>
 
                     <div class="card-body stack-sm">
-                        <a href="subir-tesis.php" class="btn btn-primary btn-block" style="justify-content:space-between">
-                            <span class="row gap-2">
-                                <i data-lucide="upload-cloud" width="16" height="16"></i>
-                                <span>Subir tesis oficial</span>
-                            </span>
-                            <i data-lucide="chevron-right" width="16" height="16"></i>
-                        </a>
-
-                        <a href="asignacion-jurado.php" class="btn btn-outline btn-block" style="justify-content:space-between">
+                        <a href="asignacion-jurado.php" class="btn btn-primary btn-block" style="justify-content:space-between">
                             <span class="row gap-2">
                                 <i data-lucide="scale" width="16" height="16"></i>
                                 <span>Asignar jurados</span>
@@ -97,10 +86,14 @@ include '../includes/sidebar.php';
                             <i data-lucide="chevron-right" width="16" height="16"></i>
                         </a>
 
-                        <div class="alert alert-info" style="margin-top:.5rem">
-                            <i data-lucide="shield-check" width="16" height="16"></i>
-                            <p>Tesis validadas conforme a la normativa UNHEVAL.</p>
-                        </div>
+                        <a href="flujo-etapas.php" class="btn btn-outline btn-block" style="justify-content:space-between">
+                            <span class="row gap-2">
+                                <i data-lucide="git-branch" width="16" height="16"></i>
+                                <span>Control de etapas</span>
+                            </span>
+                            <i data-lucide="chevron-right" width="16" height="16"></i>
+                        </a>
+
                     </div>
                 </section>
 

@@ -9,14 +9,16 @@ document.addEventListener('DOMContentLoaded', () => {
     // Orden de las tarjetas (compatible con el HTML actual).
     const tipos = ['expedientes', 'estadisticas', 'plazos', 'auditoria'];
 
-    document.querySelectorAll('.card button').forEach((btn, index) => {
+    document.querySelectorAll('.card button[data-report]').forEach((btn, index) => {
         btn.addEventListener('click', async () => {
             const tipo = btn.dataset.report || tipos[index];
             if (!tipo) return;
 
-            const original = btn.textContent;
+            const label = btn.querySelector('[data-report-label]');
+            const original = label ? label.textContent : btn.textContent;
             btn.disabled = true;
-            btn.textContent = 'Generando PDF…';
+            if (label) label.textContent = 'Generando…';
+            else btn.textContent = 'Generando PDF…';
 
             try {
                 const blob = await window.api.getBlob(`/reports/pdf/${encodeURIComponent(tipo)}`);
@@ -38,7 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             } finally {
                 btn.disabled = false;
-                btn.textContent = original || 'Generar PDF';
+                if (label) label.textContent = original || 'Generar PDF';
+                else btn.textContent = original || 'Generar PDF';
             }
         });
     });

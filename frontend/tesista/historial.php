@@ -17,10 +17,6 @@ include '../includes/sidebar.php';
                 <div class="min-w-0">
                     <p class="eyebrow">Trazabilidad del tesista</p>
                     <h1 class="page-title">Historial de solicitudes y revisiones</h1>
-                    <p class="page-subtitle">
-                        Consulte todas las solicitudes que envió, el PDF adjunto,
-                        el estado de cada revisión de los jurados y sus observaciones.
-                    </p>
                 </div>
                 <div class="row gap-2 shrink-0">
                     <button type="button" id="historyRefreshBtn" class="btn btn-outline btn-sm">

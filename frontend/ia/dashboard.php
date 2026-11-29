@@ -1,53 +1,77 @@
-<?php 
-$page_title = "Módulo IA";
-$module_name = "Inteligencia Artificial y Machine Learning";
+<?php
+/**
+ * Centro de IA — UNHEVAL
+ * Sólo las tres herramientas con endpoint real. Se retiraron las tarjetas
+ * "fantasma" (Deep Learning, Visión, Visualización) que no tenían acción.
+ */
+$page_title  = 'Centro de Inteligencia Artificial';
+$module_name = 'Inteligencia Artificial';
 
-include '../includes/header.php'; 
+include '../includes/header.php';
+include '../includes/sidebar.php';
 ?>
 
-<?php include '../includes/navbar.php'; ?>
-            <div class="content-wrapper">
-                <h1 style="margin-bottom:var(--space-2);">Centro de Inteligencia Artificial</h1>
-                <p style="color:var(--color-text-muted); margin-bottom:var(--space-6);">Herramientas de análisis avanzado para gestión de tesis. Powered by Pandas, Scikit-learn, TensorFlow & PyTorch.</p>
+<div class="lg:pl-64 flex h-screen flex-col pt-16 overflow-hidden">
+    <?php include '../includes/navbar.php'; ?>
 
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:var(--space-6);">
-                    <div class="ia-card" onclick="window.location.href='analisis-tesis.php'">
-                        <div class="ia-icon">📊</div>
-                        <h3 style="margin-bottom:var(--space-2);">Análisis de Texto (NLP)</h3>
-                        <p style="color:var(--color-text-muted); font-size:0.9rem;">Procesamiento de lenguaje natural sobre los títulos y contenidos de las tesis. Extracción de temas clave y similitud textual.</p>
-                        <p style="color:var(--color-accent); font-size:0.85rem; margin-top:var(--space-3);">NLTK · Scikit-learn · TF-IDF</p>
-                    </div>
-                    <div class="ia-card" onclick="window.location.href='predicciones.php'">
-                        <div class="ia-icon">🔮</div>
-                        <h3 style="margin-bottom:var(--space-2);">Predicción de Aprobación</h3>
-                        <p style="color:var(--color-text-muted); font-size:0.9rem;">Modelo de Machine Learning que estima la probabilidad de aprobación basado en patrones históricos de evaluaciones.</p>
-                        <p style="color:var(--color-accent); font-size:0.85rem; margin-top:var(--space-3);">Árboles de Decisión · Random Forest · SVM</p>
-                    </div>
-                    <div class="ia-card" onclick="window.location.href='estadisticas.php'">
-                        <div class="ia-icon">📈</div>
-                        <h3 style="margin-bottom:var(--space-2);">Estadísticas y Clustering</h3>
-                        <p style="color:var(--color-text-muted); font-size:0.9rem;">Agrupación de expedientes por características. Análisis descriptivo e inferencial de los datos académicos.</p>
-                        <p style="color:var(--color-accent); font-size:0.85rem; margin-top:var(--space-3);">Pandas · NumPy · K-Means · SciPy</p>
-                    </div>
-                    <div class="ia-card">
-                        <div class="ia-icon">🧠</div>
-                        <h3 style="margin-bottom:var(--space-2);">Deep Learning (Experimental)</h3>
-                        <p style="color:var(--color-text-muted); font-size:0.9rem;">Redes neuronales para clasificación avanzada de documentos y detección de patrones complejos.</p>
-                        <p style="color:var(--color-accent); font-size:0.85rem; margin-top:var(--space-3);">TensorFlow · PyTorch · Keras</p>
-                    </div>
-                    <div class="ia-card">
-                        <div class="ia-icon">👁️</div>
-                        <h3 style="margin-bottom:var(--space-2);">Visión Computacional</h3>
-                        <p style="color:var(--color-text-muted); font-size:0.9rem;">Análisis visual de documentos PDF: detección de estructura, validación de formato y extracción de tablas.</p>
-                        <p style="color:var(--color-accent); font-size:0.85rem; margin-top:var(--space-3);">OpenCV · Pillow · Tesseract OCR</p>
-                    </div>
-                    <div class="ia-card">
-                        <div class="ia-icon">📉</div>
-                        <h3 style="margin-bottom:var(--space-2);">Visualización de Datos</h3>
-                        <p style="color:var(--color-text-muted); font-size:0.9rem;">Gráficos interactivos y reportes visuales generados automáticamente por el motor de análisis de datos.</p>
-                        <p style="color:var(--color-accent); font-size:0.85rem; margin-top:var(--space-3);">Matplotlib · Seaborn · Chart.js</p>
-                    </div>
+    <main class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8">
+        <div class="max-w-7xl mx-auto space-y-6 animate-fade-in">
+            <div class="page-hero">
+                <div class="min-w-0">
+                    <p class="eyebrow">Apoyo analítico · no sustituye el dictamen</p>
+                    <h1 class="page-title">Centro de Inteligencia Artificial</h1>
                 </div>
+                <?php if (($_SESSION['userSession']['role'] ?? '') === 'ADMINISTRADOR'): ?>
+                    <a href="../administrador/asistente-ia.php" class="btn btn-outline shrink-0">
+                        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                        <span>Configurar asistente</span>
+                    </a>
+                <?php endif; ?>
             </div>
-        
+
+            <section class="card-grid" aria-label="Herramientas de IA">
+                <a href="analisis-tesis.php" class="card card-pad space-y-4 block hover:border-[#bbf7d0] transition-colors">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-lg bg-[#f0fdf4] border border-[#bbf7d0] flex items-center justify-center shrink-0">
+                            <i data-lucide="scan-text" class="w-4 h-4 text-[#14532d]"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <h3 class="text-sm font-bold text-slate-900">Análisis de texto</h3>
+                            <p class="text-[11px] text-slate-500">Palabras clave y similitud</p>
+                        </div>
+                    </div>
+                    <p class="text-[10px] font-semibold text-[#15803d]">NLTK · TF-IDF · Jaccard</p>
+                </a>
+
+                <a href="predicciones.php" class="card card-pad space-y-4 block hover:border-[#bbf7d0] transition-colors">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-lg bg-[#f0fdf4] border border-[#bbf7d0] flex items-center justify-center shrink-0">
+                            <i data-lucide="trending-up" class="w-4 h-4 text-[#14532d]"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <h3 class="text-sm font-bold text-slate-900">Predicción de aprobación</h3>
+                            <p class="text-[11px] text-slate-500">Estimación orientativa</p>
+                        </div>
+                    </div>
+                    <p class="text-[10px] font-semibold text-[#15803d]">Random Forest</p>
+                </a>
+
+                <a href="estadisticas.php" class="card card-pad space-y-4 block hover:border-[#bbf7d0] transition-colors">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-lg bg-[#f0fdf4] border border-[#bbf7d0] flex items-center justify-center shrink-0">
+                            <i data-lucide="chart-no-axes-column" class="w-4 h-4 text-[#14532d]"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <h3 class="text-sm font-bold text-slate-900">Estadísticas</h3>
+                            <p class="text-[11px] text-slate-500">Indicadores y agrupamientos</p>
+                        </div>
+                    </div>
+                    <p class="text-[10px] font-semibold text-[#15803d]">Pandas · K-Means</p>
+                </a>
+            </section>
+
+        </div>
+    </main>
+</div>
+
 <?php include '../includes/footer.php'; ?>

@@ -18,7 +18,6 @@ include '../includes/sidebar.php';
                     <div class="min-w-0">
                         <p class="eyebrow">Trazabilidad</p>
                         <h1 class="page-title">Progreso de tu tesis</h1>
-                        <p class="page-subtitle" id="expedienteCodeTitle">Cargando expediente…</p>
                     </div>
                     <span id="expedienteStatusBadge" class="badge badge-warning shrink-0">
                         <span class="status-dot"></span> Cargando…

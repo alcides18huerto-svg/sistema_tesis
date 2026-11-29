@@ -16,10 +16,6 @@ include '../includes/sidebar.php';
                 <div class="min-w-0">
                     <p class="eyebrow">Parámetros normativos</p>
                     <h1 class="page-title">Feriados y días no laborables</h1>
-                    <p class="page-subtitle">
-                        Estas fechas se descuentan del cálculo de los <strong>15 días hábiles</strong>
-                        de revisión y subsanación. Se excluyen además sábados y domingos.
-                    </p>
                 </div>
                 <span class="badge badge-success shrink-0">
                     <span class="status-dot"></span> Motor activo
@@ -75,10 +71,6 @@ include '../includes/sidebar.php';
                                 <span>Agregar al calendario</span>
                             </button>
                         </form>
-                        <div class="alert alert-info">
-                            <i data-lucide="info" width="16" height="16"></i>
-                            <p>El cambio surge efecto inmediato en todos los plazos pendientes.</p>
-                        </div>
                     </div>
                 </section>
 

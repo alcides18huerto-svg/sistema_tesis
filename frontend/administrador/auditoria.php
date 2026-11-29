@@ -16,9 +16,6 @@ include '../includes/sidebar.php';
                 <div class="min-w-0">
                     <p class="eyebrow">Trazabilidad</p>
                     <h1 class="page-title">Registro de auditoría</h1>
-                    <p class="page-subtitle">
-                        Historial completo de acciones realizadas en el sistema.
-                    </p>
                 </div>
                 <button type="button" id="auditFilterBtn" class="btn btn-outline shrink-0">
                     <i data-lucide="filter" width="16" height="16"></i>

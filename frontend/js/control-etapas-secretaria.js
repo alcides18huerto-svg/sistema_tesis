@@ -74,7 +74,7 @@
             <td>${deadlineBadge(cur)}</td>
             <td class="col-actions is-wrap">
                 <button type="button" class="btn btn-outline btn-sm" onclick="cesVerFlujo('${encodeURIComponent(t.id)}')">
-                    <i data-lucide="git-branch" width="14" height="14"></i><span>Ver flujo</span>
+                    <i data-lucide="file-search" width="14" height="14"></i><span>Ver detalle</span>
                 </button>
             </td>
         </tr>`;
@@ -143,12 +143,9 @@
         document.getElementById('cesStatusFilter')?.addEventListener('change', applyFilters);
     }
 
+    // El detalle individual se abre en ver-expediente.php (única vista de flujo).
     window.cesVerFlujo = function (id) {
-        const sel = document.getElementById('thesisSelect');
-        if (!sel) return;
-        sel.value = String(decodeURIComponent(id));
-        sel.dispatchEvent(new Event('change'));
-        document.getElementById('stageFlowRoot')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.location.href = `ver-expediente.php?id=${encodeURIComponent(decodeURIComponent(id))}`;
     };
 
     window.ControlEtapasSecretaria = {

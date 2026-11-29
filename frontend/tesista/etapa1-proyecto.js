@@ -103,8 +103,9 @@ const Etapa1Proyecto = (() => {
     function applyTabs() {
         if (!window.EtapaTabs) return;
         window.EtapaTabs.mount('e1Tabs', {
-            docs: ['e1GuiaSection', 'e1ActionPanel', 'e1ChecklistSection', 'e1DocsSection'],
-            seg: ['seguimientoEtapas', 'e1StepsSection', 'e1Timeline', 'etapaMessages'],
+            docs: ['e1ActionPanel', 'e1Meta', 'e1ChecklistSection', 'e1DocsSection'],
+            // Un solo bloque de seguimiento (sin pasos ni trazabilidad duplicados).
+            seg: ['seguimientoEtapas'],
             sub: ['e1ObsSection'],
             res: ['e1ResSection'],
         });
@@ -317,7 +318,6 @@ const Etapa1Proyecto = (() => {
         const session = UI.session() || {};
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Sus datos se toman de la sesión activa. Verifique que sean correctos.</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <p class="text-[10px] uppercase font-bold text-slate-400 mb-1">Nombres y apellidos</p>
@@ -339,7 +339,6 @@ const Etapa1Proyecto = (() => {
         const isGroup = thesis && thesis.modality === 'GRUPAL';
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Indique si el proyecto es individual o grupal (dos tesistas).</p>
             <div class="grid sm:grid-cols-2 gap-3 mb-4">
                 <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-300 cursor-pointer hover:bg-[#f0fdf4] has-[:checked]:border-[#15803d] has-[:checked]:bg-[#f0fdf4]">
                     <input type="radio" name="e1Modality" value="INDIVIDUAL" class="mt-1" ${!isGroup ? 'checked' : ''}>
@@ -383,7 +382,6 @@ const Etapa1Proyecto = (() => {
     function renderStep4Form() {
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Ingrese el título propuesto de su investigación de tesis.</p>
             <div class="field">
                 <label for="e1s4Title" class="label">Título propuesto *</label>
                 <input type="text" id="e1s4Title" class="input" value="${esc(thesis ? thesis.title : '')}" placeholder="Ej: Incidencia del estrés académico en estudiantes de psicología">
@@ -410,7 +408,6 @@ const Etapa1Proyecto = (() => {
 
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Seleccione el docente asesor propuesto para su proyecto.</p>
             <div class="field">
                 <label for="e1s5Advisor" class="label">Docente asesor *</label>
                 <select id="e1s5Advisor" class="select">
@@ -432,7 +429,6 @@ const Etapa1Proyecto = (() => {
         const doc = findDoc('CARTA_APROBACION');
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Adjunte la carta de aceptación firmada por el docente asesor.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-[#14532d]"></i></div>
@@ -468,7 +464,6 @@ const Etapa1Proyecto = (() => {
     function renderStep8Query() {
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Estado actual de su expediente en el trámite de designación de asesor.</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <p class="text-[10px] uppercase font-bold text-slate-400 mb-1">Estado del expediente</p>
@@ -495,17 +490,8 @@ const Etapa1Proyecto = (() => {
 
     function renderStep9Info() {
         return `
-        <div class="bg-amber-50 rounded-xl p-5 border border-amber-100">
-            <p class="text-sm text-amber-800 mb-4">
-                El asesor ha sido designado. Ya puede preparar el proyecto de tesis
-                bajo su asesoría antes de presentar el informe de conformidad y el
-                documento digital.
-            </p>
-            <ul class="list-disc list-inside text-sm text-slate-600 space-y-2">
-                <li>Desarrolle la propuesta de investigación con su asesor.</li>
-                <li>Obtenga el informe de conformidad firmado por el asesor.</li>
-                <li>Prepare el proyecto de tesis en formato digital (PDF o Word).</li>
-            </ul>
+        <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
+            <p class="text-sm font-semibold text-slate-800">Asesor designado</p>
         </div>`;
     }
 
@@ -513,7 +499,6 @@ const Etapa1Proyecto = (() => {
         const doc = findDoc('REPORTE_SIMILITUD');
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Adjunte el reporte de similitud del proyecto (antiplagio).</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-[#14532d]"></i></div>
@@ -530,7 +515,6 @@ const Etapa1Proyecto = (() => {
         const doc = findDoc('PROYECTO');
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Adjunte el proyecto de tesis en formato digital.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-text" class="w-5 h-5 text-[#14532d]"></i></div>
@@ -557,7 +541,6 @@ const Etapa1Proyecto = (() => {
 
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Envía el proyecto para revisión y designación del jurado.</p>
             <div class="space-y-3">
                 ${docsList.map(([type, label]) => `
                 <div class="flex items-center gap-2">
@@ -579,7 +562,6 @@ const Etapa1Proyecto = (() => {
         const juries = Array.isArray(thesis && thesis.juries) ? thesis.juries : [];
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Estado de evaluación del proyecto por el jurado.</p>
             <div class="space-y-3">
                 <div class="flex items-center justify-between">
                     <span class="text-xs text-slate-500">Jurados asignados</span>

@@ -1037,6 +1037,19 @@
         @apply ml-0.5;
     }
 
+    /* Numeración del procedimiento: el paso activo se resalta en verde. */
+    .tabs-nav .tab-btn:hover .tab-num {
+        background-color: #dcfce7;
+        color: #166534;
+    }
+
+    .tabs-nav .tab-btn[aria-selected="true"] .tab-num,
+    .tabs-nav .tab-btn.is-active .tab-num {
+        background-color: #14532d;
+        color: #fff;
+        box-shadow: 0 2px 8px rgba(20, 83, 45, 0.28);
+    }
+
     .tabs-nav .tab-btn > span:not(.badge) {
         @apply truncate max-w-[6rem] sm:max-w-none;
     }

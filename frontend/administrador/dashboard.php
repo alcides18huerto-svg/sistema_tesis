@@ -17,9 +17,6 @@ include '../includes/sidebar.php';
                 <div class="min-w-0">
                     <p class="eyebrow">Control del sistema</p>
                     <h1 class="page-title">Configuración y control</h1>
-                    <p class="page-subtitle">
-                        Estado general del sistema, usuarios registrados y trazabilidad de auditoría.
-                    </p>
                 </div>
                 <span class="badge badge-success shrink-0">
                     <span class="status-dot"></span> Sistema operativo
@@ -57,6 +54,42 @@ include '../includes/sidebar.php';
                 </div>
             </div>
 
+            <!-- Flujo de responsables: quién hace qué, en qué orden -->
+            <section class="card card-pad space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="section-title">
+                        <i data-lucide="route" class="w-4 h-4 text-[#14532d]"></i>
+                        Flujo de responsables
+                    </div>
+                    <span class="badge badge-neutral">Administración supervisa, no evalúa</span>
+                </div>
+                <ol class="flex flex-wrap items-center gap-2">
+                    <li class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-full bg-[#f0fdf4] border border-[#bbf7d0] flex items-center justify-center text-[11px] font-black text-[#166534]">1</span>
+                        <span class="text-xs font-bold text-slate-700">Tesista</span>
+                        <span class="text-[11px] text-slate-400 hidden sm:inline">registra y subsana</span>
+                    </li>
+                    <li><i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-300"></i></li>
+                    <li class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-full bg-[#f0fdf4] border border-[#bbf7d0] flex items-center justify-center text-[11px] font-black text-[#166534]">2</span>
+                        <span class="text-xs font-bold text-slate-700">Secretaría</span>
+                        <span class="text-[11px] text-slate-400 hidden sm:inline">valida y designa</span>
+                    </li>
+                    <li><i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-300"></i></li>
+                    <li class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-full bg-[#f0fdf4] border border-[#bbf7d0] flex items-center justify-center text-[11px] font-black text-[#166534]">3</span>
+                        <span class="text-xs font-bold text-slate-700">Jurado</span>
+                        <span class="text-[11px] text-slate-400 hidden sm:inline">dictamina</span>
+                    </li>
+                    <li><i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-300"></i></li>
+                    <li class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-full bg-[#f0fdf4] border border-[#bbf7d0] flex items-center justify-center text-[11px] font-black text-[#166534]">4</span>
+                        <span class="text-xs font-bold text-slate-700">Secretaría / Dirección</span>
+                        <span class="text-[11px] text-slate-400 hidden sm:inline">acta y grado</span>
+                    </li>
+                </ol>
+            </section>
+
             <!-- Accesos rápidos -->
             <div class="grid grid-2">
                 <a href="usuarios.php" class="card card-pad" style="display:block">
@@ -66,7 +99,6 @@ include '../includes/sidebar.php';
                         </div>
                         <div>
                             <p class="text-sm font-bold" style="color:var(--c-slate-900)">Gestión de usuarios</p>
-                            <span class="text-muted" style="font-size:.75rem">Crear, editar y desactivar cuentas</span>
                         </div>
                     </div>
                 </a>
@@ -78,7 +110,6 @@ include '../includes/sidebar.php';
                         </div>
                         <div>
                             <p class="text-sm font-bold" style="color:var(--c-slate-900)">Auditoría</p>
-                            <span class="text-muted" style="font-size:.75rem">Trazabilidad de acciones del sistema</span>
                         </div>
                     </div>
                 </a>
@@ -90,7 +121,6 @@ include '../includes/sidebar.php';
                         </div>
                         <div>
                             <p class="text-sm font-bold" style="color:var(--c-slate-900)">Supervisión global</p>
-                            <span class="text-muted" style="font-size:.75rem">Expedientes por etapa y alertas de plazo</span>
                         </div>
                     </div>
                 </a>
@@ -102,7 +132,6 @@ include '../includes/sidebar.php';
                         </div>
                         <div>
                             <p class="text-sm font-bold" style="color:var(--c-slate-900)">Feriados y plazos</p>
-                            <span class="text-muted" style="font-size:.75rem">Calendario de los 15 días hábiles</span>
                         </div>
                     </div>
                 </a>

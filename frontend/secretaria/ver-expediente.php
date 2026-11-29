@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $page_title  = "Ver Expediente";
 $module_name = "Detalle del Expediente";
 
@@ -21,9 +21,6 @@ include '../includes/sidebar.php';
                     <div class="min-w-0">
                         <p class="eyebrow">Detalle del expediente</p>
                         <h1 class="page-title" id="verExpTitle">Cargando expediente…</h1>
-                        <p class="page-subtitle" id="verExpSubtitle">
-                            Consulte los datos del expediente, sus jurados y los documentos enviados por etapa.
-                        </p>
                     </div>
                 </div>
                 <a href="expedientes.php" class="btn btn-outline shrink-0">
@@ -32,34 +29,43 @@ include '../includes/sidebar.php';
                 </a>
             </div>
 
-            <!-- Semáforo SLA de 15 días hábiles (renderizado por JS) -->
+
             <div id="verExpSlaBanner" class="ver-exp-sla" hidden></div>
 
-            <!-- Pestañas de gestión: Validación de Requisitos / Jurados / Estado del Flujo -->
-            <nav id="verExpTabs" class="ver-exp-tabs" role="tablist" aria-label="Gestión del expediente">
-                <button type="button" data-tab="expDetTab1" class="ver-exp-tab is-active" aria-selected="true">Validación de Requisitos</button>
-                <button type="button" data-tab="expDetTab2" class="ver-exp-tab" aria-selected="false">Jurados</button>
-                <button type="button" data-tab="expDetTab3" class="ver-exp-tab" aria-selected="false">Estado del Flujo</button>
+            <!-- Una sola barra de pestañas, en orden de procedimiento. UI.initTabs la cablea. -->
+            <nav id="verExpTabs" class="tabs-nav" data-tabs="auto" role="tablist" aria-label="Pasos del expediente">
+                <button type="button" class="tab-btn" role="tab" data-tab="expDetTab1" aria-controls="expDetTab1" aria-selected="true">
+                    <span class="tab-num w-5 h-5 rounded-full bg-[#f0fdf4] text-[#166534] text-[10px] font-black flex items-center justify-center shrink-0">1</span>
+                    <i data-lucide="list-checks" width="15" height="15"></i><span>Requisitos</span>
+                </button>
+                <button type="button" class="tab-btn" role="tab" data-tab="expDetTab2" aria-controls="expDetTab2" aria-selected="false">
+                    <span class="tab-num w-5 h-5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-black flex items-center justify-center shrink-0">2</span>
+                    <i data-lucide="users" width="15" height="15"></i><span>Jurado</span>
+                </button>
+                <button type="button" class="tab-btn" role="tab" data-tab="expDetTab3" aria-controls="expDetTab3" aria-selected="false">
+                    <span class="tab-num w-5 h-5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-black flex items-center justify-center shrink-0">3</span>
+                    <i data-lucide="activity" width="15" height="15"></i><span>Seguimiento</span>
+                </button>
             </nav>
 
-            <!-- Panel 1: Validación de Requisitos (renderizado por JS) -->
-            <section class="card card-pad ver-exp-tab-panel" id="expDetTab1"></section>
-            <!-- Panel 2: Asignación de Jurado (renderizado por JS) -->
-            <section class="card card-pad ver-exp-tab-panel hidden" id="expDetTab2"></section>
-            <!-- Panel 3: Estado del Flujo (renderizado por JS) -->
-            <section class="card card-pad ver-exp-tab-panel hidden" id="expDetTab3"></section>
+            <div id="expDetTab1" class="card card-pad" role="tabpanel" aria-label="Requisitos"></div>
+            <div id="expDetTab2" class="card card-pad" role="tabpanel" aria-label="Jurado" hidden></div>
+            <div id="expDetTab3" role="tabpanel" aria-label="Seguimiento" hidden>
+                <div id="subprocesosFlow"></div>
+                <div id="expDetFlowStatus"></div>
+            </div>
 
             <!-- Resumen del expediente -->
             <section class="panel">
                 <div class="card-header">
                     <div class="section-title">
                         <i data-lucide="file-text" width="17" height="17" style="color:var(--c-slate-500)"></i>
-                        Informaci?n del expediente
+                        Información del expediente
                     </div>
                 </div>
                 <div class="card-body stack" id="expedienteInfoBox">
                     <p class="text-muted text-center" style="padding:2rem">
-                        <span class="spinner"></span> Cargando informaci?n.
+                        <span class="spinner"></span> Cargando información.
                     </p>
                 </div>
             </section>
@@ -96,4 +102,5 @@ include '../includes/sidebar.php';
 <script src="../js/services/notificationService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
+<script src="../js/subprocesos-flow.js?v=<?php echo @filemtime(__DIR__ . '/../js/subprocesos-flow.js') ?: 1; ?>"></script>
 <script src="secretaria.js?v=<?php echo @filemtime(__DIR__ . '/secretaria.js') ?: 1; ?>"></script>

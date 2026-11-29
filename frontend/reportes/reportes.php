@@ -1,73 +1,104 @@
-<?php 
-$page_title = "Reportes";
-$module_name = "Generación de Reportes";
+<?php
+/**
+ * Reportes institucionales — UNHEVAL
+ * Mismo layout que el resto del sistema: sidebar + header + main.
+ * Los PDF se generan en el backend (/api/reports/pdf/<tipo>).
+ */
+$page_title  = 'Reportes institucionales';
+$module_name = 'Reportes';
 
-include '../includes/header.php'; 
+include '../includes/header.php';
+include '../includes/sidebar.php';
 ?>
 
-<?php include '../includes/navbar.php'; ?>
-            <div class="content-wrapper">
-                <h1 style="margin-bottom:var(--space-6);">Reportes Institucionales</h1>
+<div class="lg:pl-64 flex h-screen flex-col pt-16 overflow-hidden">
+    <?php include '../includes/navbar.php'; ?>
 
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:var(--space-6);">
-                    <div class="card" style="padding:var(--space-6);">
-                        <h3 style="margin-bottom:var(--space-2);">📋 Reporte de Expedientes</h3>
-                        <p style="color:var(--color-text-muted); font-size:0.85rem; margin-bottom:var(--space-4);">Listado general de todas las tesis con sus estados actuales, fechas y jurados asignados.</p>
-                        <div class="form-group">
-                            <label class="form-label">Rango de fechas</label>
-                            <div style="display:flex; gap:var(--space-2);"><input type="date" class="form-input"><input type="date" class="form-input"></div>
-                        </div>
-                        <button class="btn btn-primary" style="width:100%;" data-report="expedientes">Generar PDF</button>
-                    </div>
+    <main class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8">
+        <div class="max-w-7xl mx-auto space-y-6 animate-fade-in">
 
-                    <div class="card" style="padding:var(--space-6);">
-                        <h3 style="margin-bottom:var(--space-2);">📊 Reporte Estadístico</h3>
-                        <p style="color:var(--color-text-muted); font-size:0.85rem; margin-bottom:var(--space-4);">Métricas de aprobación, observación y rechazo por facultad y periodo académico.</p>
-                        <div class="form-group">
-                            <label class="form-label">Periodo</label>
-                            <select class="form-input">
-                                <option>2026-I</option><option>2025-II</option><option>2025-I</option>
-                            </select>
-                        </div>
-                        <button class="btn btn-primary" style="width:100%;" data-report="estadisticas">Generar PDF</button>
-                    </div>
-
-                    <div class="card" style="padding:var(--space-6);">
-                        <h3 style="margin-bottom:var(--space-2);">⏱️ Reporte de Plazos</h3>
-                        <p style="color:var(--color-text-muted); font-size:0.85rem; margin-bottom:var(--space-4);">Control de cumplimiento de los 15 días hábiles. Incluye expedientes vencidos y alertas.</p>
-                        <div class="form-group">
-                            <label class="form-label">Estado del plazo</label>
-                            <select class="form-input">
-                                <option>Todos</option><option>Vencidos</option><option>Próximos a vencer</option><option>Dentro de plazo</option>
-                            </select>
-                        </div>
-                        <button class="btn btn-primary" style="width:100%;" data-report="plazos">Generar PDF</button>
-                    </div>
-
-                    <div class="card" style="padding:var(--space-6);">
-                        <h3 style="margin-bottom:var(--space-2);">🛡️ Reporte de Auditoría</h3>
-                        <p style="color:var(--color-text-muted); font-size:0.85rem; margin-bottom:var(--space-4);">Registro completo de acciones realizadas en el sistema por usuario y periodo.</p>
-                        <div class="form-group">
-                            <label class="form-label">Usuario</label>
-                            <select class="form-input">
-                                <option>Todos los usuarios</option><option>Administradores</option><option>Secretaría</option>
-                            </select>
-                        </div>
-                        <button class="btn btn-primary" style="width:100%;" data-report="auditoria">Generar PDF</button>
-                    </div>
+            <div class="page-hero">
+                <div class="min-w-0">
+                    <p class="eyebrow">Dirección de Posgrado · Decanato</p>
+                    <h1 class="page-title">Reportes institucionales</h1>
                 </div>
+                <span class="badge badge-success shrink-0">
+                    <span class="status-dot"></span> Datos en vivo
+                </span>
             </div>
-        
+
+            <section class="card-grid" aria-label="Tipos de reporte">
+                <article class="card card-pad space-y-4">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-lg bg-[#f0fdf4] border border-[#bbf7d0] flex items-center justify-center shrink-0">
+                            <i data-lucide="folder-check" class="w-4 h-4 text-[#14532d]"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <h3 class="text-sm font-bold text-slate-900">Expedientes</h3>
+                            <p class="text-[11px] text-slate-500">Estado y etapa de cada tesis</p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-primary w-full" data-report="expedientes">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span data-report-label>Generar PDF</span>
+                    </button>
+                </article>
+
+                <article class="card card-pad space-y-4">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-lg bg-[#f0fdf4] border border-[#bbf7d0] flex items-center justify-center shrink-0">
+                            <i data-lucide="chart-no-axes-column" class="w-4 h-4 text-[#14532d]"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <h3 class="text-sm font-bold text-slate-900">Estadístico</h3>
+                            <p class="text-[11px] text-slate-500">Indicadores de gestión por etapa</p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-primary w-full" data-report="estadisticas">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span data-report-label>Generar PDF</span>
+                    </button>
+                </article>
+
+                <article class="card card-pad space-y-4">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+                            <i data-lucide="alarm-clock" class="w-4 h-4 text-amber-700"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <h3 class="text-sm font-bold text-slate-900">Plazos</h3>
+                            <p class="text-[11px] text-slate-500">Semáforo de 15 días hábiles</p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-primary w-full" data-report="plazos">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span data-report-label>Generar PDF</span>
+                    </button>
+                </article>
+
+                <article class="card card-pad space-y-4">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+                            <i data-lucide="shield-check" class="w-4 h-4 text-slate-600"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <h3 class="text-sm font-bold text-slate-900">Auditoría</h3>
+                            <p class="text-[11px] text-slate-500">Trazabilidad de acciones</p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-primary w-full" data-report="auditoria">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span data-report-label>Generar PDF</span>
+                    </button>
+                </article>
+            </section>
+
+        </div>
+    </main>
+</div>
+
 <?php include '../includes/footer.php'; ?>
 <script src="../js/config.js"></script>
 <script src="../js/api.js"></script>
-<script src="../js/services/documentService.js"></script>
-<script src="../js/services/stageService.js"></script>
-<script src="../js/services/thesisService.js"></script>
-<script src="../js/services/userService.js"></script>
-<script src="../js/services/juryService.js"></script>
-<script src="../js/services/reportService.js"></script>
-<script src="../js/services/notificationService.js"></script>
 <script src="../js/auth.js"></script>
 <script src="reportes.js"></script>
-

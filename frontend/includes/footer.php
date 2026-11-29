@@ -9,5 +9,6 @@
     <!-- Utilidades de interfaz compartidas -->
     <script src="<?php echo $asset_prefix; ?>js/ui.js?v=<?php echo @filemtime(__DIR__ . '/../js/ui.js') ?: time(); ?>"></script>
     <script src="<?php echo $asset_prefix; ?>js/notifications-panel.js?v=<?php echo @filemtime(__DIR__ . '/../js/notifications-panel.js') ?: time(); ?>"></script>
+    <!-- El orden de la interfaz se define en el HTML, no se reordena en runtime. -->
 </body>
 </html>

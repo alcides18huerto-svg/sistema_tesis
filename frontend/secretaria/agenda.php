@@ -17,16 +17,13 @@ include '../includes/sidebar.php';
                 <div class="min-w-0">
                     <p class="eyebrow">Calendario de grados</p>
                     <h1 class="page-title">Agenda de Sustentaciones</h1>
-                    <p class="page-subtitle">
-                        Sustentaciones programadas, ordenadas por fecha, con lugar o enlace.
-                        Desde aquí también se registra el acta final de cada grado.
-                    </p>
                 </div>
                 <button type="button" id="agendaProgramarBtn" class="btn btn-primary shrink-0">
                     <i data-lucide="calendar-plus" width="16" height="16"></i>
                     <span>Programar sustentación</span>
                 </button>
             </div>
+
 
             <!-- Controles: búsqueda + orden -->
             <div class="agenda-controls">

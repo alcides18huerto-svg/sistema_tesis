@@ -1,4 +1,4 @@
-﻿/**
+/**
  * etapa2-borrador.js — Etapa 2: Borrador de Tesis (Módulo Tesista).
  * Procedimiento de presentación del borrador, conformidad del asesor,
  * revisión del jurado, observaciones y dictamen de suficiencia.
@@ -108,8 +108,9 @@ const Etapa2Borrador = (() => {
     function applyTabs() {
         if (!window.EtapaTabs) return;
         window.EtapaTabs.mount('e2Tabs', {
-            docs: ['e2GuiaSection', 'e2ActionPanel', 'e2ChecklistSection', 'e2DocsSection'],
-            seg: ['seguimientoEtapas', 'e2StepsSection', 'e2Timeline', 'etapaMessages'],
+            docs: ['e2ActionPanel', 'e2Meta', 'e2ChecklistSection', 'e2DocsSection'],
+            // Un solo bloque de seguimiento (sin pasos ni trazabilidad duplicados).
+            seg: ['seguimientoEtapas'],
             sub: ['e2ObsSection'],
             res: ['e2DictamenSection'],
         });
@@ -333,23 +334,14 @@ const Etapa2Borrador = (() => {
 
     function renderStep1Info() {
         return `
-        <div class="bg-[#f0fdf4] rounded-xl p-5 border border-[#bbf7d0]">
-            <p class="text-sm text-[#166534] mb-4">
-                Su expediente se encuentra en la Etapa 2. Puede continuar con la
-                presentación del borrador de tesis.
-            </p>
-            <div class="space-y-2 text-sm text-slate-600">
-                <p><i data-lucide="check-circle" class="w-4 h-4 text-emerald-500 mr-2"></i> Proyecto de tesis aprobado por el jurado.</p>
-                <p><i data-lucide="check-circle" class="w-4 h-4 text-emerald-500 mr-2"></i> Resolución de aprobación registrada.</p>
-                <p><i data-lucide="check-circle" class="w-4 h-4 text-emerald-500 mr-2"></i> Asesor designado para esta etapa.</p>
-            </div>
+        <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
+            <p class="text-sm font-semibold text-slate-800">Etapa 2 · Borrador</p>
         </div>`;
     }
 
     function renderStep2Query() {
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Fecha y estado de aprobación del proyecto de tesis.</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <p class="text-[10px] uppercase font-bold text-slate-400 mb-1">Estado del proyecto</p>
@@ -373,29 +365,15 @@ const Etapa2Borrador = (() => {
 
     function renderStep3Info() {
         return `
-        <div class="bg-amber-50 rounded-xl p-5 border border-amber-100">
-            <p class="text-sm text-amber-800 mb-4">
-                Desarrolle su investigación junto con el docente asesor designado.
-            </p>
-            <ul class="list-disc list-inside text-sm text-slate-600 space-y-2">
-                <li>Defina la metodología y los instrumentos de recolección de datos.</li>
-                <li>Avance en los capítulos del borrador bajo la guía del asesor.</li>
-                <li>Coordine reuniones de seguimiento con el docente asesor.</li>
-            </ul>
+        <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
+            <p class="text-sm font-semibold text-slate-800">Desarrollo del borrador</p>
         </div>`;
     }
 
     function renderStep4Info() {
         return `
-        <div class="bg-amber-50 rounded-xl p-5 border border-amber-100">
-            <p class="text-sm text-amber-800 mb-4">Prepare el borrador completo de la tesis.</p>
-            <ul class="list-disc list-inside text-sm text-slate-600 space-y-2">
-                <li>Introducción y problemática.</li>
-                <li>Marco teórico y referencial.</li>
-                <li>Metodología de investigación.</li>
-                <li>Resultados y análisis.</li>
-                <li>Conclusiones y referencias bibliográficas.</li>
-            </ul>
+        <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
+            <p class="text-sm font-semibold text-slate-800">Borrador completo</p>
         </div>`;
     }
 
@@ -429,7 +407,6 @@ const Etapa2Borrador = (() => {
         const doc = findDoc('CONFORMIDAD_ASESOR');
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Adjunte el informe de conformidad del asesor (documento firmado por el docente asesor sobre el borrador).</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-[#14532d]"></i></div>
@@ -446,7 +423,6 @@ const Etapa2Borrador = (() => {
         const doc = findDoc('BORRADOR');
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Adjunte el borrador de tesis en formato digital.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-text" class="w-5 h-5 text-[#14532d]"></i></div>
@@ -463,7 +439,6 @@ const Etapa2Borrador = (() => {
         const doc = findDoc('BOLETA_PAGO');
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Adjunte el comprobante de pago correspondiente a esta etapa.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="receipt" class="w-5 h-5 text-[#14532d]"></i></div>
@@ -490,7 +465,6 @@ const Etapa2Borrador = (() => {
 
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Envía el expediente para revisión del jurado.</p>
             <div class="space-y-3">
                 ${docsList.map(([type, label]) => `
                 <div class="flex items-center gap-2">
@@ -512,7 +486,6 @@ const Etapa2Borrador = (() => {
         const juries = Array.isArray(thesis && thesis.juries) ? thesis.juries : [];
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Estado de evaluación del borrador por el jurado.</p>
             <div class="space-y-3">
                 <div class="flex items-center justify-between">
                     <span class="text-xs text-slate-500">Jurados asignados</span>
@@ -569,16 +542,8 @@ const Etapa2Borrador = (() => {
 
     function renderStep12Info() {
         return `
-        <div class="bg-amber-50 rounded-xl p-5 border border-amber-100">
-            <p class="text-sm text-amber-800 mb-4">
-                Realice las correcciones solicitadas por el jurado en el borrador.
-                El reglamento establece 15 días hábiles para subsanar las observaciones.
-            </p>
-            <ul class="list-disc list-inside text-sm text-slate-600 space-y-2">
-                <li>Revise cada observación categoría por categoría.</li>
-                <li>Corrija el contenido del borrador según los criterios del jurado.</li>
-                <li>Prepare el borrador corregido para re-enviarlo a revisión.</li>
-            </ul>
+        <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
+            <p class="text-sm font-semibold text-slate-800">Subsanación</p>
         </div>`;
     }
 
@@ -586,7 +551,6 @@ const Etapa2Borrador = (() => {
         const doc = findDoc('BORRADOR_CORREGIDO');
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Adjunte el borrador corregido con las observaciones levantadas atendidas.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="refresh-cw" class="w-5 h-5 text-amber-600"></i></div>
@@ -606,7 +570,6 @@ const Etapa2Borrador = (() => {
 
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Re-envíe el borrador corregido para nueva revisión del jurado.</p>
             ${!hasCorregido
                 ? `<p class="text-[10px] text-amber-700 mt-3">Debe adjuntar el borrador corregido antes de enviar.</p>`
                 : canSubmit

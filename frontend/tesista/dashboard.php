@@ -17,7 +17,6 @@ include '../includes/sidebar.php';
                 <div class="min-w-0">
                     <p class="eyebrow">Portal del tesista</p>
                     <h1 class="page-title" id="studentGreeting">Hola, tesista</h1>
-                    <p class="page-subtitle">Sigue el avance de tu tesis etapa por etapa.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <span class="badge badge-neutral" id="studentModalityBadge">Tesista</span>
@@ -44,18 +43,15 @@ include '../includes/sidebar.php';
                             </p>
                         </div>
 
+                        <!-- Una sola acción principal, guiada por la etapa actual -->
                         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-                            <a href="seguimiento.php" class="btn btn-primary">
-                                <i data-lucide="clock" class="w-4 h-4"></i>
-                                <span>Ver línea de tiempo</span>
-                            </a>
-                            <a href="historial.php" class="btn btn-outline">
-                                <i data-lucide="history" class="w-4 h-4"></i>
-                                <span>Historial</span>
-                            </a>
-                            <a href="expediente.php" class="btn btn-outline">
+                            <a href="expediente.php" id="studentStartBtn" class="btn btn-outline">
                                 <i data-lucide="file-plus-2" class="w-4 h-4"></i>
                                 <span>Nueva solicitud</span>
+                            </a>
+                            <a href="etapa1-proyecto.php" id="studentContinueBtn" class="btn btn-primary">
+                                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                                <span id="studentContinueLabel">Continuar mi expediente</span>
                             </a>
                         </div>
                     </div>
@@ -79,9 +75,6 @@ include '../includes/sidebar.php';
                         <p class="eyebrow">Proceso de tesis — Módulo Tesista</p>
                         <h2 class="text-base sm:text-lg font-bold text-slate-900">Etapas del expediente</h2>
                     </div>
-                    <span class="text-[11px] text-slate-400">
-                        Las etapas se habilitan en orden: completa la anterior para avanzar.
-                    </span>
                 </div>
 
                 <div id="studentStages" class="card-grid">

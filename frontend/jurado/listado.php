@@ -16,11 +16,9 @@ include '../includes/sidebar.php';
                 <div class="min-w-0">
                     <p class="eyebrow">Evaluación académica</p>
                     <h1 class="page-title">Mis tesis asignadas</h1>
-                    <p class="page-subtitle">
-                        Descargue el documento, registre observaciones y emita su dictamen por etapa.
-                    </p>
                 </div>
             </div>
+
 
             <!-- Indicadores -->
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -54,6 +52,11 @@ include '../includes/sidebar.php';
                             <option value="PROYECTO">1. Proyecto</option>
                             <option value="BORRADOR">2. Borrador</option>
                             <option value="SUSTENTACION">3. Sustentación</option>
+                        </select>
+                        <select id="lineFilter" class="select" style="width:auto" aria-label="Filtrar por línea académica">
+                            <option value="">Todas las líneas</option>
+                            <option value="M2.1">M2.1 · Maestría/Doctorado</option>
+                            <option value="M2.2">M2.2 · Segunda Especialidad</option>
                         </select>
                     </div>
                 </div>
@@ -92,7 +95,6 @@ include '../includes/sidebar.php';
                             </div>
                             <div>
                                 <h3 id="aiModalTitle" class="modal-title text-base font-bold text-slate-900">Revisión con IA</h3>
-                                <p id="aiModalSubtitle" class="text-xs text-slate-500">Análisis de estructura, similitud y recomendaciones</p>
                             </div>
                         </div>
                         <button type="button" class="modal-close text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition" onclick="closeAiModal()" aria-label="Cerrar modal">
@@ -119,5 +121,6 @@ include '../includes/sidebar.php';
 <?php include '../includes/footer.php'; ?>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
+<script src="../js/academico.js?v=<?php echo @filemtime(__DIR__ . '/../js/academico.js') ?: 1; ?>"></script>
 <script src="../js/terna-labels.js?v=<?php echo @filemtime(__DIR__ . '/../js/terna-labels.js') ?: 1; ?>"></script>
 <script src="jurado.js?v=<?php echo @filemtime(__DIR__ . '/jurado.js') ?: 1; ?>"></script>

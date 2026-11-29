@@ -1,3 +1,4 @@
+/* DEPRECADO (ADR-001): no se carga en ninguna vista. Navegación = includes/sidebar.php; orden = HTML. */
 /**
  * secretaria-resumen.js — Vista resumida y pulida de las páginas de Secretaría.
  * - Expedientes: la tabla es lo esencial; la mensajería se abre con un botón.

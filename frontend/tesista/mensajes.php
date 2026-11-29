@@ -16,10 +16,6 @@ include '../includes/sidebar.php';
                 <div class="min-w-0">
                     <p class="eyebrow">Comunicaciones</p>
                     <h1 class="page-title">Mis mensajes</h1>
-                    <p class="page-subtitle">
-                        Escriba a Secretaría sobre su expediente y adjunte archivos cuando lo necesite.
-                        Aquí también verá las respuestas.
-                    </p>
                 </div>
             </div>
 

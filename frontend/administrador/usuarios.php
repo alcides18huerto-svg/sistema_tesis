@@ -17,9 +17,6 @@ include '../includes/sidebar.php';
                 <div class="min-w-0">
                     <p class="eyebrow">Administración</p>
                     <h1 class="page-title">Usuarios del sistema</h1>
-                    <p class="page-subtitle">
-                        Cree, edite y desactive las cuentas de la comunidad universitaria.
-                    </p>
                 </div>
                 <button type="button" id="addUserBtn" class="btn btn-primary shrink-0">
                     <i data-lucide="user-plus" width="16" height="16"></i>

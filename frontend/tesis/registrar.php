@@ -16,9 +16,6 @@ include '../includes/sidebar.php';
                 <div class="min-w-0">
                     <p class="eyebrow">Repositorio institucional</p>
                     <h1 class="page-title">Registrar Nueva Tesis</h1>
-                    <p class="page-subtitle">
-                        Crea el expediente de tesis y sus requisitos administrativos (Mesa de Partes).
-                    </p>
                 </div>
                 <a href="listado.php" class="btn btn-outline">
                     <i data-lucide="arrow-left" class="w-4 h-4"></i>

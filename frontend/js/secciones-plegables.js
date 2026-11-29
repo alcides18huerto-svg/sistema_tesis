@@ -1,3 +1,4 @@
+/* DEPRECADO (ADR-001): no se carga en ninguna vista. Navegación = includes/sidebar.php; orden = HTML. */
 /**
  * secciones-plegables.js — Vista resumida de las etapas del tesista.
  * ---------------------------------------------------------------------------

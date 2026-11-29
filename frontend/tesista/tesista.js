@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Vista: seguimiento
-    if (document.getElementById('timelineContainer') || document.getElementById('expedienteCodeTitle')) {
+    if (document.getElementById('timelineContainer')) {
         loadStudentSeguimiento();
     }
 
@@ -273,6 +273,9 @@ async function loadStudentDashboard() {
     const stageSummary = document.getElementById('stageSummary');
     const modalityBadge = document.getElementById('studentModalityBadge');
     const greeting    = document.getElementById('studentGreeting');
+    const startBtn    = document.getElementById('studentStartBtn');
+    const continueBtn = document.getElementById('studentContinueBtn');
+    const continueLabel = document.getElementById('studentContinueLabel');
 
     // Saludo personalizado con la identidad de la sesión PHP.
     const session = UI.session();
@@ -295,6 +298,8 @@ async function loadStudentDashboard() {
             stageSummary.className = 'badge badge-neutral';
         }
         if (modalityBadge) modalityBadge.textContent = 'Sin expediente';
+        if (startBtn) startBtn.classList.remove('hidden');
+        if (continueBtn) continueBtn.classList.add('hidden');
 
         renderStageStepper(stepper, 0);
         if (stagesGrid) {
@@ -348,6 +353,18 @@ async function loadStudentDashboard() {
         modalityBadge.textContent = isGroup
             ? `Tesista grupal (${members.length || 2})`
             : 'Tesista individual';
+    }
+
+    // Una sola acción principal: lleva siempre a la etapa que sigue en el procedimiento.
+    if (startBtn) startBtn.classList.add('hidden');
+    if (continueBtn) {
+        continueBtn.classList.remove('hidden');
+        continueBtn.href = stageInfo.link;
+        if (continueLabel) {
+            continueLabel.textContent = completed
+                ? 'Ver resultado final'
+                : `Ir a Etapa ${currentStage}: ${stageInfo.short}`;
+        }
     }
 
     renderStageStepper(stepper, currentStage, completed);
@@ -438,7 +455,6 @@ function accentForStatus(status) {
 /* ===================================================================== */
 
 async function loadStudentSeguimiento() {
-    const codeTitleEl = document.getElementById('expedienteCodeTitle');
     const badgeEl     = document.getElementById('expedienteStatusBadge');
     const percentEl   = document.getElementById('generalProgressPercent');
     const barEl       = document.getElementById('generalProgressBar');
@@ -451,20 +467,13 @@ async function loadStudentSeguimiento() {
     const thesis = (Array.isArray(theses) && theses.length) ? theses[0] : null;
 
     if (!thesis) {
-        if (codeTitleEl) codeTitleEl.textContent = 'No hay expedientes activos registrados.';
         if (badgeEl) badgeEl.outerHTML = '<span id="expedienteStatusBadge" class="badge badge-neutral">Sin expediente</span>';
-        UI.emptyState(timelineEl, 'file-search', 'Aún no hay seguimiento',
-                      'Registra tu solicitud en Mesa de Partes para iniciar el trámite.');
+        UI.emptyState(timelineEl, 'file-search', 'Aún no hay seguimiento', '');
         return;
     }
 
     const expCode = UI.expedientCode(thesis.id);
     const statusText = (thesis.status || 'EN_REVISION').replace(/_/g, ' ');
-
-    if (codeTitleEl) {
-        codeTitleEl.innerHTML = `Expediente <span class="font-semibold text-slate-700">`
-            + `${UI.escapeHTML(expCode)}</span> · "${UI.escapeHTML(thesis.title)}"`;
-    }
 
     const badgeTone = {
         APROBADO: 'badge-success',

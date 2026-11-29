@@ -110,8 +110,9 @@ const Etapa3Sustentacion = (() => {
     function applyTabs() {
         if (!window.EtapaTabs) return;
         window.EtapaTabs.mount('e3Tabs', {
-            docs: ['e3GuiaSection', 'e3ActionPanel', 'e3ChecklistSection', 'e3DocsSection'],
-            seg: ['seguimientoEtapas', 'e3StepsSection', 'etapaMessages'],
+            docs: ['e3ActionPanel', 'e3Meta', 'e3ChecklistSection', 'e3DocsSection'],
+            // Un solo bloque de seguimiento (sin pasos ni trazabilidad duplicados).
+            seg: ['seguimientoEtapas'],
             jur: ['e3JuradoSection'],
             res: ['e3ProgramacionSection', 'e3CalificacionSection'],
         });
@@ -322,15 +323,8 @@ const Etapa3Sustentacion = (() => {
 
     function renderStep1Info() {
         return `
-        <div class="bg-[#f0fdf4] rounded-xl p-5 border border-[#bbf7d0]">
-            <p class="text-sm text-[#166534] mb-4">
-                Su expediente se encuentra en la Etapa 3 (Sustentación).
-                Puede continuar con la presentación de la constancia y reporte de similitud.
-            </p>
-            <div class="space-y-2 text-sm text-slate-600">
-                <p><i data-lucide="check-circle" class="w-4 h-4 text-emerald-500 mr-2"></i> Borrador aprobado con dictamen de suficiencia.</p>
-                <p><i data-lucide="check-circle" class="w-4 h-4 text-emerald-500 mr-2"></i> Jurado asignado.</p>
-            </div>
+        <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
+            <p class="text-sm font-semibold text-slate-800">Etapa 3 · Sustentación</p>
         </div>`;
     }
 
@@ -338,7 +332,6 @@ const Etapa3Sustentacion = (() => {
         const stageStatus = stage3 ? stage3.status : 'pendiente';
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Estado del informe favorable del jurado sobre el borrador.</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <p class="text-[10px] uppercase font-bold text-slate-400 mb-1">Dictamen de suficiencia</p>
@@ -362,17 +355,8 @@ const Etapa3Sustentacion = (() => {
 
     function renderStep3Info() {
         return `
-        <div class="bg-amber-50 rounded-xl p-5 border border-amber-100">
-            <p class="text-sm text-amber-800 mb-4">
-                Solicite por el canal institucional correspondiente:
-            </p>
-            <ul class="list-disc list-inside text-sm text-slate-600 space-y-2">
-                <li>La constancia de similitud (antiplagio) de su tesis.</li>
-                <li>El reporte de similitud generado por el sistema institucional.</li>
-            </ul>
-            <p class="text-[10px] text-amber-700 mt-3">
-                Una vez tenga ambos documentos, adjúntelos en los Pasos 4 y 5.
-            </p>
+        <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
+            <p class="text-sm font-semibold text-slate-800">Constancia y reporte de similitud</p>
         </div>`;
     }
 
@@ -380,7 +364,6 @@ const Etapa3Sustentacion = (() => {
         const doc = findDoc('TESIS_FINAL');
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Adjunte el ejemplar listo para defensa: versión definitiva aprobada en PDF con firmas y hojas preliminares.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-[#14532d]"></i></div>
@@ -397,7 +380,6 @@ const Etapa3Sustentacion = (() => {
         const doc = findDoc('RECIBO_SUSTENTACION');
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Adjunte el recibo final de pago por derecho de sustentación.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-text" class="w-5 h-5 text-[#14532d]"></i></div>
@@ -414,7 +396,6 @@ const Etapa3Sustentacion = (() => {
         const doc = findDoc('SOLICITUD_SUSTENTACION');
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Presente la solicitud para fijar fecha, hora y lugar de sustentación, mediante el trámite externo correspondiente.</p>
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-signature" class="w-5 h-5 text-[#14532d]"></i></div>
@@ -430,7 +411,6 @@ const Etapa3Sustentacion = (() => {
     function renderStep7Query() {
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Estado de su solicitud de sustentación.</p>
             <div class="space-y-3">
                 <div class="flex items-center justify-between">
                     <span class="text-xs text-slate-500">Estado del expediente</span>
@@ -453,7 +433,6 @@ const Etapa3Sustentacion = (() => {
         const actNum = thesis.defense_act_number || '—';
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Resolución de programación de sustentación registrada por Secretaría.</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <p class="text-[10px] uppercase font-bold text-slate-400 mb-1">Programación registrada</p>
@@ -478,7 +457,6 @@ const Etapa3Sustentacion = (() => {
     function renderStep9Query() {
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Fecha, hora y lugar de su sustentación.</p>
             <div class="space-y-4">
                 <div class="flex items-center gap-3">
                     <div class="shrink-0"><i data-lucide="calendar" class="w-5 h-5 text-[#14532d]"></i></div>
@@ -524,7 +502,6 @@ const Etapa3Sustentacion = (() => {
         const juries = Array.isArray(thesis && thesis.juries) ? thesis.juries : [];
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Integrantes del jurado asignados a su sustentación.</p>
             ${juries.length ? `
             <div class="stack-sm">
                 ${thesis.juries.map(j => `
@@ -548,17 +525,8 @@ const Etapa3Sustentacion = (() => {
 
     function renderStep11Info() {
         return `
-        <div class="bg-amber-50 rounded-xl p-5 border border-amber-100">
-            <p class="text-sm text-amber-800 mb-4">
-                Se presenta a la sustentación pública ante el jurado calificador.
-                La nota aprobatoria mínima es 14. Cuando existen dos tesistas,
-                cada uno recibe su propia calificación.
-            </p>
-            <ul class="list-disc list-inside text-sm text-slate-600 space-y-2">
-                <li>Asista en la fecha, hora y lugar programados.</li>
-                <li>Presente su defensa oral ante el jurado.</li>
-                <li>Responda las preguntas formuladas por los miembros del jurado.</li>
-            </ul>
+        <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
+            <p class="text-sm font-semibold text-slate-800">Sustentación</p>
         </div>`;
     }
 
@@ -573,7 +541,6 @@ const Etapa3Sustentacion = (() => {
 
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm text-slate-600 mb-4">Calificación individual de su sustentación.</p>
             <div class="space-y-4">
                 <div class="flex items-center justify-between">
                     <span class="text-xs text-slate-500">Resultado de sustentación</span>
