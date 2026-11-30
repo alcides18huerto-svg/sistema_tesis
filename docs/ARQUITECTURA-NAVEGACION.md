@@ -22,7 +22,7 @@ El sistema opera con **3 etapas para el tesista**, que son el agrupamiento opera
 | **2. Borrador** | 4 Ejecución · Similitud · Ética | Tesista → Jurado | Dictamen de suficiencia |
 | **3. Sustentación** | 5 Sustentación/Acta · 6 Grado/Depósito | Jurado → Decanato | Acta y depósito |
 
-> Las 6 etapas y los 6 subprocesos SGC se conservan **sólo como vista institucional de control** (`posgrado/`, `subprocesos-flow.js`), nunca como navegación paralela.
+> La navegación y el seguimiento operativo usan únicamente las **3 etapas** (Proyecto, Borrador y Sustentación). La vista de 6 subprocesos SGC fue retirada para evitar etiquetas duplicadas.
 
 ## 3. Principios aplicados
 

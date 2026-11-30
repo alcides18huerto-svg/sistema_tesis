@@ -17,6 +17,7 @@ from backend.services.audit_service import AuditService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
 from backend.utils.access_control import can_access_thesis, get_teacher_by_user, get_student_by_user
 from backend.utils.validators import sanitize_string
+from backend.extensions import db
 
 stage_bp = Blueprint("stage_bp", __name__)
 
@@ -83,7 +84,10 @@ def my_flow():
         return jsonify({"error": "Sin perfil de estudiante"}), 403
     t = Thesis.query.filter_by(student_id=student.id).order_by(Thesis.submission_date.desc()).first()
     if not t:
-        return jsonify({"error": "Aún no tiene un expediente registrado"}), 404
+        # Tesistas creados antes de este ajuste: se genera el expediente base
+        # en la primera consulta al flujo (solo Etapa 1 abierta).
+        t = StageFlowService.ensure_thesis_for_student(student)
+        db.session.commit()
     return jsonify(StageFlowService.get_flow(t)), 200
 
 

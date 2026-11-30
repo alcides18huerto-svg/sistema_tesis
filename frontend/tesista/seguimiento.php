@@ -16,7 +16,6 @@ include '../includes/sidebar.php';
             <section class="card card-pad space-y-5">
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div class="min-w-0">
-                        <p class="eyebrow">Trazabilidad</p>
                         <h1 class="page-title">Progreso de tu tesis</h1>
                     </div>
                     <span id="expedienteStatusBadge" class="badge badge-warning shrink-0">
@@ -26,7 +25,6 @@ include '../includes/sidebar.php';
 
                 <div>
                     <div class="flex items-center justify-between mb-2">
-                        <span class="eyebrow">Progreso general</span>
                         <span id="generalProgressPercent" class="text-sm font-bold text-[#14532d]">0%</span>
                     </div>
                     <div class="progress"><span id="generalProgressBar" style="width:0%"></span></div>
@@ -46,13 +44,11 @@ include '../includes/sidebar.php';
 
                 <div class="stack">
                     <div class="metric flex-col items-center text-center">
-                        <p class="eyebrow">Días restantes</p>
                         <div id="remainingDaysVal" class="text-5xl font-black text-amber-500 my-2">–</div>
                         <p class="text-xs font-medium text-slate-500">de 15 días hábiles</p>
                     </div>
 
                     <div class="metric flex-col items-center text-center">
-                        <p class="eyebrow">Jurados que aprobaron</p>
                         <div id="approvedJuriesVal" class="text-5xl font-black text-emerald-600 my-2">
                             0<span class="text-2xl font-bold text-slate-300">/5</span>
                         </div>

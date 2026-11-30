@@ -14,7 +14,6 @@ include '../includes/sidebar.php';
 
             <div class="page-hero">
                 <div class="min-w-0">
-                    <p class="eyebrow">Gobierno del sistema</p>
                     <h1 class="page-title">Supervisión de expedientes</h1>
                 </div>
                 <button type="button" id="supervisionReloadBtn" class="btn btn-outline shrink-0">

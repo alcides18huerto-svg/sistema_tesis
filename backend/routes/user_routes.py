@@ -3,6 +3,21 @@ from backend.models.user import User
 from backend.models.role import Role
 from backend.models.student import Student
 from backend.models.teacher import Teacher
+from backend.models.thesis import Thesis
+from backend.models.thesis_member import ThesisMember
+from backend.models.thesis_meeting import ThesisMeeting
+from backend.models.document import Document
+from backend.models.jury import Jury
+from backend.models.evaluation import Evaluation
+from backend.models.observation import Observation
+from backend.models.dictamen import Dictamen
+from backend.models.notification import Notification
+from backend.models.audit_log import AuditLog
+from backend.models.ai_prediction import AIPrediction
+from backend.models.thesis_stage import ThesisStage, StageObservation, StageEvent
+from backend.models.stage_step import StageStep
+from backend.models.message import Message
+from backend.models.system_setting import SystemSetting
 from backend.services.audit_service import AuditService
 from backend.services import login_guard
 from backend.services.teacher_service import normalize_category
@@ -155,6 +170,12 @@ def create_user():
         # Crear también el perfil correspondiente (Student / Teacher)
         db.session.flush()
         _sync_profile(user, data, role.name)
+        # El tesista necesita expediente desde el alta: así entra con la
+        # Etapa 1 abierta y las demás bloqueadas hasta completarla.
+        if role.name == ROLE_TESISTA:
+            from backend.services.stage_flow_service import StageFlowService
+            student = Student.query.filter_by(user_id=user.id).first()
+            StageFlowService.ensure_thesis_for_student(student)
         db.session.commit()
     except Exception:
         db.session.rollback()
@@ -221,6 +242,151 @@ def deactivate_user(user_id):
     AuditService.log(f"Desactivación de usuario ID {user_id}", entity_type="USER", entity_id=user_id)
 
     return jsonify({"message": "Usuario desactivado exitosamente"}), 200
+
+
+def _delete_jury(jury):
+    """Elimina una asignaci��n de jurado con sus evaluaciones y observaciones."""
+    eval_ids = [e.id for e in Evaluation.query.filter_by(jury_id=jury.id).all()]
+    if eval_ids:
+        Observation.query.filter(Observation.evaluation_id.in_(eval_ids)).delete(synchronize_session=False)
+    Evaluation.query.filter_by(jury_id=jury.id).delete(synchronize_session=False)
+    db.session.delete(jury)
+
+
+def _delete_thesis(thesis_id):
+    """Borrado en cascada manual de un expediente (FK sin ON DELETE CASCADE)."""
+    # Jurado + evaluaciones + observaciones
+    for jury in Jury.query.filter_by(thesis_id=thesis_id).all():
+        _delete_jury(jury)
+    # Documentos
+    Document.query.filter_by(thesis_id=thesis_id).delete(synchronize_session=False)
+    # Tesista adicional
+    ThesisMember.query.filter_by(thesis_id=thesis_id).delete(synchronize_session=False)
+    # Reuniones
+    ThesisMeeting.query.filter_by(thesis_id=thesis_id).delete(synchronize_session=False)
+    # Dictamen
+    Dictamen.query.filter_by(thesis_id=thesis_id).delete(synchronize_session=False)
+    # Predicciones IA
+    AIPrediction.query.filter_by(thesis_id=thesis_id).delete(synchronize_session=False)
+    # Etapas dinamicas + observaciones + eventos + pasos
+    stage_ids = [s.id for s in ThesisStage.query.filter_by(thesis_id=thesis_id).all()]
+    if stage_ids:
+        StageObservation.query.filter(StageObservation.thesis_stage_id.in_(stage_ids)).delete(synchronize_session=False)
+        StageEvent.query.filter(StageEvent.thesis_stage_id.in_(stage_ids)).update(
+            {'thesis_stage_id': None}, synchronize_session=False)
+        Document.query.filter(Document.thesis_stage_id.in_(stage_ids)).update(
+            {'thesis_stage_id': None}, synchronize_session=False)
+    StageEvent.query.filter_by(thesis_id=thesis_id).delete(synchronize_session=False)
+    StageStep.query.filter_by(thesis_id=thesis_id).delete(synchronize_session=False)
+    ThesisStage.query.filter_by(thesis_id=thesis_id).delete(synchronize_session=False)
+    # Mensajes vinculados
+    Message.query.filter_by(thesis_id=thesis_id).delete(synchronize_session=False)
+    # Expediente
+    Thesis.query.filter_by(id=thesis_id).delete(synchronize_session=False)
+
+
+def _delete_user_permanently(user_id):
+    """Elimina definitivamente un usuario y sus dependencias. Devuelve (ok, error)."""
+    user = User.query.get(user_id)
+    if not user:
+        return False, "Usuario no encontrado."
+
+    # No permitir auto-eliminacion del administrador que ejecuta la accion
+    requester = get_request_user()
+    if requester and requester.id == user_id:
+        return False, "No puede eliminar su propia cuenta."
+
+    # Notificaciones
+    Notification.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+    # Mensajes
+    Message.query.filter_by(sender_id=user_id).delete(synchronize_session=False)
+    Message.query.filter_by(recipient_id=user_id).delete(synchronize_session=False)
+    # Auditoria: conservar historico pero sin usuario
+    AuditLog.query.filter_by(user_id=user_id).update({'user_id': None}, synchronize_session=False)
+    # Referencias nullable a usuario
+    ThesisStage.query.filter_by(validated_by_user_id=user_id).update(
+        {'validated_by_user_id': None}, synchronize_session=False)
+    StageEvent.query.filter_by(actor_user_id=user_id).update(
+        {'actor_user_id': None}, synchronize_session=False)
+    StageStep.query.filter_by(completed_by_user_id=user_id).update(
+        {'completed_by_user_id': None}, synchronize_session=False)
+    Thesis.query.filter_by(formal_review_by=user_id).update(
+        {'formal_review_by': None}, synchronize_session=False)
+    # Observaciones de etapa creadas por el usuario
+    StageObservation.query.filter_by(author_user_id=user_id).delete(synchronize_session=False)
+
+    # Perfil de tesista: elimina expedientes propios
+    student = Student.query.filter_by(user_id=user_id).first()
+    if student:
+        # Tesista adicional en expedientes ajenos
+        ThesisMember.query.filter_by(student_id=student.id).delete(synchronize_session=False)
+        for t in Thesis.query.filter_by(student_id=student.id).all():
+            _delete_thesis(t.id)
+        db.session.delete(student)
+
+    # Perfil docente: desasigna asesoria y jurado
+    teacher = Teacher.query.filter_by(user_id=user_id).first()
+    if teacher:
+        Thesis.query.filter_by(advisor_teacher_id=teacher.id).update(
+            {'advisor_teacher_id': None}, synchronize_session=False)
+        for jury in Jury.query.filter_by(teacher_id=teacher.id).all():
+            _delete_jury(jury)
+        db.session.delete(teacher)
+
+    db.session.delete(user)
+    return True, None
+
+
+@user_bp.route('/<int:user_id>/permanent', methods=['DELETE'])
+@role_required('ADMINISTRADOR')
+def delete_user_permanent(user_id):
+    """Elimina definitivamente un usuario (no solo lo desactiva)."""
+    try:
+        ok, error = _delete_user_permanently(user_id)
+        if not ok:
+            status = 404 if error == "Usuario no encontrado." else 400
+            return jsonify({"error": error}), status
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.exception("Error eliminando usuario ID %s", user_id)
+        return jsonify({"error": "No se pudo eliminar el usuario. Verifique dependencias."}), 400
+
+    AuditService.log(
+        f"Eliminaci��n permanente de usuario ID {user_id}",
+        user_id=get_request_user().id if get_request_user() else None,
+        entity_type="USER", entity_id=user_id,
+    )
+    return jsonify({"message": "Usuario eliminado permanentemente"}), 200
+
+
+@user_bp.route('/settings/accesitarios', methods=['GET'])
+@role_required('ADMINISTRADOR')
+def get_accesitarios_setting():
+    enabled = str(SystemSetting.get('accesitarios_enabled', '0') or '0').strip().lower() in ('1', 'true', 'yes', 'on')
+    return jsonify({
+        "accesitarios_enabled": enabled,
+        "accesitarios_max": 2 if enabled else 1,
+    }), 200
+
+
+@user_bp.route('/settings/accesitarios', methods=['PUT'])
+@role_required('ADMINISTRADOR')
+def set_accesitarios_setting():
+    data = request.get_json() or {}
+    enabled = bool(data.get('accesitarios_enabled'))
+    SystemSetting.set('accesitarios_enabled', '1' if enabled else '0')
+    db.session.commit()
+    AuditService.log(
+        f"Configuraci��n accesitarios {'habilitada' if enabled else 'deshabilitada'}",
+        user_id=get_request_user().id if get_request_user() else None,
+        entity_type="SETTINGS", entity_id=None,
+    )
+    return jsonify({
+        "message": "Configuraci��n actualizada",
+        "accesitarios_enabled": enabled,
+        "accesitarios_max": 2 if enabled else 1,
+    }), 200
 
 
 @user_bp.route('/<int:user_id>/unlock', methods=['POST'])

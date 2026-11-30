@@ -15,7 +15,6 @@ include '../includes/sidebar.php';
             <!-- Encabezado -->
             <div class="page-hero">
                 <div class="min-w-0">
-                    <p class="eyebrow">Mesa de partes</p>
                     <h1 class="page-title">Flujo de revisiones</h1>
                 </div>
                 <span class="badge badge-primary shrink-0">

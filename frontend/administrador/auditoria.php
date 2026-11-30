@@ -14,7 +14,6 @@ include '../includes/sidebar.php';
 
             <div class="page-hero">
                 <div class="min-w-0">
-                    <p class="eyebrow">Trazabilidad</p>
                     <h1 class="page-title">Registro de auditoría</h1>
                 </div>
             </div>

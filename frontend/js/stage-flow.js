@@ -51,7 +51,6 @@
       : "";
     const checklistSummary = !locked && cl && Array.isArray(cl.items) && cl.items.length
       ? `<div class="doc-upload-head">
-          <p class="eyebrow">Checklist normativo</p>
           <span class="badge ${cl.complete ? "badge-success" : "badge-warning"}">
             ${cl.items.filter(i => i.uploaded).length}/${cl.items.length} requisitos
           </span>
@@ -66,7 +65,7 @@
         <i data-lucide="lock" class="w-4 h-4"></i>Disponible solo después de aprobar la etapa anterior.</div>` : ""}
       ${checklistSummary}
       ${docCards}
-      ${obs ? `<h4 class="eyebrow">Observaciones</h4><ul class="stack-sm">${obs}</ul>` : ""}
+      ${obs ? `<ul class="stack-sm">${obs}</ul>` : ""}
       <div class="flex flex-wrap gap-2">
         ${canSubmit ? `<button class="btn btn-primary" data-action="submit">Enviar a revisión</button>` : ""}
         ${canReview ? `<button class="btn btn-primary" data-action="approve">Aprobar</button>
@@ -94,13 +93,12 @@
         <div class="row-between"><dt class="text-slate-500">N.º de expediente</dt><dd class="font-bold">${esc(t.cut_code || t.expediente_code || "—")}</dd></div>
       </dl>
       ${cur && cur.deadline && window.StageDocuments ? window.StageDocuments.deadlineHtml(cur.deadline) : ""}
-      <h4 class="eyebrow">Historial de eventos</h4><ul>${events}</ul></aside>`;
+      <ul>${events}</ul></aside>`;
   }
   function render(root, flow, role) {
     const header = window.ExpedienteUI
       ? window.ExpedienteUI.headerHtml(flow)
       : `<section class="card card-pad stack-sm">
-          <p class="eyebrow">Flujo de Etapas Dinámico</p>
           <h2 class="page-title">${esc(flow.thesis.title)}</h2>${stepperHTML(flow)}</section>`;
     root.innerHTML = `${header}
       <div class="stage-flow-layout">

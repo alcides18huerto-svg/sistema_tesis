@@ -167,6 +167,10 @@ function renderUsers(users) {
                             style="color:var(--c-red-600);border-color:var(--c-red-200)">
                         <i data-lucide="user-x" width="13" height="13"></i><span>Desactivar</span>
                     </button>` : ''}
+                    <button type="button" class="btn btn-danger btn-sm" data-action="delete-permanent" data-user-id="${u.id}"
+                            title="Eliminar usuario permanentemente">
+                        <i data-lucide="trash-2" width="13" height="13"></i><span>Eliminar</span>
+                    </button>
                 </span>
             </td>
         </tr>`).join('');
@@ -180,6 +184,8 @@ function renderUsers(users) {
             button.addEventListener('click', () => editUser(id));
         } else if (button.dataset.action === 'unlock') {
             button.addEventListener('click', () => unlockUser(id));
+        } else if (button.dataset.action === 'delete-permanent') {
+            button.addEventListener('click', () => deleteUserPermanently(id));
         } else {
             button.addEventListener('click', () => deactivateUser(id));
         }
@@ -408,6 +414,28 @@ async function deactivateUser(id) {
     }
 
     UI.notify('Usuario desactivado correctamente.', 'success');
+    loadUsers();
+}
+
+/** Elimina definitivamente un usuario (no solo lo desactiva). */
+async function deleteUserPermanently(id) {
+    const user = usersCache.find(item => item.id === id);
+    if (!user) return;
+
+    const confirmed = window.confirm(
+        `¿Eliminar permanentemente a ${user.first_name} ${user.last_name}?\n` +
+        'Esta acción no se puede deshacer. Se borrarán sus datos asociados.'
+    );
+    if (!confirmed) return;
+
+    const result = await (window.services?.users?.deletePermanent?.(id) || api.delete(`/users/${id}/permanent`));
+
+    if (result && result.error) {
+        UI.notify(`No se pudo eliminar el usuario: ${result.error}`, 'error');
+        return;
+    }
+
+    UI.notify('Usuario eliminado permanentemente.', 'success');
     loadUsers();
 }
 

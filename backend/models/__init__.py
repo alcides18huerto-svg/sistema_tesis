@@ -23,9 +23,11 @@ from backend.models.ai_llm_config import AILLMConfig
 from backend.models.revoked_token import RevokedToken
 from backend.models.thesis_stage import ThesisStage, StageObservation, StageEvent
 from backend.models.stage_step import StageStep
+from backend.models.system_setting import SystemSetting
 
 __all__ = [
     "StageStep",
+    "SystemSetting",
     "Role",
     "User",
     "Student",

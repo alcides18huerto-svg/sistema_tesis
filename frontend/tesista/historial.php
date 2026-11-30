@@ -15,7 +15,6 @@ include '../includes/sidebar.php';
             <!-- Encabezado -->
             <div class="page-hero">
                 <div class="min-w-0">
-                    <p class="eyebrow">Trazabilidad del tesista</p>
                     <h1 class="page-title">Historial de solicitudes y revisiones</h1>
                 </div>
                 <div class="row gap-2 shrink-0">
@@ -89,7 +88,6 @@ include '../includes/sidebar.php';
                 <section class="card card-pad">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div class="min-w-0">
-                            <p class="eyebrow" id="hdExpediente">Expediente</p>
                             <h2 class="text-base sm:text-lg font-bold text-slate-900" id="hdTitle">—</h2>
                             <p class="text-xs text-slate-500 mt-1" id="hdMeta">—</p>
                         </div>
@@ -126,19 +124,16 @@ include '../includes/sidebar.php';
 
                     <div class="mt-4">
                         <div class="flex items-center justify-between mb-1.5">
-                            <span class="eyebrow">Avance de las revisiones</span>
                             <span class="text-xs font-bold text-[#14532d]" id="hdProgressPct">0%</span>
                         </div>
                         <div class="progress"><span id="hdProgressBar" style="width:0%"></span></div>
                     </div>
 
                     <div class="mt-4">
-                        <p class="eyebrow mb-2">Tesistas</p>
                         <ul id="hdMembers" class="stack-sm"></ul>
                     </div>
 
                     <div class="mt-4">
-                        <p class="eyebrow mb-2">Documentos de la solicitud</p>
                         <ul id="hdDocuments" class="stack-sm"></ul>
                     </div>
                 </section>

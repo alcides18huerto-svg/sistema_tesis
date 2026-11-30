@@ -150,17 +150,7 @@ def complete_evaluation(evaluation_id):
     if not result:
         return jsonify({"error": "El resultado es requerido (APROBADO, OBSERVADO, RECHAZADO)"}), 400
 
-    # Un dictamen "Observado" debe estar motivado: comentario general o,
-    # como mínimo, una observación registrada en la evaluación.
-    if result == 'OBSERVADO':
-        tiene_comentario = bool((comments or '').strip())
-        tiene_observaciones = bool(
-            evaluation and any(True for _ in evaluation.observations)
-        )
-        if not tiene_comentario and not tiene_observaciones:
-            return jsonify({
-                "error": "Debe registrar un comentario o al menos una observación para dictaminar como Observado."
-            }), 400
+    # Comentarios generales opcionales: no se exige comentario para dictaminar.
 
     if data.get('signed_report_id'):
         from backend.models.document import Document

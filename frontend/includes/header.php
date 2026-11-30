@@ -98,7 +98,7 @@ $roles_por_modulo = [
     'secretaria'    => ['SECRETARIA', 'ADMINISTRADOR'],
     'jurado'        => ['JURADO', 'SECRETARIA', 'ADMINISTRADOR'],
     'tesista'       => ['TESISTA'],
-    'reportes'      => ['ADMINISTRADOR', 'SECRETARIA'],
+    'reportes'      => ['ADMINISTRADOR'],
     // Módulos institucionales: contienen designación de jurados, actas e IA.
     'posgrado'      => ['SECRETARIA', 'ADMINISTRADOR'],
     'ia'            => ['ADMINISTRADOR', 'SECRETARIA', 'JURADO'],
@@ -212,7 +212,7 @@ $tab_title = $tab_segments
     <meta name="description" content="<?php echo htmlspecialchars($module_name ?? 'Sistema de Tesis'); ?> — Universidad Nacional Hermilio Valdizán.">
     <meta name="csrf-token" content="<?php echo htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
     <?php if (isset($_SESSION['userSession'])): ?>
-    <meta name="user-session" content="<?php echo urlencode(json_encode([
+    <meta name="user-session" content="<?php echo rawurlencode(json_encode([
         'email'   => $_SESSION['userSession']['email']   ?? '',
         'role'    => $_SESSION['userSession']['role']    ?? '',
         'name'    => $_SESSION['userSession']['name']    ?? '',

@@ -19,7 +19,6 @@ include '../includes/sidebar.php';
                         <i data-lucide="folder-open" width="18" height="18"></i>
                     </div>
                     <div class="min-w-0">
-                        <p class="eyebrow">Detalle del expediente</p>
                         <h1 class="page-title" id="verExpTitle">Cargando expediente…</h1>
                     </div>
                 </div>
@@ -51,7 +50,6 @@ include '../includes/sidebar.php';
             <div id="expDetTab1" class="card card-pad" role="tabpanel" aria-label="Requisitos"></div>
             <div id="expDetTab2" class="card card-pad" role="tabpanel" aria-label="Jurado" hidden></div>
             <div id="expDetTab3" role="tabpanel" aria-label="Seguimiento" hidden>
-                <div id="subprocesosFlow"></div>
                 <div id="expDetFlowStatus"></div>
             </div>
 
@@ -91,9 +89,25 @@ include '../includes/sidebar.php';
     </main>
 </div>
 
+<!-- Modal: revisión formal / jurado / sustentación (Secretaría) -->
+<div id="secActionModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="secActionTitle">
+    <div class="absolute inset-0" onclick="closeSecActionModal()" aria-hidden="true"></div>
+    <div class="relative w-full max-w-lg max-h-[90vh] flex flex-col bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+            <div class="section-title min-w-0">
+                <i data-lucide="clipboard-check" width="17" height="17" style="color:var(--c-slate-500)"></i>
+                <span id="secActionTitle">Acción de Secretaría</span>
+            </div>
+            <button type="button" class="btn btn-outline btn-icon btn-sm shrink-0" onclick="closeSecActionModal()" aria-label="Cerrar">
+                <i data-lucide="x" width="16" height="16"></i>
+            </button>
+        </div>
+        <div id="secActionBody" class="p-5 overflow-y-auto space-y-4"></div>
+    </div>
+</div>
+
 <?php include '../includes/footer.php'; ?>
 <script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/config.js') ?: 1; ?>"></script>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
-<script src="../js/subprocesos-flow.js?v=<?php echo @filemtime(__DIR__ . '/../js/subprocesos-flow.js') ?: 1; ?>"></script>
 <script src="secretaria.js?v=<?php echo @filemtime(__DIR__ . '/secretaria.js') ?: 1; ?>"></script>

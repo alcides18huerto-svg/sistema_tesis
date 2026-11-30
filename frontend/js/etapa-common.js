@@ -37,7 +37,6 @@
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-2 mb-1">
-                        <span class="eyebrow text-[10px] uppercase tracking-wider">Etapa ${stage.order} de 3</span>
                         <span class="badge ${info.badge} shrink-0">
                             <i data-lucide="${info.icon}" class="w-3 h-3 mr-1"></i>${esc(info.label)}
                         </span>

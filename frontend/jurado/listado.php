@@ -14,7 +14,6 @@ include '../includes/sidebar.php';
 
             <div class="page-hero">
                 <div class="min-w-0">
-                    <p class="eyebrow">Evaluación académica</p>
                     <h1 class="page-title">Mis tesis asignadas</h1>
                 </div>
             </div>
@@ -23,15 +22,12 @@ include '../includes/sidebar.php';
             <!-- Indicadores -->
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div class="card p-4">
-                    <p class="eyebrow">Asignadas</p>
                     <p class="text-2xl font-black text-slate-900" id="kpiTotal">—</p>
                 </div>
                 <div class="card p-4">
-                    <p class="eyebrow">En plazo</p>
                     <p class="text-2xl font-black text-emerald-600" id="kpiOk">—</p>
                 </div>
                 <div class="card p-4 col-span-2 sm:col-span-1">
-                    <p class="eyebrow">Por vencer</p>
                     <p class="text-2xl font-black text-red-600" id="kpiRisk">—</p>
                 </div>
             </div>
@@ -70,13 +66,12 @@ include '../includes/sidebar.php';
                                 <th>Etapa</th>
                                 <th>Estado</th>
                                 <th>Plazo (días hábiles)</th>
-                                <th>Terna asignada <span class="text-muted" style="font-size:9px">(una sola vez · 3 etapas)</span></th>
                                 <th class="col-actions">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="juradoThesesList">
                             <tr>
-                                <td colspan="7" class="text-center text-muted" style="padding:2rem">
+                                <td colspan="6" class="text-center text-muted" style="padding:2rem">
                                     <span class="spinner"></span> Cargando expedientes asignados…
                                 </td>
                             </tr>

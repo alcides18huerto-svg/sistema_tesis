@@ -11,13 +11,6 @@ from backend.services.document_service import DocumentService
 from backend.services.audit_service import AuditService
 from backend.services.business_days_service import BusinessDaysService
 from backend.services.thesis_state_machine import ThesisStateMachine
-from backend.utils.constants import (
-    CATEGORY_EXTRA_ROLE,
-    PRINCIPAL_JURY_ROLES,
-    TEACHER_CATEGORY_AUDITOR,
-    TEACHER_CATEGORY_AUXILIAR,
-    TEACHER_CATEGORY_PRINCIPAL,
-)
 from backend.services.notification_service import NotificationService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
 from backend.utils.access_control import can_access_thesis, can_manage_jury
@@ -236,16 +229,8 @@ def reassign_jury(jury_id):
     if Jury.query.filter_by(thesis_id=j.thesis_id, teacher_id=teacher_id).first():
         return jsonify({"error": "El docente ya integra esta terna"}), 409
 
-    # Coherencia categoría <-> rol (mismas reglas que la asignación inicial)
-    new_teacher = Teacher.query.get(teacher_id)
-    category = TeacherService.category_of(new_teacher)
-    role_name = (j.role or '').upper()
-    if role_name == CATEGORY_EXTRA_ROLE.get(TEACHER_CATEGORY_AUXILIAR) and category != TEACHER_CATEGORY_AUXILIAR:
-        return jsonify({"error": "El rol ASESOR corresponde a un docente AUXILIAR"}), 400
-    if role_name == CATEGORY_EXTRA_ROLE.get(TEACHER_CATEGORY_AUDITOR) and category != TEACHER_CATEGORY_AUDITOR:
-        return jsonify({"error": "El rol AUDITOR corresponde a un docente AUDITOR"}), 400
-    if role_name in PRINCIPAL_JURY_ROLES and category != TEACHER_CATEGORY_PRINCIPAL:
-        return jsonify({"error": f"El rol {role_name} debe recaer en un docente PRINCIPAL"}), 400
+    # La categoría del escalafón es informativa: no bloquea el reemplazo de
+    # un miembro de la terna (igual que en la asignación inicial).
 
     # Heredar fecha límite del expediente (el plazo corre desde la asignación
     # original, no se reinicia al cambiar a un miembro de la terna).

@@ -514,7 +514,6 @@
     .ver-exp-sla.sla-warning { border-color: #fde68a; background: #fffbeb; }
     .ver-exp-sla.sla-danger { border-color: #fecaca; background: #fef2f2; }
     .ver-exp-sla.sla-success { border-color: #bbf7d0; background: #f0fdf4; }
-    .ver-exp-sla .eyebrow { color: #64748b; font-size: .625rem; }
     .ver-exp-sla p { font-size: .75rem; }
 
     .ver-exp-tabs {
@@ -1157,17 +1156,6 @@
         align-items: flex-start;
         justify-content: space-between;
         gap: 1rem;
-    }
-
-    .exp-code {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: .6875rem;
-        font-weight: 700;
-        color: #14532d;
-        background: #f0fdf4;
-        border: 1px solid #bbf7d0;
-        border-radius: .375rem;
-        padding: .0625rem .375rem;
     }
 
     .exp-title {

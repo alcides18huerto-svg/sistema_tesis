@@ -11,13 +11,6 @@ $current_query    = (string)($_SERVER['QUERY_STRING'] ?? '');
 $current_page_key = $current_page . ($current_query !== '' ? '?' . $current_query : '');
 $prefix       = (isset($is_root) && $is_root) ? '' : '../';
 
-$role_subtitle = [
-    'ADMINISTRADOR' => 'Panel Administrativo',
-    'SECRETARIA'    => 'Portal Secretaría',
-    'JURADO'        => 'Portal del Jurado',
-    'TESISTA'       => 'Portal Tesista',
-][$role] ?? 'Sistema de Tesis';
-
 /**
  * ÚNICA FUENTE DE VERDAD DE LA NAVEGACIÓN.
  * Formato: [ruta, icono, etiqueta]. Sin rótulos de grupo: el menú es plano.
@@ -28,11 +21,11 @@ $menus = [
         ['administrador/supervision.php',    'activity',           'Supervisión Global'],
         ['administrador/usuarios.php',       'users',              'Usuarios'],
         ['administrador/feriados.php',       'calendar-days',      'Feriados y Plazos'],
+        ['administrador/accesitarios.php',   'users',              'Accesitarios'],
         ['administrador/asistente-ia.php',   'sliders-horizontal', 'Configuración IA'],
         ['administrador/auditoria.php',      'shield-check',       'Logs de Auditoría'],
     ],
     'TESISTA' => [
-        ['tesista/dashboard.php',           'layout-dashboard', 'Mi expediente'],
         ['tesista/etapa1-proyecto.php',     'file-text',        '1. Proyecto'],
         ['tesista/etapa2-borrador.php',     'copy',             '2. Borrador'],
         ['tesista/etapa3-sustentacion.php', 'award',            '3. Sustentación'],
@@ -49,7 +42,6 @@ $menus = [
         ['secretaria/asignacion-jurado.php', 'scale',          '2. Asignar Jurados'],
         ['secretaria/flujo-etapas.php',      'git-branch',     '3. Flujo y Visto Bueno'],
         ['secretaria/agenda.php',            'calendar-range', '4. Sustentaciones'],
-        ['reportes/reportes.php',            'file-bar-chart', 'Reportes'],
     ],
 ];
 $items = $menus[$role] ?? [['dashboard/dashboard.php', 'layout-dashboard', 'Dashboard']];
@@ -59,7 +51,6 @@ $mobile_labels = [
     'Usuarios' => 'Usuarios',
     'Supervisión Global' => 'Supervis.', 'Feriados y Plazos' => 'Feriados',
     'Configuración IA' => 'Config. IA',  'Logs de Auditoría' => 'Logs',
-    'Mi expediente' => 'Expediente',
     '1. Proyecto' => 'Proyecto',         '2. Borrador' => 'Borrador',
     '3. Sustentación' => 'Sustent.',     'Mensajes' => 'Mensajes',
     '1. Tesis Asignadas' => 'Tesis',     '2. Revisión y Dictamen' => 'Dictamen',
@@ -122,7 +113,6 @@ function nav_url($file) {
         </div>
         <div class="min-w-0">
             <p class="text-sm font-bold text-white leading-none tracking-tight">UNHEVAL</p>
-            <span class="eyebrow text-white/70"><?php echo htmlspecialchars($role_subtitle); ?></span>
         </div>
     </div>
 

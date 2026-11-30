@@ -19,7 +19,6 @@ include '../includes/sidebar.php';
                         <i data-lucide="file-plus-2" class="w-5 h-5"></i>
                     </div>
                     <div class="min-w-0">
-                        <p class="eyebrow">Mesa de partes virtual</p>
                         <h1 class="page-title">Solicitud de ingreso de expediente</h1>
                     </div>
                 </div>

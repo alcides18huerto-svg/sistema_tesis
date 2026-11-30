@@ -32,7 +32,6 @@ include '../includes/sidebar.php';
                     <div class="min-w-0">
                         <div id="academicoBadge" class="mb-1"></div>
                         <div class="row gap-2 items-center" style="margin-bottom:.25rem">
-                            <p class="eyebrow" id="evalExpId">Expediente</p>
                             <span id="evalStageLabel"></span>
                         </div>
                         <h1 class="page-title" id="evalStageTitle">Dictamen de evaluación</h1>

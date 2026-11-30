@@ -265,7 +265,6 @@
         return `<div class="doc-upload-block">
             <div class="doc-upload-head">
                 <div class="min-w-0">
-                    <p class="eyebrow">Documentos de esta etapa</p>
                     <p class="doc-upload-sub">
                         Un archivo por requisito. El formato permitido y el estado se muestran en cada tarjeta.
                     </p>

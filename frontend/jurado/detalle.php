@@ -45,7 +45,6 @@ include '../includes/sidebar.php';
                     </a>
                     <div class="min-w-0">
                         <div id="academicoBadge" class="mb-1"></div>
-                        <p class="eyebrow" id="thesisExpId">Expediente</p>
                         <h1 class="page-title" id="thesisTitle">Cargando expediente…</h1>
                     </div>
                 </div>

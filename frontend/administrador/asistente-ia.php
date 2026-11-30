@@ -15,9 +15,6 @@ include '../includes/sidebar.php';
             <!-- Hero de la página -->
             <div class="page-hero">
                 <div class="min-w-0">
-                    <p class="eyebrow flex items-center gap-1.5 text-indigo-600 font-bold">
-                        <i data-lucide="bot" class="w-3.5 h-3.5"></i> Asistente Externo (LLM)
-                    </p>
                     <h1 class="page-title text-slate-900">Asistente IA de Revisión de Tesis</h1>
                 </div>
                 <div class="row gap-2 shrink-0">

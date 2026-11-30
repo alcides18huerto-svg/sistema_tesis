@@ -11,6 +11,7 @@ from backend.models.thesis_stage import STAGE_DEFS, STAGE_REQUIRED_DOCS, ThesisS
 from backend.models.document import Document
 from backend.models.notification import Notification
 from backend.models.student import Student
+from backend.models.thesis import Thesis
 from backend.services.audit_service import AuditService
 from backend.services.thesis_state_machine import ThesisStateMachine, ThesisStateError
 
@@ -42,6 +43,40 @@ class StageFlowService:
         StageFlowService._event(thesis.id, None, None, None, "flujo_inicializado",
                                 "Flujo de etapas inicializado (Proyecto → Borrador → Sustentación)")
         return created
+
+    @staticmethod
+    def ensure_thesis_for_student(student):
+        """Crea el expediente base de un tesista nuevo.
+
+        Los tesistas dados de alta desde Administración solo tenían perfil de
+        estudiante: sin tesis, las vistas de etapas se quedaban en 'Cargando…'.
+        El expediente se crea con la Etapa 1 abierta y las demás bloqueadas;
+        `ensure_stages` se encarga de abrir la siguiente al completar la anterior.
+        """
+        if not student:
+            return None
+        t = Thesis.query.filter_by(student_id=student.id).order_by(
+            Thesis.submission_date.desc()).first()
+        if t:
+            return t
+
+        now = datetime.utcnow()
+        t = Thesis(
+            student_id=student.id,
+            title="Proyecto de tesis (pendiente de registro)",
+            status="REGISTRADO",
+            stage=1,
+            current_stage="PROYECTO",
+            stage_status="EN_REVISION",
+            formal_review_status="PENDIENTE",
+            submission_date=now,
+        )
+        db.session.add(t)
+        db.session.flush()
+        t.expediente_code = f"EXP-{now.year}-{str(t.id).zfill(3)}"
+        t.cut_code = f"CUT-{now.year}-{str(t.id).zfill(4)}"
+        StageFlowService.ensure_stages(t)
+        return t
 
     @staticmethod
     def _event(thesis_id, stage_id, user_id, role, event_type, description):

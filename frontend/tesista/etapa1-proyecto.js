@@ -905,7 +905,7 @@ const Etapa1Proyecto = (() => {
     }
 
     function showNoThesis(msg) {
-        const root = document.querySelector('.max-w-7xl');
+        const root = document.querySelector('main > div.max-w-3xl') || document.querySelector('main > div');
         if (!root) return;
         root.innerHTML = `
         <section class="card card-pad text-center py-12">

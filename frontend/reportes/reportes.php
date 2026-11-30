@@ -19,7 +19,6 @@ include '../includes/sidebar.php';
 
             <div class="page-hero">
                 <div class="min-w-0">
-                    <p class="eyebrow">Dirección de Posgrado · Decanato</p>
                     <h1 class="page-title">Reportes institucionales</h1>
                 </div>
                 <span class="badge badge-success shrink-0">

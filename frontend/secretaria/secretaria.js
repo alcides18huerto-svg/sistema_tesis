@@ -501,7 +501,6 @@ function renderSlaBanner(thesis) {
     banner.className = `ver-exp-sla sla-${info.tone}`;
     banner.innerHTML = `
         <div class="row-between">
-            <span class="eyebrow">Semáforo de 15 días hábiles (validación formal)</span>
             <span class="badge badge-${info.tone}"><span class="status-dot"></span>${UI.escapeHTML(info.label)}</span>
         </div>
         <div class="progress is-${info.tone}" style="height:.375rem"><span style="width:${info.progress}%"></span></div>
@@ -544,7 +543,6 @@ function renderValidacionRequisitos(thesis) {
     root.innerHTML = `
         <section class="requisitos-section">
             <div class="doc-upload-head">
-                <p class="eyebrow">Validación de requisitos</p>
                 <p class="doc-upload-sub">Pago, similitud y carta del asesor</p>
             </div>
             <div class="requisitos-grid">
@@ -1193,7 +1191,12 @@ async function assignJury() {
     }
 
     const total = (response && response.count) || juries.length;
-    UI.notify(`Terna asignada con ${total} jurado(s). Los 15 días hábiles han comenzado a contar.`, 'success');
+    const warnings = (response && Array.isArray(response.warnings)) ? response.warnings.join(' ') : '';
+    UI.notify(
+        `Terna asignada con ${total} jurado(s). Los 15 días hábiles han comenzado a contar.`
+        + (warnings ? ` Nota: ${warnings}` : ''),
+        'success'
+    );
     setTimeout(() => { window.location.href = 'expedientes.php'; }, 1400);
 }
 

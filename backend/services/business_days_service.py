@@ -115,7 +115,9 @@ class BusinessDaysService:
                     overdue_days += 1
                 cursor += timedelta(days=1)
         else:
-            cursor = from_date
+            # El día de inicio no se cuenta: quedan los días hábiles
+            # posteriores hasta la fecha límite (inclusive).
+            cursor = from_date + timedelta(days=1)
             while cursor <= due_date:
                 if cls.is_business_day(cursor, holidays_set):
                     remaining += 1

@@ -17,7 +17,6 @@ include '../includes/sidebar.php';
         <div class="max-w-7xl mx-auto space-y-6 animate-fade-in">
             <div class="page-hero">
                 <div class="min-w-0">
-                    <p class="eyebrow">Secretaría · Posgrado</p>
                     <h1 class="page-title">Control de etapas</h1>
                 </div>
                 <a href="expedientes.php" class="btn btn-outline shrink-0">

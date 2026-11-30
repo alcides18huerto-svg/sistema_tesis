@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Detección de vista
     if (document.getElementById('juradoThesesList')) initJuryList();
     if (document.getElementById('thesisTitle')) loadThesisDetail();
-    if (document.getElementById('evalExpId')) initEvaluationView();
+    if (document.getElementById('evalStageTitle')) initEvaluationView();
     if (document.getElementById('aiReviewBtn')) initAiReview();
 });
 
@@ -169,9 +169,6 @@ function renderThesesTable(list) {
                     <div class="progress is-${dl.tone}"><span style="width:${dl.progress}%"></span></div>
                 </div>
             </td>
-            <td class="terna-cell">
-                ${window.TernaLabels ? window.TernaLabels.compactHtml(JuryState.juries[t.id]) : '—'}
-            </td>
             <td class="col-actions is-wrap">
                 <button type="button" class="btn btn-outline btn-sm" onclick="juradoAbrirDocumento('${encodeURIComponent(t.id)}')"
                         title="Abrir el PDF o Word asignado">
@@ -271,7 +268,7 @@ function updateJuryKpis() {
 /** Fila de tabla con un único mensaje centrado. */
 function renderRowMessage(message, tone) {
     const color = tone === 'danger' ? 'var(--c-red-600)' : 'var(--c-slate-400)';
-    return `<tr><td colspan="7" class="text-center" style="padding:2.5rem;color:${color}">
+    return `<tr><td colspan="6" class="text-center" style="padding:2.5rem;color:${color}">
                 ${UI.escapeHTML(message)}
             </td></tr>`;
 }
@@ -348,7 +345,6 @@ function renderStageTabs(thesis, activeStage, baseFile) {
 
 function renderThesisHeader(t) {
     setText('thesisTitle', t.title || 'Detalle del expediente');
-    setText('thesisExpId', UI.expedientCode(t.id));
     setText('thesisAuthorName', t.author || 'No disponible');
     setText('thesisStudentCode', t.student_code || 'No disponible');
 
@@ -531,7 +527,6 @@ async function initEvaluationView() {
 
     const thesis = await api.get(`/theses/${id}`);
     if (thesis && !thesis.error) {
-        setText('evalExpId', UI.expedientCode(thesis.id));
         setText('evalAuthorName', thesis.author || 'No disponible');
 
         // Mostrar la etapa en el encabezado

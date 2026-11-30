@@ -15,7 +15,6 @@ include '../includes/sidebar.php';
             <!-- Encabezado + herramientas -->
             <div class="page-hero">
                 <div class="min-w-0">
-                    <p class="eyebrow">Mesa de partes</p>
                     <h1 class="page-title">Todos los expedientes</h1>
                 </div>
                 <a href="flujo-etapas.php" class="btn btn-primary shrink-0">

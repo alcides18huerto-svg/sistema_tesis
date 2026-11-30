@@ -15,7 +15,6 @@ include '../includes/sidebar.php';
             <!-- Encabezado -->
             <div class="page-hero">
                 <div class="min-w-0">
-                    <p class="eyebrow">Calendario de grados</p>
                     <h1 class="page-title">Agenda de Sustentaciones</h1>
                 </div>
                 <button type="button" id="agendaProgramarBtn" class="btn btn-primary shrink-0">

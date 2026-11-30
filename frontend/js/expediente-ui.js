@@ -359,15 +359,11 @@
             || null;
         const info = allDone ? STATUS.completado : statusInfo(stage && stage.status);
         const pct = Math.max(0, Math.min(100, Number(flow && flow.progress_percent || 0)));
-        const code = thesis.cut_code || thesis.expediente_code || '';
         const order = stage ? (stage.order || 1) : 1;
 
         return `<section class="exp-header card">
             <div class="exp-header-top">
                 <div class="min-w-0">
-                    <p class="eyebrow">
-                        Expediente de tesis${code ? ` · <span class="exp-code">${esc(code)}</span>` : ''}
-                    </p>
                     <h1 class="exp-title">${esc(thesis.title || 'Expediente de tesis')}</h1>
                     <p class="exp-subtitle">
                         ${allDone

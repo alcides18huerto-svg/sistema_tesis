@@ -216,9 +216,6 @@ function renderModuleCards(container, currentModule, thesis, completed) {
                              style="background:${iconBg};color:${iconColor};">
                             ${stage.n}
                         </div>
-                        <span class="badge ${state === 'done' ? 'badge-success' : state === 'current' ? 'badge-primary' : 'badge-neutral'} shrink-0">
-                            ${state === 'done' ? 'Completada' : state === 'current' ? 'En curso' : 'Bloqueada'}
-                        </span>
                     </div>
                     <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug">
                         ${UI.escapeHTML(stage.title)}
@@ -269,9 +266,6 @@ async function loadStudentDashboard() {
     const bannerDesc  = document.getElementById('studentStatusBannerDesc');
     const accent      = document.getElementById('statusAccent');
     const stepper     = document.getElementById('stageStepper');
-    const stagesGrid  = document.getElementById('studentStages');
-    const stageSummary = document.getElementById('stageSummary');
-    const modalityBadge = document.getElementById('studentModalityBadge');
     const greeting    = document.getElementById('studentGreeting');
     const startBtn    = document.getElementById('studentStartBtn');
     const continueBtn = document.getElementById('studentContinueBtn');
@@ -280,7 +274,8 @@ async function loadStudentDashboard() {
     // Saludo personalizado con la identidad de la sesión PHP.
     const session = UI.session();
     if (greeting && session && session.name) {
-        greeting.textContent = `Hola, ${String(session.name).trim().split(/\s+/)[0]}`;
+        const fullName = String(session.name).replace(/\+/g, ' ').trim().replace(/\s+/g, ' ');
+        greeting.textContent = `Hola ${fullName}`;
     }
 
     const theses = await (window.services?.theses?.list() || api.get('/theses/'));
@@ -293,19 +288,10 @@ async function loadStudentDashboard() {
                 + 'Puedes enviar tu primera solicitud desde Mesa de Partes.';
         }
         if (accent) accent.className = 'absolute inset-y-0 left-0 w-1.5 bg-slate-300';
-        if (stageSummary) {
-            stageSummary.textContent = 'Sin etapa';
-            stageSummary.className = 'badge badge-neutral';
-        }
-        if (modalityBadge) modalityBadge.textContent = 'Sin expediente';
         if (startBtn) startBtn.classList.remove('hidden');
         if (continueBtn) continueBtn.classList.add('hidden');
 
         renderStageStepper(stepper, 0);
-        if (stagesGrid) {
-            UI.emptyState(stagesGrid, 'git-commit-vertical', 'Aún no iniciaste tu trámite',
-                          'Registra tu solicitud en Mesa de Partes para habilitar las etapas.');
-        }
         UI.emptyState(docsList, 'folder-open', 'No hay documentos registrados',
                       'Cuando Secretaría suba el documento oficial aparecerá aquí.');
         UI.emptyState(juriesList, 'users-2', 'No hay jurados designados',
@@ -318,8 +304,6 @@ async function loadStudentDashboard() {
     const thesis = Object.assign({}, current,
         (detailed && !detailed.error) ? detailed : {});
 
-    const statusText = (thesis.status || 'EN_REVISION').replace(/_/g, ' ');
-    const expCode = UI.expedientCode(thesis.id);
     const currentStage = resolveModuleStage(thesis);
     const stageInfo = THESIS_MODULES[currentStage - 1];
     const completed = isThesisCompleted(thesis);
@@ -330,30 +314,11 @@ async function loadStudentDashboard() {
             : `Etapa ${currentStage}: ${stageInfo.title}`;
     }
     if (bannerDesc) {
-        const hint = completed
+        bannerDesc.textContent = completed
             ? 'Tu tesis ya fue sustentada; revisa el acta y la constancia en Seguimiento.'
             : nextStepHint(currentStage);
-        bannerDesc.innerHTML = `Tu expediente <strong class="text-slate-800 font-semibold">`
-            + `${UI.escapeHTML(expCode)}</strong> está en estado `
-            + `<strong class="text-slate-800 font-semibold">${UI.escapeHTML(statusText)}</strong>. `
-            + `${UI.escapeHTML(hint)}`;
     }
     if (accent) accent.className = `absolute inset-y-0 left-0 w-1.5 ${accentForStatus(thesis.status)}`;
-
-    if (stageSummary) {
-        stageSummary.textContent = completed
-            ? 'Tesis concluida'
-            : `Etapa ${currentStage} de ${THESIS_MODULES.length}`;
-        stageSummary.className = completed ? 'badge badge-success' : 'badge badge-primary';
-    }
-
-    if (modalityBadge) {
-        const members = Array.isArray(thesis.members) ? thesis.members : [];
-        const isGroup = thesis.modality === 'GRUPAL' || members.length > 1;
-        modalityBadge.textContent = isGroup
-            ? `Tesista grupal (${members.length || 2})`
-            : 'Tesista individual';
-    }
 
     // Una sola acción principal: lleva siempre a la etapa que sigue en el procedimiento.
     if (startBtn) startBtn.classList.add('hidden');
@@ -368,7 +333,6 @@ async function loadStudentDashboard() {
     }
 
     renderStageStepper(stepper, currentStage, completed);
-    renderModuleCards(stagesGrid, currentStage, thesis, completed);
     renderStudentDocuments(docsList, thesis.documents || []);
     renderStudentJuries(juriesList, thesis.juries || []);
 
@@ -1014,7 +978,6 @@ function renderHistoryDetail(id) {
 
     const summary = thesis.summary || {};
 
-    setTextContent('hdExpediente', UI.expedientCode(thesis.id));
     setTextContent('hdTitle', thesis.title || '—');
     const meta = document.getElementById('hdMeta');
     if (meta) {

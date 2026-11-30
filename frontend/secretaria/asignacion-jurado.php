@@ -19,7 +19,6 @@ include '../includes/sidebar.php';
                         <i data-lucide="scale" width="18" height="18"></i>
                     </div>
                     <div class="min-w-0">
-                        <p class="eyebrow">Conformación del Jurado de Posgrado</p>
                         <h1 class="page-title">Asignar jurados a expediente</h1>
                     </div>
                 </div>

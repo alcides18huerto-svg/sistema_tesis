@@ -3,7 +3,6 @@
  * Navbar superior fijo. Nunca se desplaza; el scroll vive en <main>.
  */
 $base_url   = (isset($is_root) && $is_root) ? '' : '../';
-$role       = $_SESSION['userSession']['role']  ?? '';
 $user_email = $_SESSION['userSession']['email'] ?? '';
 ?>
 <header class="fixed top-0 right-0 left-0 lg:left-64 z-40 h-16 shrink-0
@@ -27,7 +26,6 @@ $user_email = $_SESSION['userSession']['email'] ?? '';
                 <p class="text-xs font-semibold text-white truncate max-w-[12rem]">
                     <?php echo htmlspecialchars($user_email); ?>
                 </p>
-                <span class="eyebrow text-white/70"><?php echo htmlspecialchars($role); ?></span>
             </div>
         </div>
         <?php endif; ?>

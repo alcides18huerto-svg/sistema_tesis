@@ -15,7 +15,6 @@ include '../includes/sidebar.php';
             <!-- Encabezado -->
             <div class="page-hero">
                 <div class="min-w-0">
-                    <p class="eyebrow">Administración</p>
                     <h1 class="page-title">Usuarios del sistema</h1>
                 </div>
                 <button type="button" id="addUserBtn" class="btn btn-primary shrink-0">

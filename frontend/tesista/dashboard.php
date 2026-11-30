@@ -15,14 +15,7 @@ include '../includes/sidebar.php';
             <!-- Saludo -->
             <div class="flex flex-wrap items-center justify-between gap-4">
                 <div class="min-w-0">
-                    <p class="eyebrow">Portal del tesista</p>
                     <h1 class="page-title" id="studentGreeting">Hola, tesista</h1>
-                </div>
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    <span class="badge badge-neutral" id="studentModalityBadge">Tesista</span>
-                    <span class="badge badge-success">
-                        <span class="status-dot"></span> Matrícula activa 2026-I
-                    </span>
                 </div>
             </div>
 
@@ -33,7 +26,6 @@ include '../includes/sidebar.php';
 
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div class="space-y-1 min-w-0">
-                            <span class="eyebrow">Estado actual</span>
                             <h2 class="text-base sm:text-lg font-bold text-slate-900" id="studentStatusBannerTitle">
                                 Cargando…
                             </h2>
@@ -58,66 +50,41 @@ include '../includes/sidebar.php';
 
                     <!-- Stepper de las 3 etapas -->
                     <div class="border-t border-slate-100 mt-4">
-                        <div class="flex flex-wrap items-center justify-between gap-2 mt-4 mb-3">
-                            <span class="eyebrow">Ruta de las 3 etapas</span>
-                            <span id="stageSummary" class="badge badge-primary">Etapa 1 de 3</span>
-                        </div>
                         <div id="stageStepper" class="flex items-start gap-1"></div>
                     </div>
 
                 </div>
             </section>
 
-            <!-- Tarjetas principales: las 3 etapas del módulo Tesista -->
-            <section class="space-y-3">
-                <div class="flex flex-wrap items-end justify-between gap-3">
-                    <div class="min-w-0">
-                        <p class="eyebrow">Proceso de tesis — Módulo Tesista</p>
-                        <h2 class="text-base sm:text-lg font-bold text-slate-900">Etapas del expediente</h2>
+            <!-- Jurado evaluador asignado -->
+            <section class="card">
+                <div class="card-header">
+                    <div class="section-title">
+                        <i data-lucide="users-2" class="w-4 h-4 text-slate-500"></i>
+                        Jurado evaluador asignado
                     </div>
                 </div>
-
-                <div id="studentStages" class="card-grid">
-                    <p class="text-xs text-slate-400 text-center py-4">
-                        <span class="spinner"></span> Cargando etapas…
-                    </p>
+                <div class="card-body">
+                    <ul id="studentJuriesList" class="stack-sm">
+                        <li class="text-xs text-slate-400 text-center py-4">Cargando jurados…</li>
+                    </ul>
                 </div>
             </section>
 
-            <!-- Documentos y jurados -->
-            <div class="grid grid-2">
-
-                <section class="card">
-                    <div class="card-header">
-                        <div class="section-title">
-                            <i data-lucide="folder-check" class="w-4 h-4 text-slate-500"></i>
-                            Mis documentos oficiales
-                        </div>
-                        <span class="text-[11px] font-medium text-slate-400">Cargados por Secretaría</span>
+            <!-- Documentos oficiales -->
+            <section class="card">
+                <div class="card-header">
+                    <div class="section-title">
+                        <i data-lucide="folder-check" class="w-4 h-4 text-slate-500"></i>
+                        Mis documentos oficiales
                     </div>
-                    <div class="card-body">
-                        <ul id="studentDocsList" class="stack-sm">
-                            <li class="text-xs text-slate-400 text-center py-4">Cargando documentos…</li>
-                        </ul>
-                    </div>
-                </section>
-
-                <section class="card">
-                    <div class="card-header">
-                        <div class="section-title">
-                            <i data-lucide="users-2" class="w-4 h-4 text-slate-500"></i>
-                            Jurado evaluador designado
-                        </div>
-                        <span class="text-[11px] font-medium text-slate-400">Terna docente</span>
-                    </div>
-                    <div class="card-body">
-                        <ul id="studentJuriesList" class="stack-sm">
-                            <li class="text-xs text-slate-400 text-center py-4">Cargando jurados…</li>
-                        </ul>
-                    </div>
-                </section>
-
-            </div>
+                </div>
+                <div class="card-body">
+                    <ul id="studentDocsList" class="stack-sm">
+                        <li class="text-xs text-slate-400 text-center py-4">Cargando documentos…</li>
+                    </ul>
+                </div>
+            </section>
 
         </div>
     </main>

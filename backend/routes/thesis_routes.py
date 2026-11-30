@@ -8,6 +8,7 @@ from backend.models.student import Student
 from backend.models.user import User
 from backend.models.teacher import Teacher
 from backend.models.jury import Jury
+from backend.models.system_setting import SystemSetting
 from backend.services.thesis_service import ThesisService
 from backend.services.business_days_service import BusinessDaysService
 from backend.services.document_service import (
@@ -90,19 +91,29 @@ def _is_thesis_closed(thesis):
 
 
 def _thesis_traffic_light(thesis):
-    """Semáforo del plazo de revisión; None si la tesis ya está dictaminada."""
+    """Semáforo de 15 días hábiles contados desde la asignación de la terna."""
     if _is_thesis_closed(thesis):
+        return None
+    if not thesis.juries:
+        # Sin jurados asignados el plazo aún no ha empezado.
         return None
     current_stage = getattr(thesis, 'current_stage', 'PROYECTO') or 'PROYECTO'
     for jury in thesis.juries:
-        # Buscar la evaluación de la etapa activa
         stage_eval = next(
             (e for e in jury.evaluations if getattr(e, 'eval_stage', 'PROYECTO') == current_stage),
             None
         )
         evaluation = stage_eval or (jury.evaluations[0] if jury.evaluations else None)
-        if evaluation and evaluation.due_date:
-            return BusinessDaysService.get_traffic_light_status(evaluation.due_date.date())
+        if not evaluation:
+            continue
+        # start_date se registra al asignar la terna: ahí inicia el cómputo.
+        start = evaluation.start_date or thesis.submission_date
+        if not start:
+            continue
+        start = start.date() if hasattr(start, 'date') else start
+        due = BusinessDaysService.calculate_due_date(
+            start, BusinessDaysService.get_business_days_deadline())
+        return BusinessDaysService.get_traffic_light_status(due)
     return None
 
 @thesis_bp.route('/academic-config', methods=['GET'])
@@ -415,11 +426,32 @@ def assign_jury(thesis_id):
             )
         }), 400
 
-    if len(juries_list) > MAX_JURIES:
+    # ACCESITARIO no cuenta en la terna evaluadora de 5.
+    accesitario_count = assigned_roles.count('ACCESITARIO')
+    base_count = len(assigned_roles) - accesitario_count
+
+    # Restricción de accesitarios: habilitado desde Administrador.
+    # Deshabilitado -> 1 accesitario; habilitado -> máximo 2 accesitarios.
+    accesitarios_enabled = str(
+        SystemSetting.get('accesitarios_enabled', '0') or '0'
+    ).strip().lower() in ('1', 'true', 'yes', 'on')
+    max_accesitarios = 2 if accesitarios_enabled else 1
+
+    if base_count > MAX_JURIES:
         return jsonify({
             "error": (
                 f"El jurado de Posgrado admite como máximo {MAX_JURIES} especialistas "
                 "(3 titulares + 1 auxiliar + 1 auditor)"
+            )
+        }), 400
+
+    if accesitario_count > max_accesitarios:
+        return jsonify({
+            "error": (
+                f"El jurado admite como máximo {max_accesitarios} accesitario(s). "
+                "Habilite la restricción de dos accesitarios desde Administrador."
+                if not accesitarios_enabled else
+                f"El jurado admite como máximo {max_accesitarios} accesitarios."
             )
         }), 400
 
@@ -437,8 +469,11 @@ def assign_jury(thesis_id):
         if tid not in existing_ids:
             return jsonify({"error": f"El docente con ID {tid} no existe"}), 404
 
-    # Los complementos deben respetar la categoría docente (1 auxiliar + 1 auditor).
+    # La categoría docente se reporta como aviso, nunca como bloqueo: la
+    # Secretaría debe poder conformar la terna aunque el escalafón del
+    # docente seleccionado no coincida con el rol complementario.
     teachers_by_id = {t.id: t for t in existing_teachers}
+    warnings = []
     for item in juries_list:
         role = (item.get('role') or 'JURADO').upper()
         if role not in ALLOWED_POSGRADO_ROLES:
@@ -447,9 +482,11 @@ def assign_jury(thesis_id):
             expected = next(c for c, r in CATEGORY_EXTRA_ROLE.items() if r == role)
             teacher = teachers_by_id.get(int(item['teacher_id']))
             if teacher and TeacherService.category_of(teacher) != expected:
-                return jsonify({
-                    "error": f"El rol {role} requiere un docente {category_label(expected).lower()}"
-                }), 400
+                warnings.append(
+                    f"Docente {getattr(teacher, 'teacher_code', None) or teacher.id} "
+                    f"tiene categoría {category_label(TeacherService.category_of(teacher))} "
+                    f"y ocupa el rol {role}."
+                )
 
     requester_role = canonical_role_name(get_request_role())
     solo_jurados = _is_truthy(data.get('solo_jurados'))
@@ -501,7 +538,8 @@ def assign_jury(thesis_id):
 
     return jsonify({
         "message": f"Se asignaron {len(assigned)} jurados exitosamente con plazo de 15 días hábiles",
-        "count": len(assigned)
+        "count": len(assigned),
+        "warnings": warnings,
     }), 200
 
 # Documentos obligatorios que el tesista adjunta a la solicitud.

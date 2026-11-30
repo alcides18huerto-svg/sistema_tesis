@@ -14,7 +14,6 @@ include '../includes/sidebar.php';
 
             <div class="page-hero">
                 <div class="min-w-0">
-                    <p class="eyebrow">Parámetros normativos</p>
                     <h1 class="page-title">Feriados y días no laborables</h1>
                 </div>
             </div>

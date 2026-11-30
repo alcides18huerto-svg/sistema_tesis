@@ -27,7 +27,11 @@
         const meta = document.querySelector('meta[name="user-session"]');
         if (!meta) return null;
         try {
-            return JSON.parse(decodeURIComponent(meta.getAttribute('content') || ''));
+            // rawurlencode en PHP codifica los espacios como %20; se toleran
+            // sesiones antiguas codificadas con urlencode ('+' = espacio).
+            return JSON.parse(decodeURIComponent(
+                (meta.getAttribute('content') || '').replace(/\+/g, ' ')
+            ));
         } catch (e) {
             return null;
         }

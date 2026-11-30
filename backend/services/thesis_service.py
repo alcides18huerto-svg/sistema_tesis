@@ -1,4 +1,4 @@
-from datetime import datetime, date
+from datetime import datetime
 from backend.models.thesis import Thesis
 from backend.models.jury import Jury
 from backend.models.evaluation import Evaluation
@@ -34,8 +34,10 @@ class ThesisService:
                 target=THESIS_STATUS_EN_REVISION,
             )
 
-        # Calcular fecha de vencimiento (15 días hábiles a partir de hoy)
-        due_date = BusinessDaysService.calculate_due_date(date.today(), 15)
+        # El cómputo de 15 días hábiles empieza al asignar la terna.
+        assigned_at = datetime.utcnow()
+        due_date = BusinessDaysService.calculate_due_date(
+            assigned_at.date(), BusinessDaysService.get_business_days_deadline())
         due_datetime = datetime.combine(due_date, datetime.max.time())
 
         if not juries_list:
@@ -72,7 +74,7 @@ class ThesisService:
                 jury_id=jury.id,
                 eval_stage="PROYECTO",
                 status="PENDIENTE",
-                start_date=datetime.utcnow(),
+                start_date=assigned_at,
                 due_date=due_datetime
             )
             db.session.add(eval_entry)
