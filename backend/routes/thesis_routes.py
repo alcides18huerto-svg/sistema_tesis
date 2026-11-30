@@ -14,7 +14,7 @@ from backend.services.document_service import (
     REQUIRED_REQUEST_TYPES,
     ALLOWED_TYPES as DOCUMENT_TYPE_LABELS,
 )
-from backend.services.thesis_state_machine import ThesisStateError
+from backend.services.thesis_state_machine import ThesisStateError, ThesisStateMachine
 from backend.services.audit_service import AuditService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
 from backend.utils.constants import (
@@ -29,8 +29,6 @@ from backend.utils.constants import (
     TEACHER_CATEGORY_AUXILIAR,
     TEACHER_CATEGORY_PRINCIPAL,
     THESIS_MIN_JURIES,
-    DEFENSE_MIN_SCORE,
-    ENFORCE_DEFENSE_MIN_SCORE,
 )
 from backend.utils import academic_config
 from backend.services.teacher_service import TeacherService, category_label
@@ -61,6 +59,29 @@ def _is_truthy(value):
     if isinstance(value, bool):
         return value
     return str(value or "").strip().lower() in ("1", "true", "yes", "si", "sí")
+
+
+# Roles que pueden registrar actos institucionales del expediente
+# (etapa, similitud, ética, programación y acta de sustentación, repositorio).
+INSTITUTIONAL_ROLES = (ROLE_SECRETARIA, 'ADMINISTRADOR')
+
+# Nota mínima aprobatoria de la sustentación (escala vigesimal).
+DEFENSE_MIN_PASSING_SCORE = 14.0
+DEFENSE_MAX_SCORE = 20.0
+
+
+def _deny_unless_can_access(thesis):
+    """Devuelve una respuesta 403 si el usuario actual no puede ver el expediente.
+
+    Cierra el acceso a expedientes ajenos (IDOR) en las rutas que antes solo
+    exigían estar autenticado. Devuelve ``None`` si el acceso está permitido.
+    """
+    if not can_access_thesis(get_request_user(), get_request_role(), thesis):
+        return jsonify({
+            "error": "Acceso Denegado",
+            "message": "No tiene permisos sobre este expediente."
+        }), 403
+    return None
 
 
 def _is_thesis_closed(thesis):
@@ -936,13 +957,16 @@ def formal_review(thesis_id):
 
 
 @thesis_bp.route('/<int:thesis_id>/stage', methods=['PUT'])
-@role_required(ROLE_SECRETARIA, ROLE_ADMIN)
+@role_required(*INSTITUTIONAL_ROLES)
 def update_thesis_stage(thesis_id):
     """Actualiza la etapa del flujo del procedimiento (1 a 6)."""
     t = Thesis.query.get_or_404(thesis_id)
     data = request.get_json() or {}
-    new_stage = data.get('stage')
-    if not new_stage or int(new_stage) < 1 or int(new_stage) > 6:
+    try:
+        new_stage = int(data.get('stage'))
+    except (TypeError, ValueError):
+        new_stage = None
+    if new_stage is None or new_stage < 1 or new_stage > 6:
         return jsonify({"error": "La etapa debe ser un número entero entre 1 y 6"}), 400
 
     # Validación normativa de avance (documentos + conformidad de 3 jurados).
@@ -977,7 +1001,7 @@ def update_thesis_stage(thesis_id):
 
 
 @thesis_bp.route('/<int:thesis_id>/turnitin', methods=['POST'])
-@role_required(ROLE_SECRETARIA, ROLE_ADMIN)
+@role_required(*INSTITUTIONAL_ROLES)
 def update_turnitin(thesis_id):
     """Módulo de carga de informes de similitud/antiplagio Turnitin (Pestaña 4)."""
     t = Thesis.query.get_or_404(thesis_id)
@@ -1009,7 +1033,7 @@ def update_turnitin(thesis_id):
 
 
 @thesis_bp.route('/<int:thesis_id>/ethics', methods=['POST'])
-@role_required(ROLE_SECRETARIA, ROLE_ADMIN)
+@role_required(*INSTITUTIONAL_ROLES)
 def update_ethics(thesis_id):
     """Check-list de validación ética para investigaciones en Psicología (Pestaña 4)."""
     import json
@@ -1160,7 +1184,7 @@ def sign_thesis_meeting(thesis_id, meeting_id):
 
 
 @thesis_bp.route('/<int:thesis_id>/schedule-defense', methods=['POST'])
-@role_required(ROLE_SECRETARIA, ROLE_ADMIN)
+@role_required(*INSTITUTIONAL_ROLES)
 def schedule_defense(thesis_id):
     """Programación de la sustentación pública del grado (Pestaña 5)."""
     t = Thesis.query.get_or_404(thesis_id)
@@ -1195,7 +1219,7 @@ def schedule_defense(thesis_id):
 
 
 @thesis_bp.route('/<int:thesis_id>/defense-act', methods=['POST'])
-@role_required(ROLE_SECRETARIA, ROLE_ADMIN)
+@role_required(*INSTITUTIONAL_ROLES)
 def save_defense_act(thesis_id):
     """Módulo de deliberación y firma del Acta de Sustentación (Pestaña 5)."""
     t = Thesis.query.get_or_404(thesis_id)
@@ -1206,36 +1230,52 @@ def save_defense_act(thesis_id):
     if not result or result not in ('UNANIMIDAD', 'MAYORIA', 'DESAPROBADO'):
         return jsonify({"error": "Resultado de sustentación inválido. Debe ser: UNANIMIDAD, MAYORIA o DESAPROBADO"}), 400
 
-    nota = None
-    if score is not None and str(score).strip() != '':
+    # Solo un expediente con proyecto/borrador aprobado puede sustentarse.
+    if (t.status or '').upper() != 'APROBADO':
+        return jsonify({
+            "error": "El expediente debe estar APROBADO para registrar el acta de sustentación.",
+            "status": t.status,
+        }), 409
+
+    # Nota vigesimal: obligatoria si aprueba, opcional si desaprueba.
+    parsed_score = None
+    if score is not None and score != '':
         try:
-            nota = float(score)
-        except (ValueError, TypeError):
-            return jsonify({"error": "La nota de sustentación debe ser numérica."}), 400
-        if not (0 <= nota <= 20):
-            return jsonify({"error": "La nota debe estar entre 0 y 20."}), 400
-        # Regla PENDIENTE DE VALIDACIÓN INSTITUCIONAL: solo se aplica si se
-        # habilita explícitamente tras validar la ficha SGC M2.1.5.5 / M2.2.5.5.
-        if ENFORCE_DEFENSE_MIN_SCORE:
-            aprobado = result in ('UNANIMIDAD', 'MAYORIA')
-            if aprobado and nota < DEFENSE_MIN_SCORE:
-                return jsonify({"error": f"El promedio mínimo aprobatorio es {DEFENSE_MIN_SCORE:.0f}. Con {nota:.1f} el resultado debe ser DESAPROBADO."}), 400
-            if result == 'DESAPROBADO' and nota >= DEFENSE_MIN_SCORE:
-                return jsonify({"error": f"Con un promedio de {nota:.1f} el resultado no puede ser DESAPROBADO."}), 400
+            parsed_score = float(score)
+        except (TypeError, ValueError):
+            return jsonify({"error": "La nota debe ser un número."}), 400
+        if parsed_score < 0 or parsed_score > DEFENSE_MAX_SCORE:
+            return jsonify({"error": f"La nota debe estar entre 0 y {int(DEFENSE_MAX_SCORE)}."}), 400
+
+    approved_result = result in ('UNANIMIDAD', 'MAYORIA')
+    if approved_result:
+        if parsed_score is None:
+            return jsonify({"error": "Debe registrar la nota para un resultado aprobatorio."}), 400
+        if parsed_score < DEFENSE_MIN_PASSING_SCORE:
+            return jsonify({
+                "error": f"La nota mínima aprobatoria es {int(DEFENSE_MIN_PASSING_SCORE)}; "
+                         f"no es compatible con el resultado {result}."
+            }), 400
+    elif parsed_score is not None and parsed_score >= DEFENSE_MIN_PASSING_SCORE:
+        return jsonify({
+            "error": f"Una nota de {parsed_score:g} es aprobatoria; no es compatible con DESAPROBADO."
+        }), 400
+
+    if approved_result:
+        # Única vía autorizada para cambiar de estado: la máquina de estados.
+        try:
+            ThesisStateMachine.transition(t, 'SUSTENTADO')
+        except ThesisStateError as exc:
+            return jsonify({"error": exc.message}), 409
+        t.stage = 6 # Etapa 6: Trámite de grado y depósito
+    # Si desaprueba, el expediente permanece APROBADO para poder programar una
+    # nueva sustentación (no se cierra de forma terminal).
 
     t.defense_result = result
-    if nota is not None:
-        t.defense_score = nota
-
+    t.defense_score = parsed_score
     t.defense_act_signed = True
     year = t.submission_date.year if t.submission_date else datetime.utcnow().year
     t.defense_act_number = f"ACTA-SUST-{str(t.id).zfill(4)}-{year}-FPSI"
-
-    if result in ('UNANIMIDAD', 'MAYORIA'):
-        t.status = 'SUSTENTADO'
-        t.stage = 6 # Etapa 6: Trámite de grado y depósito
-    else:
-        t.status = 'RECHAZADO'
 
     db.session.commit()
     AuditService.log(f"Acta de sustentación firmada: {result} (Nota: {score})", entity_type="THESIS", entity_id=thesis_id)
@@ -1250,7 +1290,7 @@ def save_defense_act(thesis_id):
 
 
 @thesis_bp.route('/<int:thesis_id>/repository', methods=['POST'])
-@role_required(ROLE_SECRETARIA, ROLE_ADMIN)
+@role_required(*INSTITUTIONAL_ROLES)
 def register_repository(thesis_id):
     """Registro de depósito en Repositorio Institucional SUNEDU/RENATI (Etapa 6)."""
     t = Thesis.query.get_or_404(thesis_id)

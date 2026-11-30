@@ -22,8 +22,10 @@ from backend.models.ai_prediction import AIPrediction
 from backend.models.ai_llm_config import AILLMConfig
 from backend.models.revoked_token import RevokedToken
 from backend.models.thesis_stage import ThesisStage, StageObservation, StageEvent
+from backend.models.stage_step import StageStep
 
 __all__ = [
+    "StageStep",
     "Role",
     "User",
     "Student",

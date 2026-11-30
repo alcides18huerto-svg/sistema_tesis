@@ -11,6 +11,7 @@ from backend.models.teacher import Teacher
 from backend.models.student import Student
 from backend.models.thesis_stage import STAGE_REQUIRED_DOCS
 from backend.services.stage_flow_service import StageFlowService, StageFlowError
+from backend.services.workflow_service import WorkflowService
 from backend.services.document_service import DocumentService
 from backend.services.audit_service import AuditService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
@@ -43,6 +44,35 @@ def get_flow(thesis_id):
     if err:
         return err
     return jsonify(StageFlowService.get_flow(t)), 200
+
+
+@stage_bp.route("/thesis/<int:thesis_id>/workflow", methods=["GET"])
+@token_required
+def get_workflow(thesis_id):
+    """Pasos de cada etapa (Proyecto, Borrador, Sustentación, Cierre) del expediente."""
+    t, err = _thesis_or_404(thesis_id)
+    if err:
+        return err
+    return jsonify(WorkflowService.get_workflow(t)), 200
+
+
+@stage_bp.route("/thesis/<int:thesis_id>/workflow/<stage_code>/<step_code>/complete", methods=["POST"])
+@token_required
+def complete_workflow_step(thesis_id, stage_code, step_code):
+    """Completa el paso activo. El rol responsable lo valida el servicio."""
+    t, err = _thesis_or_404(thesis_id)
+    if err:
+        return err
+    data = request.get_json(silent=True) or {}
+    def work():
+        row = WorkflowService.complete_step(
+            t, stage_code.upper(), step_code.upper(), get_request_user(), get_request_role(),
+            decision=data.get("decision"),
+            note=sanitize_string(str(data.get("note") or "")),
+            reference=sanitize_string(str(data.get("reference") or "")))
+        return jsonify({"message": "Paso registrado", "step": row.to_dict(),
+                        "workflow": WorkflowService.get_workflow(t)}), 200
+    return _run(work)
 
 
 @stage_bp.route("/my/flow", methods=["GET"])
