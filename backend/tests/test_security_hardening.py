@@ -14,6 +14,8 @@ from flask_jwt_extended import create_access_token  # noqa: E402
 from backend.app import create_app  # noqa: E402
 from backend.extensions import db  # noqa: E402
 from backend.models.role import Role  # noqa: E402
+from backend.models.student import Student  # noqa: E402
+from backend.models.thesis import Thesis  # noqa: E402
 from backend.models.user import User  # noqa: E402
 from backend.services import llm_service  # noqa: E402
 from backend.utils.validators import validate_upload_content  # noqa: E402
@@ -118,6 +120,74 @@ class TestSecurityHardening(unittest.TestCase):
             source = fh.read()
         self.assertNotIn('PROXY_BODY', source)
         self.assertNotIn('sistema_tesis_debug_proxy.log', source)
+
+
+class TestMessagesBoundToStudent(unittest.TestCase):
+    """El destinatario de un mensaje debe ser el titular del expediente."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = create_app()
+        cls.client = cls.app.test_client()
+
+    def setUp(self):
+        self.ctx = self.app.app_context()
+        self.ctx.push()
+        db.drop_all()
+        db.create_all()
+        roles = {n: Role(name=n, description=n) for n in ('SECRETARIA', 'TESISTA')}
+        db.session.add_all(roles.values())
+        db.session.flush()
+
+        def user(email, role):
+            u = User(email=email, first_name='Msg', last_name='Prueba',
+                     role_id=roles[role].id, is_active=True)
+            u.set_password(PASSWORD)
+            db.session.add(u)
+            db.session.flush()
+            return u
+
+        staff = user('msg-staff@unheval.edu.pe', 'SECRETARIA')
+        owner = user('msg-owner@unheval.edu.pe', 'TESISTA')
+        other = user('msg-other@unheval.edu.pe', 'TESISTA')
+        s1 = Student(user_id=owner.id, student_code='MSG001', faculty='Psicología', school='Posgrado')
+        s2 = Student(user_id=other.id, student_code='MSG002', faculty='Psicología', school='Posgrado')
+        db.session.add_all([s1, s2])
+        db.session.flush()
+        self.thesis = Thesis(title='Tesis mensajería', student_id=s1.id, status='REGISTRADO')
+        db.session.add(self.thesis)
+        db.session.commit()
+        self.staff_token = create_access_token(identity=str(staff.id),
+                                               additional_claims={'role': 'SECRETARIA'})
+        self.owner_id, self.other_id = owner.id, other.id
+
+    def tearDown(self):
+        db.session.remove()
+        db.drop_all()
+        self.ctx.pop()
+
+    def _post(self, recipient_id):
+        return self.client.post('/api/messages/', data={
+            'content': 'Mensaje de prueba',
+            'thesis_id': str(self.thesis.id),
+            'recipient_id': str(recipient_id),
+        }, headers={'Authorization': f'Bearer {self.staff_token}'},
+            content_type='multipart/form-data')
+
+    def test_thesis_list_exposes_student_id(self):
+        resp = self.client.get('/api/theses/',
+                               headers={'Authorization': f'Bearer {self.staff_token}'})
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('student_id', resp.get_json()[0])
+
+    def test_message_to_wrong_student_rejected(self):
+        resp = self._post(self.other_id)
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('tesista titular', resp.get_json()['error'])
+
+    def test_message_to_thesis_owner_accepted(self):
+        resp = self._post(self.owner_id)
+        self.assertEqual(resp.status_code, 201)
 
 
 if __name__ == '__main__':

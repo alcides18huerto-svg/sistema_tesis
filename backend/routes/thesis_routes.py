@@ -217,6 +217,7 @@ def list_theses():
             "ethics_approved": bool(getattr(t, 'ethics_approved', False)),
             "resolution_number": resolution_num,
             "author": author_name,
+            "student_id": t.student_id,
             "student_code": (t.author.student_code if t.author else None),
             "advisor_name": t.advisor_name,
             "advisor_teacher_id": getattr(t, 'advisor_teacher_id', None),

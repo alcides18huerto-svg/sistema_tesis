@@ -62,6 +62,8 @@ async function loadSecretariaDashboard() {
     const tbody = document.getElementById('recentThesesList');
     if (!tbody) return;
 
+    loadSecretariaAlertas();
+
     const theses = await (window.services?.theses?.list() || api.get('/theses/'));
 
     if (!Array.isArray(theses)) {
@@ -114,6 +116,60 @@ async function loadSecretariaDashboard() {
 function setKpi(elementId, value) {
     const el = document.getElementById(elementId);
     if (el) el.textContent = value;
+}
+
+/**
+ * Panel de alertas derivado de reportes que ya existen en el backend.
+ * Solo lectura: no cambia estados ni niveles de acceso.
+ */
+async function loadSecretariaAlertas() {
+    const list = document.getElementById('alertasList');
+    if (!list) return;
+    try {
+        const reports = window.services && window.services.reports;
+        const [overdue, kpis, traffic] = await Promise.all([
+            reports ? reports.overdueEvaluations() : api.get('/evaluations/overdue'),
+            reports ? reports.kpis() : api.get('/reports/posgrado-kpis'),
+            reports ? reports.trafficLight() : api.get('/reports/traffic-light'),
+        ]);
+
+        const overdueCount = Array.isArray(overdue) ? overdue.length : 0;
+        setKpi('alertOverdueEval', overdueCount);
+        setKpi('alertLateJurors', (kpis && kpis.overdue_teachers_count) || 0);
+        setKpi('alertOldObservations', (kpis && kpis.pending_observations_count) || 0);
+
+        const risky = (Array.isArray(traffic) ? traffic : []).filter(t => {
+            const light = t.traffic_light || {};
+            return light.is_overdue || light.state === 'POR_VENCER';
+        }).slice(0, 5);
+
+        if (!risky.length) {
+            list.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">Sin alertas activas.</p>';
+            return;
+        }
+
+        list.innerHTML = risky.map(t => {
+            const light = t.traffic_light || {};
+            const overdueDays = Number(light.overdue_days || 0);
+            const remaining = Number(light.remaining_days || 0);
+            const label = light.is_overdue
+                ? `Vencido ${overdueDays} d\u00eda${overdueDays === 1 ? '' : 's'} h\u00e1bil${overdueDays === 1 ? '' : 'es'}`
+                : `Por vencer en ${remaining} d\u00eda${remaining === 1 ? '' : 's'} h\u00e1bil${remaining === 1 ? '' : 'es'}`;
+            const tone = light.is_overdue ? 'badge-danger' : 'badge-warning';
+            return `<a href="ver-expediente.php?id=${encodeURIComponent(t.id)}" class="row gap-2 rounded-lg border border-slate-200 px-3 py-2 hover:bg-slate-50">
+                <span class="badge ${tone}">${UI.escapeHTML(label)}</span>
+                <span class="mono text-xs font-semibold" style="color:var(--c-primary-dark)">${UI.escapeHTML(t.title || ('Expediente ' + t.id))}</span>
+                <span class="text-xs text-slate-400 truncate">${UI.escapeHTML(t.author || '')}</span>
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400 ml-auto"></i>
+            </a>`;
+        }).join('');
+        if (window.UI && typeof UI.refreshIcons === 'function') UI.refreshIcons();
+    } catch (_) {
+        setKpi('alertOverdueEval', '—');
+        setKpi('alertLateJurors', '—');
+        setKpi('alertOldObservations', '—');
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">No se pudieron cargar las alertas.</p>';
+    }
 }
 
 /* ===================================================================== */

@@ -9,6 +9,7 @@ from werkzeug.utils import secure_filename
 from backend.extensions import db
 from backend.models.message import Message
 from backend.models.user import User
+from backend.models.student import Student
 from backend.models.thesis import Thesis
 from backend.models.notification import Notification
 from backend.utils.decorators import token_required, get_request_user, get_request_role
@@ -120,8 +121,14 @@ def create_message():
             return jsonify({'error': 'Destinatario no encontrado.'}), 404
         recipient_role = ROLE_TESISTA
         recipient_id = recipient.id
-        if thesis and not can_access_thesis(user, role, thesis):
-            return jsonify({'error': 'Expediente no válido.'}), 403
+        if thesis:
+            if not can_access_thesis(user, role, thesis):
+                return jsonify({'error': 'Expediente no válido.'}), 403
+            owner = Student.query.get(thesis.student_id)
+            if not owner or owner.user_id != recipient.id:
+                return jsonify({
+                    'error': 'El destinatario debe ser el tesista titular del expediente seleccionado.'
+                }), 400
     else:
         return jsonify({'error': 'Su rol no puede enviar mensajes.'}), 403
 

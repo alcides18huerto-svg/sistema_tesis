@@ -100,6 +100,12 @@ La gestión de jurados existe en **un solo lugar**: `asignacion-jurado.php` (reg
 
 Administración **no manda** en el procedimiento: su rol es de soporte y vigilancia. El panel central sólo muestra indicadores; la navegación vive en el sidebar y el historial en `auditoria.php`.
 
+## ADR-005 — Alertas de plazos y mensajería por estudiante
+
+**Alertas (solo lectura):** el panel de Secretaría muestra un centro de alertas derivado de reportes existentes (`/api/reports/posgrado-kpis`, `/api/reports/traffic-light`, `/api/evaluations/overdue`): dictámenes vencidos, jurados con atraso, observaciones sin corregir y hasta 5 expedientes en semáforo rojo/ámbar con enlace a `ver-expediente.php`. No escribe en la BD, no añade endpoints ni cambia roles; si falla un reporte, muestra "—" y el panel sigue operativo.
+
+**Mensajería:** el panel de Secretaría se organiza **por estudiante** (lista de conversaciones con no leídos y búsqueda por nombre/código). Al elegir un expediente, el destinatario se fija al titular de la tesis; el backend valida esa relación en `POST /api/messages/` y devuelve 400 si el `recipient_id` no corresponde al estudiante titular. El tesista sigue teniendo una sola conversación con Secretaría.
+
 ## 6. Pendiente (siguiente iteración, fuera de este cambio)
 
 - Retirar el prototipo `posgrado/index.php` (6 pestañas) o convertirlo sólo en consola de reportes institucionales.

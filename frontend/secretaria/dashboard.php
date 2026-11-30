@@ -55,6 +55,53 @@ include '../includes/sidebar.php';
                 </div>
             </div>
 
+            <!-- Alertas de plazos (solo lectura, derivada de reportes existentes) -->
+            <section class="panel" id="alertasPanel">
+                <div class="card-header">
+                    <div class="section-title">
+                        <i data-lucide="alert-triangle" width="17" height="17" style="color:var(--c-amber-700)"></i>
+                        Alertas de plazos
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="loadSecretariaAlertas()">
+                        <i data-lucide="refresh-cw" width="14" height="14"></i><span>Actualizar</span>
+                    </button>
+                </div>
+                <div class="card-body space-y-3">
+                    <div class="grid grid-3">
+                        <div class="metric">
+                            <div class="metric-icon" style="background:#fef2f2;color:#dc2626">
+                                <i data-lucide="timer" width="19" height="19"></i>
+                            </div>
+                            <div>
+                                <p class="metric-value" id="alertOverdueEval">—</p>
+                                <p class="metric-label">Dictámenes vencidos</p>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-icon" style="background:var(--c-amber-50);color:var(--c-amber-700)">
+                                <i data-lucide="users" width="19" height="19"></i>
+                            </div>
+                            <div>
+                                <p class="metric-value" id="alertLateJurors">—</p>
+                                <p class="metric-label">Jurados con atraso</p>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-icon" style="background:var(--c-amber-50);color:var(--c-amber-700)">
+                                <i data-lucide="message-circle-warning" width="19" height="19"></i>
+                            </div>
+                            <div>
+                                <p class="metric-value" id="alertOldObservations">—</p>
+                                <p class="metric-label">Observaciones sin corregir</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="alertasList" class="space-y-2">
+                        <p class="text-xs text-slate-400 text-center py-3"><span class="spinner"></span> Cargando alertas…</p>
+                    </div>
+                </div>
+            </section>
+
             <!-- Contenido: acciones + expedientes recientes -->
             <div class="grid-aside">
 
@@ -137,4 +184,5 @@ include '../includes/sidebar.php';
 <script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/config.js') ?: 1; ?>"></script>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
+<script src="../js/services/reportService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/reportService.js') ?: 1; ?>"></script>
 <script src="secretaria.js?v=<?php echo @filemtime(__DIR__ . '/secretaria.js') ?: 1; ?>"></script>
