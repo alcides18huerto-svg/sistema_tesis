@@ -98,11 +98,11 @@ La gestión de jurados existe en **un solo lugar**: `asignacion-jurado.php` (reg
 | 4 | **Secretaría / Dirección** | Cierra el acta, gestiona grado y depósito | — |
 | — | **Administración** | Usuarios, roles, feriados, auditoría, IA y supervisión global | **No ejecuta acciones académicas**: sólo observa el trabajo de los demás |
 
-Este orden se muestra ahora en `administrador/dashboard.php` como "Flujo de responsables". Administración **no manda** en el procedimiento: su rol es de soporte y vigilancia.
+Administración **no manda** en el procedimiento: su rol es de soporte y vigilancia. El panel central sólo muestra indicadores; la navegación vive en el sidebar y el historial en `auditoria.php`.
 
 ## 6. Pendiente (siguiente iteración, fuera de este cambio)
 
 - Retirar el prototipo `posgrado/index.php` (6 pestañas) o convertirlo sólo en consola de reportes institucionales.
 - Unificar los 6 mapas de estados de etapa en un único `workflow.js` consumido por los 3 roles.
-- ~~Dar sidebar a `ia/` y `reportes/`~~ **Hecho**: ambos usan el layout del sistema, iconos Lucide y están enlazados por rol (IA: Admin/Secretaría/Jurado; Reportes: Admin/Secretaría).
+- ~~Dar sidebar a `ia/` y `reportes/`~~ **IA retirado**: el centro de IA y sus tres herramientas se eliminaron; solo se conserva `administrador/asistente-ia.php` (API key y configuración del agente). Reportes: Admin/Secretaría.
 - Reducir el texto legal de `posgrado/index.php` a un resumen + documento descargable.

@@ -121,7 +121,7 @@ if ($http_code === 200 && isset($data['token'])) {
     }
 
     $redirect_map = [
-        'ADMINISTRADOR' => 'administrador/dashboard.php',
+        'ADMINISTRADOR' => 'administrador/supervision.php',
         'SECRETARIA'    => 'secretaria/dashboard.php',
         'JURADO'        => 'jurado/listado.php',
         'TESISTA'       => 'tesista/dashboard.php',

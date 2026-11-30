@@ -91,8 +91,7 @@
       <dl class="stack-xs text-xs">
         <div class="row-between"><dt class="text-slate-500">Estado actual</dt><dd class="font-bold">${esc(cur ? cur.name : "Completado")}</dd></div>
         <div class="row-between"><dt class="text-slate-500">Etapas completadas</dt><dd class="font-bold">${done}/3</dd></div>
-        <div class="row-between"><dt class="text-slate-500">N° Mesa de Partes (CUT)</dt><dd class="font-bold">${esc(t.cut_code || t.expediente_code || "—")}</dd></div>
-        <div class="row-between"><dt class="text-slate-500">Expediente</dt><dd class="font-bold">${esc(t.expediente_code || "—")}</dd></div>
+        <div class="row-between"><dt class="text-slate-500">N.º de expediente</dt><dd class="font-bold">${esc(t.cut_code || t.expediente_code || "—")}</dd></div>
       </dl>
       ${cur && cur.deadline && window.StageDocuments ? window.StageDocuments.deadlineHtml(cur.deadline) : ""}
       <h4 class="eyebrow">Historial de eventos</h4><ul>${events}</ul></aside>`;

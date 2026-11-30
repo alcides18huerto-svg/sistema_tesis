@@ -53,26 +53,11 @@ const Etapa1Proyecto = (() => {
         thesis = flow.thesis;
         stage1 = flow.stages.find(s => s.order === 1) || flow.stages[0];
 
-        // Cabecera global: stepper de 3 etapas + estado + semáforo de 15 días.
+        // Vista mínima: proceso → documentos a subir → docentes asignados.
         renderExpedienteHeader(flow);
-
-        // Verificar restricción: etapa 1 siempre está disponible (es la primera)
         renderContinuidad();
-
-        renderMeta(thesis);
-        renderProgress(flow.progress_percent, flow.current_stage);
-        renderSteps();
+        renderTeachers(thesis);
         await renderActionPanel();
-        renderDocuments();
-        renderChecklist();
-        renderObservations();
-        // El panel de subsanación se inyecta en renderObservations: enlazar
-        // sus botones DESPUÉS de insertarlo (antes no existen en el DOM).
-        attachActionListeners();
-        renderTimeline(flow.events || []);
-        renderResolution();
-        applyTabs();
-
         window.UI.refreshIcons();
     }
 
@@ -84,31 +69,33 @@ const Etapa1Proyecto = (() => {
         stage1 = flow.stages.find(s => s.order === 1) || flow.stages[0];
         renderExpedienteHeader(flow);
         renderContinuidad();
-        renderMeta(thesis);
-        renderProgress(flow.progress_percent, flow.current_stage);
-        renderSteps();
+        renderTeachers(thesis);
         await renderActionPanel();
-        renderDocuments();
-        renderChecklist();
-        renderObservations();
-        // El panel de subsanación se inyecta en renderObservations: enlazar
-        // sus botones DESPUÉS de insertarlo (antes no existen en el DOM).
-        attachActionListeners();
-        renderTimeline(flow.events || []);
-        renderResolution();
-        applyTabs();
     }
 
-    /** Reordena los cards existentes en las 4 pestañas de la etapa. */
-    function applyTabs() {
-        if (!window.EtapaTabs) return;
-        window.EtapaTabs.mount('e1Tabs', {
-            docs: ['e1ActionPanel', 'e1Meta', 'e1ChecklistSection', 'e1DocsSection'],
-            // Un solo bloque de seguimiento (sin pasos ni trazabilidad duplicados).
-            seg: ['seguimientoEtapas'],
-            sub: ['e1ObsSection'],
-            res: ['e1ResSection'],
-        });
+    /** Asesor y jurado asignados al expediente. */
+    function renderTeachers(t) {
+        const box = document.getElementById('e1TeachersList');
+        if (!box) return;
+        const advisor = t && t.advisor_name ? t.advisor_name : 'Pendiente de designación';
+        const juries = Array.isArray(t && t.juries) ? t.juries : [];
+        const rows = [`<div class="list-item">
+            <span class="badge badge-primary shrink-0">Asesor</span>
+            <div class="min-w-0"><p class="text-sm font-semibold text-slate-800 truncate">${esc(advisor)}</p></div>
+        </div>`];
+        if (juries.length) {
+            juries.forEach(j => rows.push(`<div class="list-item">
+                <span class="badge badge-neutral shrink-0">${esc(j.role || 'Jurado')}</span>
+                <div class="min-w-0">
+                    <p class="text-sm font-semibold text-slate-800 truncate">${esc(j.teacher_name || 'Docente')}</p>
+                    <p class="text-[10px] text-slate-400">${esc(j.evaluation_status || 'Pendiente')}</p>
+                </div>
+            </div>`));
+        } else {
+            rows.push('<p class="text-xs text-slate-400">Jurado pendiente de designación.</p>');
+        }
+        box.innerHTML = rows.join('');
+        UI.refreshIcons();
     }
 
     function renderExpedienteHeader(flow) {
@@ -269,49 +256,35 @@ const Etapa1Proyecto = (() => {
         const container = document.getElementById('e1ActionPanel');
         if (!container) return;
 
-        const states = computeStepStates();
-        const accionables = s => s.type === 'upload' || s.type === 'action';
-        const currentStep = STEPS.find(s => states[s.n] === 'actual' && accionables(s))
-            || STEPS.find(s => states[s.n] === 'pendiente' && accionables(s))
-            || STEPS.find(s => states[s.n] === 'actual')
-            || STEPS.find(s => states[s.n] === 'pendiente')
-            || STEPS[0];
-
-        let html = '';
-
-        switch (currentStep.n) {
-            case 2: html = renderStep2Form(); break;
-            case 3: html = renderStep3Form(); break;
-            case 4: html = renderStep4Form(); break;
-            case 5: html = await renderStep5Form(); break;
-            case 6: html = renderStep6Upload(); break;
-            case 7: html = renderStep7Action(); break;
-            case 8: html = renderStep8Query(); break;
-            case 9: html = renderStep9Info(); break;
-            case 10: html = renderStep10Upload(); break;
-            case 11: html = renderStep11Upload(); break;
-            case 12: html = renderStep12Action(); break;
-            case 13: html = renderStep13Query(); break;
-            case 14: html = renderStep14Upload(); break;
-            case 15: html = renderStep15Query(); break;
-            default: html = `<p class="text-slate-500 text-center py-4">No hay acción pendiente.</p>`;
-        }
-
-        const stageStatusNow = stage1 ? stage1.status : 'pendiente';
-        // Cuando la etapa está en subsanación (observado), el formulario de
-        // corrección vive en la vista dividida Observaciones ↔ Subsanación.
-        const plazoUsar = (stageStatusNow === 'observado' && stage1 && stage1.deadline_subsanacion)
+        const status = stage1 ? stage1.status : 'pendiente';
+        const observado = status === 'observado';
+        const docs = (thesis && thesis.documents) || [];
+        const plazoUsar = (observado && stage1 && stage1.deadline_subsanacion)
             ? stage1.deadline_subsanacion : (stage1 && stage1.deadline);
-        const plazoHtml = window.StageDocuments
-            ? window.StageDocuments.deadlineHtml(plazoUsar) : '';
-        const docsHtml = (stageStatusNow !== 'observado') && window.StageDocuments
-            ? window.StageDocuments.uploadFieldsHtml('PROYECTO', (thesis && thesis.documents) || [], {
-                observado: stageStatusNow === 'observado',
-                stageStatus: stageStatusNow
-            }) : '';
-        container.innerHTML = plazoHtml + html + docsHtml;
+
+        const plazoHtml = window.StageDocuments ? window.StageDocuments.deadlineHtml(plazoUsar) : '';
+        const docsHtml = window.StageDocuments
+            ? window.StageDocuments.uploadFieldsHtml('PROYECTO', docs, { observado, stageStatus: status })
+            : '';
+        const faltan = window.StageDocuments
+            ? window.StageDocuments.missingForStage('PROYECTO', docs, { observado }) : [];
+        const puedeEnviar = (status === 'en_proceso' || observado) && faltan.length === 0;
+
+        const actionHtml = puedeEnviar
+            ? `<button type="button" class="btn btn-primary w-full" id="e1s12SendBtn">
+                   <i data-lucide="send" class="w-4 h-4"></i><span>Enviar a revisión</span>
+               </button>`
+            : faltan.length
+                ? `<p class="text-xs text-amber-700">Faltan documentos: ${esc(faltan.join(', '))}</p>`
+                : `<span class="badge badge-neutral">${status === 'en_revision' ? 'En revisión por el jurado' : 'Esperando habilitación'}</span>`;
+
+        container.innerHTML = `${plazoHtml}
+            <section class="card card-pad space-y-4">
+                ${docsHtml || '<p class="text-xs text-slate-400">No hay documentos configurados para esta etapa.</p>'}
+                <div class="border-t border-slate-100 pt-4">${actionHtml}</div>
+            </section>`;
         UI.refreshIcons();
-        attachActionListeners(currentStep.n);
+        attachActionListeners();
     }
 
     function renderStep2Form() {

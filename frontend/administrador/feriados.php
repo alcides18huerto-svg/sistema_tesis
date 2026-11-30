@@ -17,9 +17,6 @@ include '../includes/sidebar.php';
                     <p class="eyebrow">Parámetros normativos</p>
                     <h1 class="page-title">Feriados y días no laborables</h1>
                 </div>
-                <span class="badge badge-success shrink-0">
-                    <span class="status-dot"></span> Motor activo
-                </span>
             </div>
 
             <!-- Indicador del plazo base configurado -->
@@ -32,9 +29,6 @@ include '../includes/sidebar.php';
                     <span class="flex items-center gap-2"><i data-lucide="badge-check-2" class="w-3.5 h-3.5"></i>Feriados registrados: <strong class="font-semibold" id="holidaysTotalCount">0</strong></span>
                     <span class="flex items-center gap-2"><i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i>Último actualizado: <span id="holidayBaseDaysUpdated" class="font-semibold">—</span></span>
                 </div>
-                <button type="button" class="btn btn-outline btn-sm ml-auto" onclick="loadCalendarConfig()" title="Recargar indicadores">
-                    <i data-lucide="refresh-cw" width="13" height="13"></i><span>Actualizar indicadores</span>
-                </button>
             </section>
 
             <div class="grid lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-6">
@@ -129,7 +123,7 @@ include '../includes/sidebar.php';
 </div>
 
 <?php include '../includes/footer.php'; ?>
-<script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
+<script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/config.js') ?: 1; ?>"></script>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
 <script src="administrador.js?v=<?php echo @filemtime(__DIR__ . '/administrador.js') ?: 1; ?>"></script>

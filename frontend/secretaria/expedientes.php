@@ -142,13 +142,6 @@ $base = rtrim($base, '/');
 ?>
 <!-- Rutas absolutas + versión por fecha de modificación: nunca se sirve código viejo -->
 <script src="<?php echo htmlspecialchars($base); ?>/js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: time(); ?>"></script>
-<script src="<?php echo htmlspecialchars($base); ?>/js/services/documentService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: time(); ?>"></script>
-<script src="<?php echo htmlspecialchars($base); ?>/js/services/stageService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/stageService.js') ?: time(); ?>"></script>
-<script src="<?php echo htmlspecialchars($base); ?>/js/services/thesisService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/thesisService.js') ?: time(); ?>"></script>
-<script src="<?php echo htmlspecialchars($base); ?>/js/services/userService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: time(); ?>"></script>
-<script src="<?php echo htmlspecialchars($base); ?>/js/services/juryService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: time(); ?>"></script>
-<script src="<?php echo htmlspecialchars($base); ?>/js/services/reportService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: time(); ?>"></script>
-<script src="<?php echo htmlspecialchars($base); ?>/js/services/notificationService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: time(); ?>"></script>
 <script src="<?php echo htmlspecialchars($base); ?>/js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: time(); ?>"></script>
 <script src="<?php echo htmlspecialchars($base); ?>/js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: time(); ?>"></script>
 <script src="<?php echo htmlspecialchars($base); ?>/secretaria/secretaria.js?v=<?php echo @filemtime(__DIR__ . '/secretaria.js') ?: time(); ?>"></script>

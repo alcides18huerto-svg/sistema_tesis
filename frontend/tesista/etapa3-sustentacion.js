@@ -52,24 +52,11 @@ const Etapa3Sustentacion = (() => {
         stage2 = flow.stages.find(s => s.order === 2) || null;
         stage3 = flow.stages.find(s => s.order === 3) || flow.stages[2];
 
-        // Cabecera global: stepper de 3 etapas + estado + semáforo de 15 días.
+        // Vista mínima: proceso → documentos a subir → docentes asignados.
         renderExpedienteHeader(flow);
-
-        // Restricción de continuidad: etapa 3 requiere etapa 2 completada
-        renderContinuidad();
-
-        renderMeta(thesis);
-        renderProgress(flow.progress_percent, flow.current_stage);
-        renderSteps();
+        renderTeachers(thesis);
         renderActionPanel();
-        renderDocuments();
-        renderChecklist();
-        renderProgramacion();
-        renderJurado();
-        renderCalificacion();
-        // Reafirmar el bloqueo y ordenar el contenido en pestañas.
         renderContinuidad();
-        applyTabs();
 
         window.UI.refreshIcons();
     }
@@ -92,30 +79,34 @@ const Etapa3Sustentacion = (() => {
         stage2 = flow.stages.find(s => s.order === 2) || null;
         stage3 = flow.stages.find(s => s.order === 3) || flow.stages[2];
         renderExpedienteHeader(flow);
-        renderContinuidad();
-        renderMeta(thesis);
-        renderProgress(flow.progress_percent, flow.current_stage);
-        renderSteps();
+        renderTeachers(thesis);
         renderActionPanel();
-        renderDocuments();
-        renderChecklist();
-        renderProgramacion();
-        renderJurado();
-        renderCalificacion();
         renderContinuidad();
-        applyTabs();
     }
 
-    /** Reordena los cards existentes en las 4 pestañas de la etapa. */
-    function applyTabs() {
-        if (!window.EtapaTabs) return;
-        window.EtapaTabs.mount('e3Tabs', {
-            docs: ['e3ActionPanel', 'e3Meta', 'e3ChecklistSection', 'e3DocsSection'],
-            // Un solo bloque de seguimiento (sin pasos ni trazabilidad duplicados).
-            seg: ['seguimientoEtapas'],
-            jur: ['e3JuradoSection'],
-            res: ['e3ProgramacionSection', 'e3CalificacionSection'],
-        });
+    /** Asesor y jurado asignados al expediente. */
+    function renderTeachers(t) {
+        const box = document.getElementById('e3TeachersList');
+        if (!box) return;
+        const advisor = t && t.advisor_name ? t.advisor_name : 'Pendiente de designación';
+        const juries = Array.isArray(t && t.juries) ? t.juries : [];
+        const rows = [`<div class="list-item">
+            <span class="badge badge-primary shrink-0">Asesor</span>
+            <div class="min-w-0"><p class="text-sm font-semibold text-slate-800 truncate">${esc(advisor)}</p></div>
+        </div>`];
+        if (juries.length) {
+            juries.forEach(j => rows.push(`<div class="list-item">
+                <span class="badge badge-neutral shrink-0">${esc(j.role || 'Jurado')}</span>
+                <div class="min-w-0">
+                    <p class="text-sm font-semibold text-slate-800 truncate">${esc(j.teacher_name || 'Docente')}</p>
+                    <p class="text-[10px] text-slate-400">${esc(j.evaluation_status || 'Pendiente')}</p>
+                </div>
+            </div>`));
+        } else {
+            rows.push('<p class="text-xs text-slate-400">Jurado pendiente de designación.</p>');
+        }
+        box.innerHTML = rows.join('');
+        UI.refreshIcons();
     }
 
     function renderExpedienteHeader(flow) {
@@ -289,36 +280,29 @@ const Etapa3Sustentacion = (() => {
         const container = document.getElementById('e3ActionPanel');
         if (!container) return;
 
-        const states = computeStepStates();
-        const currentStep = STEPS.find(s => states[s.n] === 'actual') || STEPS.find(s => states[s.n] === 'pendiente') || STEPS[0];
+        const status = stage3 ? stage3.status : 'pendiente';
+        const observado = status === 'observado';
+        const docs = (thesis && thesis.documents) || [];
+        const plazoUsar = (observado && stage3 && stage3.deadline_subsanacion)
+            ? stage3.deadline_subsanacion : (stage3 && stage3.deadline);
 
-        let html = '';
+        const plazoHtml = window.StageDocuments ? window.StageDocuments.deadlineHtml(plazoUsar) : '';
+        const docsHtml = window.StageDocuments
+            ? window.StageDocuments.uploadFieldsHtml('SUSTENTACION', docs, { observado, stageStatus: status })
+            : '';
+        const faltan = window.StageDocuments
+            ? window.StageDocuments.missingForStage('SUSTENTACION', docs, { observado }) : [];
+        const aviso = faltan.length
+            ? `<p class="text-xs text-amber-700">Faltan documentos: ${esc(faltan.join(', '))}</p>`
+            : `<span class="badge badge-neutral">${status === 'en_revision' ? 'En revisión por el jurado' : 'Documentos completos'}</span>`;
 
-        switch (currentStep.n) {
-            case 1: html = renderStep1Info(); break;
-            case 2: html = renderStep2Query(); break;
-            case 3: html = renderStep3Info(); break;
-            case 4: html = renderStep4Upload(); break;
-            case 5: html = renderStep5Upload(); break;
-            case 6: html = renderStep6Upload(); break;
-            case 7: html = renderStep7Query(); break;
-            case 8: html = renderStep8Query(); break;
-            case 9: html = renderStep9Query(); break;
-            case 10: html = renderStep10Query(); break;
-            case 11: html = renderStep11Info(); break;
-            case 12: html = renderStep12Query(); break;
-            case 13: html = renderStep13Query(); break;
-            default: html = `<p class="text-slate-500 text-center py-4">No hay acción pendiente.</p>`;
-        }
-
-        const plazoHtml = (stage3 && stage3.status !== 'observado') && window.StageDocuments
-            ? window.StageDocuments.deadlineHtml(stage3 && stage3.deadline) : '';
-        const docsHtml = (stage3 && stage3.status !== 'observado') && window.StageDocuments
-            ? window.StageDocuments.uploadFieldsHtml('SUSTENTACION', (thesis && thesis.documents) || [],
-                { stageStatus: stage3 && stage3.status }) : '';
-        container.innerHTML = plazoHtml + html + docsHtml;
+        container.innerHTML = `${plazoHtml}
+            <section class="card card-pad space-y-4">
+                ${docsHtml || '<p class="text-xs text-slate-400">No hay documentos configurados para esta etapa.</p>'}
+                <div class="border-t border-slate-100 pt-4">${aviso}</div>
+            </section>`;
         UI.refreshIcons();
-        attachActionListeners(currentStep.n);
+        attachActionListeners();
     }
 
     function renderStep1Info() {
