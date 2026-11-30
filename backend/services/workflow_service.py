@@ -20,7 +20,7 @@ from backend.services.audit_service import AuditService
 from backend.services.stage_flow_service import StageFlowService, StageFlowError
 from backend.services.thesis_state_machine import ThesisStateMachine, ThesisStateError
 from backend.services import workflow_definition as wf
-from backend.utils.constants import THESIS_MIN_JURIES
+from backend.utils.constants import THESIS_MIN_JURIES, canonical_role_name
 
 # Número de etapa legado (theses.stage) que corresponde a cada etapa.
 LEGACY_STAGE_NUMBER = {
@@ -169,9 +169,11 @@ class WorkflowService:
         if row is None:
             raise StageFlowError('Paso no encontrado para este expediente.', 404)
 
-        if role not in step.roles:
+        role = canonical_role_name(role)
+        allowed_roles = {canonical_role_name(r) for r in step.roles}
+        if role not in allowed_roles:
             raise StageFlowError(
-                f"Este paso corresponde a: {', '.join(step.roles)}. Su rol es {role}.", 403)
+                f"Este paso corresponde a: {', '.join(sorted(allowed_roles))}. Su rol es {role}.", 403)
         if step.is_decision and not WorkflowService._is_jury_member(thesis, user):
             raise StageFlowError('Solo un miembro del jurado designado puede decidir en este paso.', 403)
 
@@ -232,7 +234,7 @@ class WorkflowService:
             'paso_' + outcome, f"{wf.STAGE_NAMES[stage_code]} — {verb} el paso '{step.name}'"
             + (f" (ref. {row.reference})" if row.reference else ''))
         advisor_uid = thesis.advisor.user_id if getattr(thesis, 'advisor', None) else None
-        if role == wf.ROLE_ESTUDIANTE:
+        if role == canonical_role_name(wf.ROLE_ESTUDIANTE):
             StageFlowService._notify([advisor_uid], f"Nuevo paso del tesista: {step.name} ({thesis.title[:60]})")
         else:
             StageFlowService._notify([StageFlowService._student_user_id(thesis)],

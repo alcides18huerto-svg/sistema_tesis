@@ -63,6 +63,7 @@ def create_app(config_class=Config):
             from backend.models.revoked_token import RevokedToken
             return db.session.get(RevokedToken, jti) is not None
         except Exception:  # noqa: BLE001 — la BD puede no tener aún la tabla
+            db.session.rollback()
             logger.warning("Blocklist persistente no disponible; usando fallback en memoria")
             return jti in _REVOKED_JTI_FALLBACK
 

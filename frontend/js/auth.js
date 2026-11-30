@@ -42,7 +42,8 @@
     }
 
     function logout() {
-        window.location.href = logoutUrl();
+        if (typeof window.submitLogout === 'function') window.submitLogout(logoutUrl());
+        else window.location.href = logoutUrl();
     }
 
     async function getToken() {

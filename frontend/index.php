@@ -8,6 +8,7 @@ if (session_status() === PHP_SESSION_NONE) {
         'path'     => '/',
         'httponly' => true,
         'samesite' => 'Lax',
+        'secure'   => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
     ]);
     session_start();
 }

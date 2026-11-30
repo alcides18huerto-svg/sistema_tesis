@@ -60,7 +60,7 @@ class Config:
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=8)
     # Sin tolerancia de reloj: el leeway anterior (2 h) extendía de facto la
     # vigencia del token a 10 h y permitía aceptar tokens ya caducados.
-    JWT_DECODE_LEEWAY = timedelta(seconds=int(os.environ.get('JWT_LEEWAY_SECONDS', '30')))
+    JWT_DECODE_LEEWAY = timedelta(seconds=int(os.environ.get('JWT_LEEWAY_SECONDS', '5')))
     JWT_QUERY_STRING_NAME = 'token'
 
     # CORS: allowlist explícita (separada por comas)

@@ -7,10 +7,24 @@ session_set_cookie_params([
     'path'     => '/',
     'httponly' => true,
     'samesite' => 'Lax',
+    'secure'   => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
 ]);
 session_start();
 
 require_once __DIR__ . '/includes/app_config.php';
+
+// El logout cambia estado: solo POST con token CSRF (evita CSRF por enlace GET).
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    http_response_code(405);
+    header('Allow: POST');
+    exit('Método no permitido.');
+}
+$sent = (string)($_POST['csrf_token'] ?? '');
+$stored = (string)($_SESSION['csrf_token'] ?? '');
+if ($stored === '' || !hash_equals($stored, $sent)) {
+    http_response_code(403);
+    exit('Token CSRF inválido.');
+}
 
 // Revocar el JWT en el backend Flask ANTES de destruir la sesión PHP.
 // Si el backend está caído el logout local igual se completa.

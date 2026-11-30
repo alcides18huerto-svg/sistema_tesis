@@ -1,8 +1,8 @@
 """Pruebas del visor de documentos (integración SDLC, sobre SQLite).
 
 Verifica: validación de formatos, inferencia de tipo, mimetypes, subida vía
-DocumentService (Word/ZIP), listado de contenido de carpetas .zip y los
-endpoints HTTP del módulo de documentos con un token de ADMINISTRADOR.
+DocumentService (PDF/Word) y los endpoints HTTP del módulo de documentos con
+un token de ADMINISTRADOR. Los ZIP ya no se aceptan como documentos de tesis.
 """
 import io
 import os
@@ -36,21 +36,17 @@ def build_docx_bytes(text='Contenido de prueba de la tesis en Word.'):
     return buf
 
 
-def build_zip_bytes():
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, 'w') as z:
-        z.writestr('capitulo1.docx', 'x' * 120)
-        z.writestr('anexo_a.pdf', 'y' * 2048)
-        z.writestr('datos/encuesta.xlsx', 'z' * 512)
-    buf.seek(0)
-    return buf
+def build_pdf_bytes(text='%PDF-1.4 contenido de prueba'):
+    return io.BytesIO(text.encode('latin-1'))
 
 
 class FakeFile:
-    """Archiivo simulado cuyo save() escribe en el filesystem (como en production)."""
+    """Archivo simulado cuyo save() escribe en el filesystem (como en producción)."""
     def __init__(self, filename, data):
         self.filename = filename
+        self.name = filename
         self._data = data
+        self.stream = data
 
     def save(self, path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -141,7 +137,7 @@ class DocumentViewerTest(unittest.TestCase):
     # ── Tests ────────────────────────────────────────────────────────
     def test_format_validators(self):
         self.assertTrue(validate_document_file('tesis.docx'))
-        self.assertTrue(validate_document_file('carpeta.zip'))
+        self.assertFalse(validate_document_file('carpeta.zip'))
         self.assertTrue(validate_document_file('tesis.pdf'))
         self.assertFalse(validate_document_file('virus.exe'))
         self.assertEqual(get_extension('tesis.docx'), 'docx')
@@ -149,15 +145,15 @@ class DocumentViewerTest(unittest.TestCase):
 
     def test_infer_doc_type(self):
         self.assertEqual(DocumentService.infer_doc_type('tesis.docx'), 'WORD_TESIS')
-        self.assertEqual(DocumentService.infer_doc_type('carpeta.zip'), 'CARPETA_ADJUNTOS')
         self.assertEqual(DocumentService.infer_doc_type('tesis.pdf'), 'PDF_TESIS')
+        self.assertEqual(DocumentService.infer_doc_type('archivo.zip'), 'PDF_TESIS')
 
     def test_mimetypes(self):
         self.assertTrue(DocumentService.get_mimetype('a.docx').endswith('wordprocessingml.document'))
         self.assertEqual(DocumentService.get_mimetype('a.zip'), 'application/zip')
         self.assertEqual(DocumentService.get_mimetype('a.pdf'), 'application/pdf')
 
-    def test_upload_docx_zip_and_list_contents(self):
+    def test_upload_docx_and_pdf(self):
         docx_doc, err = DocumentService.upload(
             self.thesis.id, FakeFile('prueba.docx', build_docx_bytes()), 'Prueba Word', None)
         self.assertIsNone(err)
@@ -166,34 +162,35 @@ class DocumentViewerTest(unittest.TestCase):
         self.assertTrue(docx_doc.file_hash)
         self._created_files.append(docx_doc.file_path)
 
-        zip_doc, err = DocumentService.upload(
-            self.thesis.id, FakeFile('adjuntos.zip', build_zip_bytes()), 'Carpeta Adjuntos', None)
+        pdf_doc, err = DocumentService.upload(
+            self.thesis.id, FakeFile('prueba.pdf', build_pdf_bytes()), 'Prueba PDF', None)
         self.assertIsNone(err)
-        self.assertEqual(zip_doc.type, 'CARPETA_ADJUNTOS')
-        self._created_files.append(zip_doc.file_path)
+        self.assertIsNotNone(pdf_doc)
+        self.assertEqual(pdf_doc.type, 'PDF_TESIS')
+        self._created_files.append(pdf_doc.file_path)
 
-        entries, err = DocumentService.list_zip_contents(zip_doc.id)
-        self.assertIsNone(err)
-        names = sorted(e['name'] for e in entries)
-        self.assertEqual(names, ['anexo_a.pdf', 'capitulo1.docx', 'datos/encuesta.xlsx'])
+        zip_doc, err = DocumentService.upload(
+            self.thesis.id, FakeFile('adjuntos.zip', build_pdf_bytes()), 'Carpeta Adjuntos', None)
+        self.assertIsNone(zip_doc)
+        self.assertIn('Formato no permitido', err)
 
     def test_file_and_contents_endpoints(self):
         headers = self._admin_headers()
         docx_doc, _ = DocumentService.upload(
             self.thesis.id, FakeFile('prueba.docx', build_docx_bytes()), 'Prueba Word', None)
         self._created_files.append(docx_doc.file_path)
-        zip_doc, _ = DocumentService.upload(
-            self.thesis.id, FakeFile('adjuntos.zip', build_zip_bytes()), 'Carpeta Adjuntos', None)
-        self._created_files.append(zip_doc.file_path)
+        pdf_doc, _ = DocumentService.upload(
+            self.thesis.id, FakeFile('prueba.pdf', build_pdf_bytes()), 'Prueba PDF', None)
+        self._created_files.append(pdf_doc.file_path)
         db.session.commit()
 
-        r_file = self.client.get(f'/api/documents/file/{zip_doc.id}', headers=headers)
+        r_file = self.client.get(f'/api/documents/file/{pdf_doc.id}', headers=headers)
         self.assertEqual(r_file.status_code, 200)
-        self.assertEqual(r_file.mimetype, 'application/zip')
+        self.assertEqual(r_file.mimetype, 'application/pdf')
 
-        r_cont = self.client.get(f'/api/documents/contents/{zip_doc.id}', headers=headers)
-        self.assertEqual(r_cont.status_code, 200)
-        self.assertEqual(r_cont.get_json()['total'], 3)
+        r_cont = self.client.get(f'/api/documents/contents/{pdf_doc.id}', headers=headers)
+        self.assertEqual(r_cont.status_code, 400)
+        self.assertIn('comprimida', r_cont.get_json()['error'])
 
         r_docx = self.client.get(f'/api/documents/file/{docx_doc.id}', headers=headers)
         self.assertEqual(r_docx.status_code, 200)

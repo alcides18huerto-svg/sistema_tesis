@@ -153,7 +153,7 @@ class EvaluationService:
                 thesis_id=thesis.id,
                 type="INFORME_JURADO",
             ).filter(Document.name.ilike(f"%{report_tag}%")).first()
-            ext = (signed_report.file_path or "").lower()
+            ext = (getattr(signed_report, 'file_path', '') or '').lower()
             if not signed_report or not ext.endswith((".pdf", ".doc", ".docx")):
                 return None, "Debe adjuntar el informe firmado (PDF o Word) de esta etapa antes de enviar el dictamen."
 

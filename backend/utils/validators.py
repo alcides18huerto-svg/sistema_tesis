@@ -76,7 +76,16 @@ def validate_upload_content(filename: str, file_storage) -> bool:
             file_storage.stream.seek(0)
             try:
                 with zipfile.ZipFile(file_storage.stream) as zf:
-                    ok = 'word/document.xml' in zf.namelist()
+                    members = zf.infolist()
+                    ok = False
+                    if len(members) <= 1000:
+                        for info in members:
+                            if info.filename != 'word/document.xml':
+                                continue
+                            if info.file_size > 10 * 1024 * 1024:
+                                ok = False
+                                break
+                            ok = True
             except (zipfile.BadZipFile, OSError, ValueError):
                 ok = False
         elif ext == 'doc':

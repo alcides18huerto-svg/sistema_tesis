@@ -17,7 +17,7 @@ $path = '/' . ltrim((string) $path, '/');
 
 // ── Allowlist de rutas: únicamente la API pública del backend ───────────────
 if (strpos($path, '..') !== false || strpos($path, '\\') !== false
-    || preg_match('/[\x00-\x1f]/', $path) || strpos($path, '/api/') !== 0) {
+    || preg_match('/%2e|%5c|%00|[\x00-\x1f]/i', $path) || strpos($path, '/api/') !== 0) {
     http_response_code(403);
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
@@ -30,6 +30,21 @@ if (strpos($path, '..') !== false || strpos($path, '\\') !== false
 
 // ── Protección CSRF: validar Origin/Referer contra el host de la petición ───
 $origin_check = $_SERVER['HTTP_ORIGIN'] ?? ($_SERVER['HTTP_REFERER'] ?? '');
+$method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+
+// Las peticiones con efectos secundarios deben aportar Origin o Referer:
+// sin ella la comprobación se omitiría (fail-open) y el proxy quedaría
+// abierto a CSRF desde cualquier sitio.
+if ($origin_check === '' && !in_array($method, ['GET', 'HEAD', 'OPTIONS'], true)) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode([
+        'error' => 'Se requiere Origin o Referer para esta petición.',
+        'code'  => 'missing_origin',
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 if ($origin_check !== '') {
     $origin_host = parse_url($origin_check, PHP_URL_HOST);
     $origin_scheme = strtolower((string) parse_url($origin_check, PHP_URL_SCHEME));
@@ -68,9 +83,7 @@ unset($params['path']);
 $qs = http_build_query($params);
 $target_url = backend_api_url($path) . ($qs !== '' ? ('?' . $qs) : '');
 
-$method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $body = file_get_contents('php://input');
-error_log('PROXY_BODY=' . $body, 3, sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'sistema_tesis_debug_proxy.log');
 
 if (function_exists('getallheaders')) {
     $incoming = getallheaders();

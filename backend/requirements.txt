@@ -12,6 +12,9 @@ flask-limiter>=3.5.0
 # API key del asistente IA cifrada en la BD (panel de administración)
 cryptography>=42.0.0
 
+# Pruebas unitarias (pytest.ini en la raíz del proyecto)
+pytest>=8.3.4
+
 # Data Science / AI
 pandas
 numpy

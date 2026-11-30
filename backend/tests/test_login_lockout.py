@@ -129,7 +129,7 @@ class TestLoginLockout(unittest.TestCase):
                              f'{fallos} fallos deben bloquear {segundos}s')
             self.expire_lock()
 
-    def test_suspension_after_max_lock(self):
+    def test_max_failures_locks_24h_without_disabling(self):
         # 7 fallos registrados -> el siguiente (8.º) bloquea 1 hora
         self.force_attempts(login_guard.SUSPEND_AFTER - 2)
         resp = self.login()
@@ -137,15 +137,15 @@ class TestLoginLockout(unittest.TestCase):
         self.assertEqual(resp.get_json()['retry_after'], 3600)
 
         self.expire_lock()
-        resp = self.login()  # 9.º fallo -> suspensión
-        self.assertEqual(resp.status_code, 403)
+        resp = self.login()  # 9.º fallo -> bloqueo máximo de 24 h
+        self.assertEqual(resp.status_code, 423)
         body = resp.get_json()
-        self.assertEqual(body['code'], 'cuenta_suspensa')
-        self.assertIn('suspendida', body['message'].lower())
+        self.assertEqual(body['code'], 'cuenta_bloqueada')
+        self.assertEqual(body['retry_after'], login_guard.MAX_LOCK_SECONDS)
 
         db.session.refresh(self.user)
-        self.assertFalse(self.user.is_active)
-        self.assertIsNotNone(self.user.suspended_at)
+        self.assertTrue(self.user.is_active)
+        self.assertIsNone(self.user.suspended_at)
 
     def test_suspended_user_blocked_with_correct_password(self):
         login_guard.unlock(self.user)          # partir de una cuenta sana
@@ -219,10 +219,11 @@ class TestLoginLockout(unittest.TestCase):
         self.force_attempts(login_guard.SUSPEND_AFTER - 1)
         self.login()
         self.expire_lock()
-        self.login()  # suspender
+        self.login()  # bloqueo máximo de 24 h
 
-        self.login()  # suspender
-        self.assertIsNotNone(self.user.suspended_at)
+        resp = self.login()
+        self.assertEqual(resp.status_code, 423)
+        self.assertTrue(login_guard.is_locked(self.user))
 
         # Un admin reactiva desde el CRUD de usuarios
         admin = User(

@@ -38,6 +38,20 @@
         logoutUrl,
     });
 
+    window.submitLogout = window.submitLogout || function (url) {
+        const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = url || logoutUrl;
+        const field = document.createElement('input');
+        field.type = 'hidden';
+        field.name = 'csrf_token';
+        field.value = token;
+        form.appendChild(field);
+        document.body.appendChild(form);
+        form.submit();
+    };
+
     window.frontendBase = window.frontendBase || function () { return window.APP_CONFIG.frontendBase; };
     window.appUrl = window.appUrl || function (path) {
         const clean = String(path || '').replace(/^\/+/, '');

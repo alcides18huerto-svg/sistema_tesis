@@ -206,7 +206,8 @@
                         if (timeoutId) clearTimeout(timeoutId);
                         const logoutUrl = (window.APP_CONFIG && window.APP_CONFIG.logoutUrl)
                             || '../logout.php';
-                        window.location.href = logoutUrl;
+                        if (typeof window.submitLogout === 'function') window.submitLogout(logoutUrl);
+                        else window.location.href = logoutUrl;
                         return { error: 'Sesión expirada', status: 401, isAuthError: true };
                     }
                 }

@@ -473,14 +473,21 @@ def update_llm_config():
     if api_key and not (6 <= len(api_key) <= 500):
         return jsonify({"error": "La API key debe tener entre 6 y 500 caracteres."}), 400
 
+    invalid = llm_service.validate_provider_url(base_url)
+    if invalid:
+        return jsonify({"error": invalid}), 400
+
     user = get_request_user()
-    config = llm_service.save_config(
-        base_url=base_url,
-        model_name=model_name,
-        api_key=api_key,
-        enabled=enabled,
-        updated_by=getattr(user, 'id', None),
-    )
+    try:
+        config = llm_service.save_config(
+            base_url=base_url,
+            model_name=model_name,
+            api_key=api_key,
+            enabled=enabled,
+            updated_by=getattr(user, 'id', None),
+        )
+    except llm_service.LLMError as exc:
+        return jsonify({"error": str(exc)}), 400
 
     AuditService.log(
         f"Conexión del asistente IA actualizada ({config['model']} @ "

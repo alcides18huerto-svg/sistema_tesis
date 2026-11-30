@@ -81,7 +81,9 @@ class FakeFile:
     """Archivo simulado cuyo save() escribe en el filesystem."""
     def __init__(self, filename, data):
         self.filename = filename
+        self.name = filename
         self._data = data
+        self.stream = data
 
     def save(self, path):
         os.makedirs(os.path.dirname(path), exist_ok=True)

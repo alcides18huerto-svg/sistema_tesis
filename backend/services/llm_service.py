@@ -9,11 +9,14 @@ Servicio del asistente de revisión de tesis con IA externa (LLM).
 
 import base64
 import hashlib
+import ipaddress
 import json
 import os
+import socket
 import urllib.error
 import urllib.request
 from datetime import datetime
+from urllib.parse import urlparse
 
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -23,6 +26,34 @@ from backend.models.ai_llm_config import AILLMConfig
 DEFAULT_BASE_URL = 'https://api.openai.com/v1'
 DEFAULT_MODEL = 'gpt-4o-mini'
 REQUEST_TIMEOUT = 90  # segundos
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Evita que un proveedor redirija la petición (con la API key) a otro host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, 'Redirect no permitido', headers, fp)
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def validate_provider_url(url: str) -> str | None:
+    """Bloquea SSRF: solo hosts públicos (se permite loopback para proveedores locales)."""
+    parsed = urlparse((url or '').strip())
+    if parsed.scheme not in ('http', 'https') or not parsed.hostname:
+        return 'La URL base debe ser http(s) válida.'
+    try:
+        addresses = socket.getaddrinfo(parsed.hostname, None)
+    except socket.gaierror:
+        return 'No se pudo resolver el host del proveedor IA.'
+    for info in addresses:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_loopback:
+            continue
+        if ip.is_private or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            return 'El host del proveedor IA resuelve a una dirección interna no permitida.'
+    return None
 MAX_PROMPT_CHARS = 60000  # tope de texto de tesis enviado al modelo
 
 
@@ -104,6 +135,9 @@ def get_public_config() -> dict:
 def save_config(base_url: str, model_name: str, api_key: str | None,
                 enabled: bool, updated_by: int | None = None) -> dict:
     """Guarda la configuración. `api_key` None/vacío conserva la existente."""
+    invalid = validate_provider_url(base_url)
+    if invalid:
+        raise LLMError(invalid)
     cfg = get_config()
     cfg.base_url = (base_url or '').strip().rstrip('/')
     cfg.model_name = (model_name or '').strip()
@@ -130,6 +164,9 @@ def _require_ready() -> AILLMConfig:
         raise LLMError("El asistente IA está deshabilitado. Actívelo en el panel de administración.")
     if not cfg.base_url:
         raise LLMError("Falta la URL base del proveedor IA.")
+    invalid = validate_provider_url(cfg.base_url)
+    if invalid:
+        raise LLMError(invalid)
     return cfg
 
 
@@ -160,7 +197,7 @@ def chat_completion(messages, temperature=0.3, max_tokens=1600) -> dict:
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
+        with _OPENER.open(req, timeout=REQUEST_TIMEOUT) as resp:
             data = json.loads(resp.read().decode('utf-8'))
     except urllib.error.HTTPError as exc:
         raise _http_error(exc, cfg)

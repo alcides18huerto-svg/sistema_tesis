@@ -128,9 +128,12 @@ class TestRequestDocumentFormats(RequestDocsBase):
         self.assertIsNone(doc)
         self.assertIn('dañado', error)
 
-    def test_request_requires_only_payment_and_fut(self):
+    def test_request_requires_documented_checklist(self):
         from backend.services.document_service import REQUIRED_REQUEST_TYPES
-        self.assertEqual(REQUIRED_REQUEST_TYPES, ('BOLETA_PAGO', 'FUT'))
+        self.assertEqual(
+            set(REQUIRED_REQUEST_TYPES),
+            {'CARTA_APROBACION', 'BOLETA_PAGO', 'FUT', 'PDF_TESIS'},
+        )
 
     def test_final_thesis_has_explicit_document_type(self):
         self.assertIn('TESIS_FINAL', DocumentService.infer_doc_type('tesis-final.pdf', 'TESIS_FINAL'))

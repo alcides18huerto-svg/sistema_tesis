@@ -17,6 +17,7 @@ if (session_status() === PHP_SESSION_NONE) {
             'path'     => '/',
             'httponly' => true,
             'samesite' => 'Lax',
+            'secure'   => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
         ]);
     }
     session_start();
@@ -27,7 +28,7 @@ if (!headers_sent()) {
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: DENY');
     header('Referrer-Policy: no-referrer');
-    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; frame-src 'self' blob:; base-uri 'self'; frame-ancestors 'none'");
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; frame-src 'self' blob:; base-uri 'self'; frame-ancestors 'none'");
     if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
         header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
     }
@@ -209,6 +210,7 @@ $tab_title = $tab_segments
     <link rel="icon" type="image/png" href="<?php echo $asset_prefix; ?>assets/fonts/logo.png">
     <meta name="theme-color" content="#14532d">
     <meta name="description" content="<?php echo htmlspecialchars($module_name ?? 'Sistema de Tesis'); ?> — Universidad Nacional Hermilio Valdizán.">
+    <meta name="csrf-token" content="<?php echo htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
     <?php if (isset($_SESSION['userSession'])): ?>
     <meta name="user-session" content="<?php echo urlencode(json_encode([
         'email'   => $_SESSION['userSession']['email']   ?? '',

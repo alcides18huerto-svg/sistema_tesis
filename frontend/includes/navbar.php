@@ -32,9 +32,12 @@ $user_email = $_SESSION['userSession']['email'] ?? '';
         </div>
         <?php endif; ?>
 
-        <a href="<?php echo $base_url; ?>logout.php" class="btn btn-sm bg-white/15 text-white border border-white/30 hover:bg-white/25">
-            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-            <span>Salir</span>
-        </a>
+        <form method="post" action="<?php echo $base_url; ?>logout.php" class="m-0">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
+            <button type="submit" class="btn btn-sm bg-white/15 text-white border border-white/30 hover:bg-white/25">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                <span>Salir</span>
+            </button>
+        </form>
     </div>
 </header>

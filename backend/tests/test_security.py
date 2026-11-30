@@ -323,7 +323,7 @@ class TestAuthorizationMatrix(TestBase):
             {'teacher_id': self._principals[0].id, 'role': 'PRESIDENTE'},
             {'teacher_id': self._principals[1].id, 'role': 'SECRETARIO'},
             {'teacher_id': self._principals[2].id, 'role': 'VOCAL'},
-            {'teacher_id': self._auxiliar.id, 'role': 'ASESOR'},
+            {'teacher_id': self._auxiliar.id, 'role': 'AUXILIAR'},
             {'teacher_id': self._auditor.id, 'role': 'AUDITOR'},
         ]}
 
@@ -335,16 +335,16 @@ class TestAuthorizationMatrix(TestBase):
         )
         self.assertEqual(resp.status_code, 403)
 
-    def test_assign_committee_requires_auxiliar_and_auditor(self):
+    def test_assign_committee_accepts_only_titulares(self):
         payload = self._committee_payload()
-        payload['juries'] = payload['juries'][:3]  # solo principales
+        payload['juries'] = payload['juries'][:3]
         resp = self.client.post(
             f'/api/theses/{self.thesis.id}/assign-jury',
             json=payload,
             headers=_auth(self.staff_token),
         )
-        self.assertEqual(resp.status_code, 400)
-        self.assertIn('AUXILIAR', resp.get_json().get('error', ''))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.get_json().get('count'), 3)
 
     def test_assign_committee_rejects_auxiliar_in_principal_role(self):
         payload = self._committee_payload()
@@ -366,9 +366,9 @@ class TestAuthorizationMatrix(TestBase):
         self.assertEqual(resp.get_json().get('count'), 5)
         self.assertEqual(len(Jury.query.filter_by(thesis_id=self.thesis.id).all()), 5)
 
-    def test_assign_committee_accepts_payment_and_fut_without_thesis_file(self):
+    def test_assign_committee_requires_complete_request_documents(self):
         db.session.delete(self.document)
-        for doc_type in ('BOLETA_PAGO', 'FUT'):
+        for doc_type in ('CARTA_APROBACION', 'BOLETA_PAGO', 'FUT'):
             db.session.add(Document(
                 thesis_id=self.thesis.id,
                 name=doc_type,
@@ -385,12 +385,28 @@ class TestAuthorizationMatrix(TestBase):
             headers=_auth(self.staff_token),
         )
 
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('Documento de tesis', resp.get_json()['error'])
+
+        db.session.add(Document(
+            thesis_id=self.thesis.id,
+            name='PDF_TESIS',
+            type='PDF_TESIS',
+            file_path='proyecto.pdf',
+        ))
+        db.session.commit()
+        resp = self.client.post(
+            f'/api/theses/{self.thesis.id}/assign-jury',
+            json=payload,
+            headers=_auth(self.staff_token),
+        )
         self.assertEqual(resp.status_code, 200, resp.get_json())
         self.assertEqual(resp.get_json().get('count'), 5)
 
     def test_jury_upload_requires_signed_pdf_type_and_accepted_assignment(self):
-        jury = Jury.query.filter_by(thesis_id=self.thesis.id, teacher_id=self._principals[0].id).first()
-        jury.status = 'ACEPTADO'
+        jury = Jury(thesis_id=self.thesis.id, teacher_id=self._principals[0].id,
+                    role='PRESIDENTE', status='ACEPTADO')
+        db.session.add(jury)
         db.session.commit()
         teacher_token = self.token_for(self.teacher_user, 'DOCENTE')
         resp = self.client.post(
@@ -463,13 +479,13 @@ class TestDocumentValidation(TestBase):
         self.assertEqual(resp.status_code, 400)
         self.assertIn('Formato no permitido', resp.get_json()['error'])
 
-    def test_student_project_upload_requires_pdf(self):
+    def test_student_project_upload_rejects_corrupt_docx(self):
         student = self.make_student(
-            self.make_user('project-student@unheval.edu.pe', 'ESTUDIANTE'),
+            self.make_user('project-student@unheval.edu.pe', 'TESISTA'),
             '20204444',
         )
         thesis = self.make_thesis(student)
-        token = self.token_for(student.user, 'ESTUDIANTE')
+        token = self.token_for(student.user, 'TESISTA')
         resp = self.client.post(
             '/api/documents/upload',
             data={
@@ -482,7 +498,7 @@ class TestDocumentValidation(TestBase):
             headers=_auth(token),
         )
         self.assertEqual(resp.status_code, 400)
-        self.assertIn('formato PDF', resp.get_json()['error'])
+        self.assertIn('dañado', resp.get_json()['error'])
 
     def test_pdf_upload_requires_visible_name_clean(self):
         resp = self.client.post(

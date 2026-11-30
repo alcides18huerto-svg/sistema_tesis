@@ -1,6 +1,6 @@
 """Regla de conformación de ternas por categoría docente (UNHEVAL).
 
-- Los docentes PRINCIPAL siempre revisan (integran la terna obligatoria).
+- Los 3 primeros docentes PRINCIPAL integran la terna titular.
 - Un AUXILIAR y un AUDITOR se eligen al azar.
 """
 import os
@@ -17,11 +17,13 @@ from backend.models.teacher import Teacher  # noqa: E402
 from backend.models.user import User  # noqa: E402
 from backend.services.teacher_service import TeacherService, normalize_category  # noqa: E402
 from backend.utils.constants import (  # noqa: E402
-    JURY_ROLE_ASESOR,
     JURY_ROLE_AUDITOR,
+    JURY_ROLE_AUXILIAR,
     JURY_ROLE_PRESIDENTE,
     JURY_ROLE_SECRETARIO,
     JURY_ROLE_VOCAL,
+    THESIS_PRINCIPALS_COUNT,
+    THESIS_TOTAL_JURIES_COUNT,
 )
 
 PASSWORD = 'ClaveSegura123'
@@ -85,10 +87,11 @@ class TestCommitteeRule(unittest.TestCase):
         self.assertEqual(normalize_category('principal'), 'PRINCIPAL')
         self.assertEqual(normalize_category('otra'), 'AUXILIAR')
 
-    def test_all_principals_always_review(self):
+    def test_three_principals_are_titulares(self):
         suggestion = TeacherService.propose_committee(seed=1)
         principal_ids = {m['teacher_id'] for m in suggestion['main']}
-        self.assertEqual(principal_ids, {t.id for t in self.principals})
+        expected = {t.id for t in sorted(self.principals, key=lambda t: t.id)[:THESIS_PRINCIPALS_COUNT]}
+        self.assertEqual(principal_ids, expected)
         self.assertEqual(suggestion['missing'], {})
 
     def test_required_roles_are_assigned(self):
@@ -101,9 +104,9 @@ class TestCommitteeRule(unittest.TestCase):
         extras = suggestion['extras']
         self.assertEqual(len(extras), 2)
         by_role = {m['role']: m for m in extras}
-        self.assertIn(JURY_ROLE_ASESOR, by_role)
+        self.assertIn(JURY_ROLE_AUXILIAR, by_role)
         self.assertIn(JURY_ROLE_AUDITOR, by_role)
-        self.assertIn(by_role[JURY_ROLE_ASESOR]['teacher_id'], {t.id for t in self.auxiliaries})
+        self.assertIn(by_role[JURY_ROLE_AUXILIAR]['teacher_id'], {t.id for t in self.auxiliaries})
         self.assertIn(by_role[JURY_ROLE_AUDITOR]['teacher_id'], {t.id for t in self.auditors})
 
     def test_random_seed_is_reproducible(self):
@@ -118,7 +121,7 @@ class TestCommitteeRule(unittest.TestCase):
         suggestion = TeacherService.propose_committee(seed=3)
         ids = [m['teacher_id'] for m in suggestion['main'] + suggestion['extras']]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(len(ids), 9)  # 7 principales + 1 auxiliar + 1 auditor
+        self.assertEqual(len(ids), THESIS_TOTAL_JURIES_COUNT)
 
     def test_missing_categories_are_reported(self):
         Teacher.query.filter(Teacher.category == 'AUDITOR').delete()

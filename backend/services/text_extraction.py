@@ -13,6 +13,8 @@ from datetime import datetime
 
 MAX_TEXT_LENGTH = 200000
 MIN_USEFUL_CHARS = 200
+MAX_ZIP_MEMBERS = 1000
+MAX_DOCX_XML_BYTES = 10 * 1024 * 1024
 
 CACHE_DIR = os.environ.get(
     'AI_CACHE_DIR',
@@ -23,7 +25,17 @@ CACHE_DIR = os.environ.get(
 def _read_docx(path: str) -> str:
     """Extrae el texto de un .docx (ZIP con word/document.xml) usando solo stdlib."""
     with zipfile.ZipFile(path, 'r') as zf:
-        xml = zf.read('word/document.xml').decode('utf-8', errors='ignore')
+        members = zf.infolist()
+        if len(members) > MAX_ZIP_MEMBERS:
+            raise ValueError("El DOCX contiene demasiados archivos internos.")
+        info = zf.getinfo('word/document.xml')
+        if info.file_size > MAX_DOCX_XML_BYTES:
+            raise ValueError("El DOCX es demasiado grande para analizar.")
+        with zf.open(info) as stream:
+            raw = stream.read(MAX_DOCX_XML_BYTES + 1)
+        if len(raw) > MAX_DOCX_XML_BYTES:
+            raise ValueError("El DOCX es demasiado grande para analizar.")
+        xml = raw.decode('utf-8', errors='ignore')
 
     paragraphs = re.findall(r'<w:p[ >].*?</w:p>', xml, flags=re.S)
     lines = []

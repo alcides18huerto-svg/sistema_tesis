@@ -18,6 +18,7 @@ import _testconfig  # noqa: E402,F401
 
 import backend.models  # noqa: E402,F401
 from backend.extensions import db  # noqa: E402
+from backend.models.document import Document  # noqa: E402
 from backend.models.evaluation import Evaluation  # noqa: E402
 from backend.models.jury import Jury  # noqa: E402
 from backend.models.thesis import Thesis  # noqa: E402
@@ -63,7 +64,7 @@ class Phase1Base(TestBase):
         db.session.commit()
 
     def make_jury(self, thesis=None, teacher=None, role='PRESIDENTE',
-                  due_date=None, eval_status='PENDIENTE'):
+                  due_date=None, eval_status='PENDIENTE', eval_stage='PROYECTO'):
         thesis = thesis or self.thesis
         teacher = teacher or self.teacher
         jury = Jury(thesis_id=thesis.id, teacher_id=teacher.id, role=role,
@@ -72,6 +73,7 @@ class Phase1Base(TestBase):
         db.session.flush()
         evaluation = Evaluation(
             jury_id=jury.id,
+            eval_stage=eval_stage,
             status=eval_status,
             start_date=_hoy(),
             due_date=due_date or (_hoy() + timedelta(days=15)),
@@ -79,6 +81,17 @@ class Phase1Base(TestBase):
         db.session.add(evaluation)
         db.session.commit()
         return jury, evaluation
+
+    def make_signed_report(self, jury, evaluation):
+        report = Document(
+            thesis_id=self.thesis.id,
+            name=f"Informe jurado {jury.id} {evaluation.eval_stage}".lower(),
+            type="INFORME_JURADO",
+            file_path=f"informe_jurado_{jury.id}.pdf",
+        )
+        db.session.add(report)
+        db.session.commit()
+        return report
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -211,10 +224,17 @@ class TestEvaluationStateIntegration(Phase1Base):
         self.assertEqual(evaluation.status, 'PENDIENTE')
 
     def test_complete_within_deadline_is_accepted(self):
-        _, evaluation = self.make_jury(due_date=_hoy() + timedelta(days=3))
+        jury, evaluation = self.make_jury(due_date=_hoy() + timedelta(days=3))
+        self.make_signed_report(jury, evaluation)
         result, error = EvaluationService.complete_evaluation(evaluation.id, 'APROBADO')
         self.assertIsNone(error)
         self.assertEqual(result.status, 'APROBADO')
+
+    def test_complete_without_signed_report_is_blocked(self):
+        _, evaluation = self.make_jury(due_date=_hoy() + timedelta(days=3))
+        result, error = EvaluationService.complete_evaluation(evaluation.id, 'APROBADO')
+        self.assertIsNone(result)
+        self.assertIn('informe firmado', error.lower())
 
     def test_observation_moves_thesis_to_observado(self):
         _, evaluation = self.make_jury(due_date=_hoy() + timedelta(days=5))
@@ -223,11 +243,17 @@ class TestEvaluationStateIntegration(Phase1Base):
         self.assertEqual(self.thesis.status, 'OBSERVADO')
 
     def test_last_approval_closes_the_expediente(self):
-        self.make_jury(teacher=self.other_teacher, role='VOCAL',
-                       due_date=_hoy() + timedelta(days=5))
-        _, first = self.make_jury(role='SECRETARIO',
-                                  due_date=_hoy() + timedelta(days=5))
-        EvaluationService.complete_evaluation(first.id, 'APROBADO')
+        self.thesis.current_stage = 'SUSTENTACION'
+        db.session.commit()
+        for teacher, role in ((self.other_teacher, 'VOCAL'), (self.teacher, 'SECRETARIO')):
+            jury, evaluation = self.make_jury(
+                teacher=teacher, role=role, eval_stage='SUSTENTACION',
+                due_date=_hoy() + timedelta(days=5),
+            )
+            self.make_signed_report(jury, evaluation)
+            result, error = EvaluationService.complete_evaluation(evaluation.id, 'APROBADO')
+            self.assertIsNone(error, error)
+            self.assertIsNotNone(result)
         db.session.refresh(self.thesis)
         self.assertEqual(self.thesis.status, 'APROBADO')
         self.assertIsNotNone(self.thesis.approval_date)
