@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $page_title  = "Logs de Auditoría";
 $module_name = "Logs de Auditoría";
 
@@ -17,10 +17,6 @@ include '../includes/sidebar.php';
                     <p class="eyebrow">Trazabilidad</p>
                     <h1 class="page-title">Registro de auditoría</h1>
                 </div>
-                <button type="button" id="auditFilterBtn" class="btn btn-outline shrink-0">
-                    <i data-lucide="filter" width="16" height="16"></i>
-                    <span>Aplicar filtros</span>
-                </button>
             </div>
 
             <section class="card card-flush">
@@ -79,14 +75,7 @@ include '../includes/sidebar.php';
 </div>
 
 <?php include '../includes/footer.php'; ?>
-<script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
-<script src="../js/services/documentService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
-<script src="../js/services/stageService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/stageService.js') ?: 1; ?>"></script>
-<script src="../js/services/thesisService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/thesisService.js') ?: 1; ?>"></script>
-<script src="../js/services/userService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
-<script src="../js/services/juryService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
-<script src="../js/services/reportService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
-<script src="../js/services/notificationService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/config.js') ?: 1; ?>"></script>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
 <script src="administrador.js?v=<?php echo @filemtime(__DIR__ . '/administrador.js') ?: 1; ?>"></script>

@@ -28,10 +28,6 @@ include '../includes/sidebar.php';
                         <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                         <span>Actualizar</span>
                     </button>
-                    <a href="modelos-ia.php" class="btn btn-outline btn-sm text-indigo-600 border-indigo-200 hover:bg-indigo-50">
-                        <i data-lucide="cpu" class="w-4 h-4"></i>
-                        <span>Modelos locales</span>
-                    </a>
                 </div>
             </div>
 
@@ -150,15 +146,7 @@ include '../includes/sidebar.php';
 </div>
 
 <?php include '../includes/footer.php'; ?>
-<script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
-<script src="../js/services/documentService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
-<script src="../js/services/stageService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/stageService.js') ?: 1; ?>"></script>
-<script src="../js/services/thesisService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/thesisService.js') ?: 1; ?>"></script>
-<script src="../js/services/userService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
-<script src="../js/services/juryService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
-<script src="../js/services/reportService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
-<script src="../js/services/notificationService.js?v=<?php echo @filemtime(__DIR__ . '/../js/services/documentService.js') ?: 1; ?>"></script>
+<script src="../js/config.js?v=<?php echo @filemtime(__DIR__ . '/../js/config.js') ?: 1; ?>"></script>
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
-<script src="../js/ui.js?v=<?php echo @filemtime(__DIR__ . '/../js/ui.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
 <script src="asistente-ia.js?v=<?php echo @filemtime(__DIR__ . '/asistente-ia.js') ?: 1; ?>"></script>

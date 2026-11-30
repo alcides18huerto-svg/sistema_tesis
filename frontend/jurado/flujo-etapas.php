@@ -9,9 +9,6 @@ include '../includes/header.php'; include '../includes/sidebar.php';
 <section class="card card-pad stack-sm"><p class="eyebrow">Jurado evaluador</p><h1 class="page-title">Flujo de tesis asignadas</h1><label class="label" for="thesisSelect">Tesis asignada</label><select id="thesisSelect" class="select"></select></section>
 <div id="subprocesosFlow"></div>
 
-<section class="card card-pad stack-sm">
-<p class="eyebrow">Detalle operativo</p>
-<h2 class="text-base font-bold text-slate-900">Etapas de evaluación (Proyecto → Borrador → Sustentación)</h2></section>
 <div id="stageFlowRoot" class="space-y-6"></div></div>
 </main></div>
 <?php include '../includes/footer.php'; ?>

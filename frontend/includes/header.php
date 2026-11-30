@@ -62,7 +62,7 @@ if (isset($_SESSION['userSession']) && is_array($_SESSION['userSession'])) {
     }
 
     $default_redirects = [
-        'ADMINISTRADOR' => 'administrador/dashboard.php',
+        'ADMINISTRADOR' => 'administrador/supervision.php',
         'SECRETARIA'    => 'secretaria/dashboard.php',
         'JURADO'        => 'jurado/listado.php',
         'TESISTA'       => 'tesista/dashboard.php',
@@ -110,7 +110,7 @@ if (isset($_SESSION['userSession']) && isset($roles_por_modulo[$modulo]) && is_a
     $user_role = $_SESSION['userSession']['role'] ?? '';
     if (!in_array($user_role, $roles_por_modulo[$modulo], true)) {
         $default_redirects = [
-            'ADMINISTRADOR' => 'administrador/dashboard.php',
+            'ADMINISTRADOR' => 'administrador/supervision.php',
             'SECRETARIA'    => 'secretaria/dashboard.php',
             'JURADO'        => 'jurado/listado.php',
             'TESISTA'       => 'tesista/dashboard.php',

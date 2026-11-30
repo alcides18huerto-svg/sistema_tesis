@@ -26,7 +26,7 @@ if (isset($_SESSION['userSession'])) {
     if ($role === 'ADMIN') { $role = 'ADMINISTRADOR'; }
     $session['role'] = $role;
     $default_redirects = [
-        'ADMINISTRADOR' => 'administrador/dashboard.php',
+        'ADMINISTRADOR' => 'administrador/supervision.php',
         'SECRETARIA'    => 'secretaria/dashboard.php',
         'JURADO'        => 'jurado/listado.php',
         'TESISTA'       => 'tesista/dashboard.php',

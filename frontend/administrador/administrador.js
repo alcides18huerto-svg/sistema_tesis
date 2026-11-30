@@ -25,33 +25,14 @@ let holidaysPage = 1;
 /** Página actual de la supervisión global. */
 let supervisionPage = 1;
 
-/** Plantilla de opciones de docente (evita reconsultar la API). */
-let teacherOptionsHtml = '';
-
 /** Categoría docente por user_id: { [user_id]: { category, category_label } }. */
 let teacherCategoriesCache = {};
-
-/** Etiquetas de las categorías docentes de la terna. */
-const TEACHER_CATEGORY_LABELS = {
-    PRINCIPAL: 'Principal (siempre revisa)',
-    AUXILIAR: 'Auxiliar (al azar)',
-    AUDITOR: 'Auditor (al azar)'
-};
-const CATEGORY_BADGE = { PRINCIPAL: 'badge-primary', AUXILIAR: 'badge-success', AUDITOR: 'badge-warning' };
 
 document.addEventListener('DOMContentLoaded', () => {
     if (typeof checkSession === 'function') checkSession();
 
-    // Dashboard
-    if (document.getElementById('totalUsersCount') || document.getElementById('recentAuditLogs')) {
-        loadOverview();
-    }
-
     // Usuarios
     if (document.getElementById('usuariosTbody')) initUsersView();
-
-    // Docentes
-    if (document.getElementById('juradosGrid')) loadTeachers();
 
     // Auditoría
     if (document.getElementById('auditList')) initAuditView();
@@ -64,62 +45,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     setupUserModal();
 });
-
-/* ===================================================================== */
-/* Dashboard                                                             */
-/* ===================================================================== */
-
-async function loadOverview() {
-    const data = await (window.services?.reports?.overview() || api.get('/reports/overview'));
-
-    if (data && !data.error && !data.isOffline) {
-        setText('totalUsersCount', String((data.total_students || 0) + (data.total_teachers || 0)));
-        setText('totalThesesCount', String(data.total_theses || 0));
-    } else {
-        setText('totalUsersCount', '—');
-        setText('totalThesesCount', '—');
-    }
-
-    const tbody = document.getElementById('recentAuditLogs');
-    if (tbody) renderRecentLogs(tbody);
-}
-
-async function renderRecentLogs(tbody) {
-    const logs = await (window.services?.reports?.auditLogs() || api.get('/reports/audit-logs'));
-
-    if (!Array.isArray(logs)) {
-        tbody.innerHTML = rowMessage('No se pudieron cargar los registros.', 'danger', 3);
-        return;
-    }
-
-    if (!logs.length) {
-        tbody.innerHTML = rowMessage('Sin registros recientes.', 'muted', 3);
-        return;
-    }
-
-    tbody.innerHTML = logs.slice(0, 5).map(log => {
-        const action = String(log.action || '');
-        const shortAction = action.length > 36 ? action.slice(0, 36) + '…' : action;
-        return `
-        <tr>
-            <td class="text-muted" style="font-size:.75rem;white-space:nowrap">
-                ${UI.escapeHTML(UI.formatDateTime(log.timestamp))}
-            </td>
-            <td style="max-width:28rem;overflow:hidden">
-                <span class="badge ${actionTone(log.action)}" title="${UI.escapeAttr(action)}">${UI.escapeHTML(shortAction)}</span>
-                <span style="margin-left:.4rem;color:var(--c-slate-700)">
-                    ${UI.escapeHTML(log.user || 'Sistema')}
-                </span>
-                <span class="text-muted" style="font-size:.75rem">
-                    · ${UI.escapeHTML(log.entity_type || '')} #${UI.escapeHTML(log.entity_id || '')}
-                </span>
-            </td>
-            <td class="col-actions mono text-muted" style="font-size:.75rem;white-space:nowrap">
-                ${UI.escapeHTML(log.ip_address || 'Local')}
-            </td>
-        </tr>`;
-    }).join('');
-}
 
 /* ===================================================================== */
 /* Usuarios                                                              */
@@ -487,90 +412,17 @@ async function deactivateUser(id) {
 }
 
 /* ===================================================================== */
-/* Catálogo de docentes                                                  */
-/* ===================================================================== */
-
-async function loadTeachers() {
-    const grid = document.getElementById('juradosGrid');
-    if (!grid) return;
-
-    const teachers = await (window.services?.users?.teachers() || api.get('/users/teachers'));
-
-    if (!Array.isArray(teachers)) {
-        grid.innerHTML = `<p class="text-muted" style="padding:.75rem">No se pudieron cargar los docentes.</p>`;
-        UI.notify('No se pudieron cargar los docentes.', 'error');
-        return;
-    }
-
-    // Resumen de la regla de ternas: principales (siempre revisan) y
-    // auxiliares/auditores (uno de cada uno al azar).
-    const byCategory = { PRINCIPAL: 0, AUXILIAR: 0, AUDITOR: 0 };
-    teachers.forEach(t => {
-        const key = byCategory[t.category] !== undefined ? t.category : 'AUXILIAR';
-        byCategory[key] += 1;
-    });
-    const summaryEl = document.getElementById('juradosCategorySummary');
-    if (summaryEl) {
-        summaryEl.innerHTML =
-            `<span class="badge badge-primary">${byCategory.PRINCIPAL} principales</span>
-             <span class="badge badge-success">${byCategory.AUXILIAR} auxiliares</span>
-             <span class="badge badge-warning">${byCategory.AUDITOR} auditores</span>`;
-    }
-
-    setText('juradosCount', String(teachers.length));
-
-    if (!teachers.length) {
-        grid.innerHTML = `
-            <div class="empty-state" style="grid-column:1/-1">
-                <div class="empty-icon"><i data-lucide="graduation-cap" width="24" height="24"></i></div>
-                <p class="empty-title">No hay docentes registrados</p>
-                <p class="empty-hint">Registre docentes desde la gestión de usuarios para conformar ternas.</p>
-            </div>`;
-        UI.refreshIcons();
-        return;
-    }
-
-    // Reutiliza la plantilla cargada en los formularios de asignación, si existe.
-    grid.innerHTML = teachers.map(t => `
-        <div class="card card-pad">
-            <div class="row gap-3" style="margin-bottom:.875rem">
-                <div class="avatar avatar-primary" style="width:2.5rem;height:2.5rem;font-size:.8125rem">
-                    ${UI.escapeHTML(UI.initials(t.name))}
-                </div>
-                <div class="min-w-0">
-                    <p class="truncate font-bold" style="color:var(--c-slate-900)">${UI.escapeHTML(t.name || 'Docente')}</p>
-                    <span class="text-muted" style="font-size:.75rem">
-                        ${UI.escapeHTML(t.department || 'Ingeniería de Sistemas')}
-                    </span>
-                </div>
-                <span class="badge ${CATEGORY_BADGE[t.category] || 'badge-neutral'} shrink-0" style="margin-left:auto">
-                    ${UI.escapeHTML(TEACHER_CATEGORY_LABELS[t.category] || 'Auxiliar (al azar)')}
-                </span>
-            </div>
-            <div class="stack-xs" style="border-top:1px solid var(--border-soft);padding-top:.75rem">
-                <span class="row gap-2 text-muted" style="font-size:.75rem">
-                    <i data-lucide="graduation-cap" width="14" height="14"></i>
-                    ${UI.escapeHTML(t.academic_degree || 'Docente evaluador')}
-                </span>
-                <span class="row gap-2 text-muted" style="font-size:.75rem">
-                    <i data-lucide="badge-check" width="14" height="14"></i>
-                    Código: ${UI.escapeHTML(t.teacher_code || `DOC-${t.id}`)}
-                </span>
-            </div>
-        </div>`).join('');
-
-    UI.refreshIcons();
-}
-
-/* ===================================================================== */
 /* Auditoría                                                             */
 /* ===================================================================== */
 
 function initAuditView() {
     loadAuditLogs();
-    document.getElementById('auditFilterBtn')?.addEventListener('click', () => {
-        auditPage = 1;
-        filterAuditLogs();
+    // Filtro en vivo, igual que el resto de tablas: sin botón adicional.
+    ['auditFrom', 'auditTo', 'auditAction'].forEach(id => {
+        document.getElementById(id)?.addEventListener('change', () => {
+            auditPage = 1;
+            filterAuditLogs();
+        });
     });
 }
 
@@ -978,10 +830,14 @@ function supervisionDeadline(t) {
         return { badge: 'badge-neutral', label: 'Sin plazo asignado', overdue: false, risk: false };
     }
     const remaining = Math.max(0, Number(light.remaining_days) || 0);
+    const total = Math.max(1, Number(light.plazo_dias_habiles || light.business_days_deadline || 15));
+    const transcurridos = Math.max(0, Math.min(total, total - remaining));
     const overdue = !!light.is_overdue || light.state === 'VENCIDO' || light.color === 'VENCIDO';
     return {
         badge: overdue ? 'badge-danger' : (remaining <= 5 ? 'badge-warning' : 'badge-success'),
-        label: overdue ? `Vencido · 15/15 días` : `${15 - remaining}/15 días · quedan ${remaining}`,
+        label: overdue
+            ? `Vencido · ${total}/${total} días`
+            : `${transcurridos}/${total} días · quedan ${remaining}`,
         overdue,
         risk: !overdue && remaining <= 5,
     };

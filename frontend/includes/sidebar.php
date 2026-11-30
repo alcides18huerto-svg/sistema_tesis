@@ -20,51 +20,43 @@ $role_subtitle = [
 
 /**
  * ÚNICA FUENTE DE VERDAD DE LA NAVEGACIÓN.
- * Formato: [ruta, icono, etiqueta, grupo].
- *
- * Regla de arquitectura: el sidebar es el único menú global. Las "rutas"
- * laterales y los stepper internos sólo informan del progreso; no duplican
- * enlaces. El orden de cada grupo respeta el manual de procedimientos:
- * registro → designación → dictamen → seguimiento → sustentación → cierre.
+ * Formato: [ruta, icono, etiqueta]. Sin rótulos de grupo: el menú es plano.
+ * El orden respeta el procedimiento: registro → designación → dictamen → cierre.
  */
 $menus = [
     'ADMINISTRADOR' => [
-        ['administrador/dashboard.php',      'layout-dashboard', 'Panel Central',       'Gestión'],
-        ['administrador/supervision.php',    'activity',         'Supervisión Global',  'Gestión'],
-        ['administrador/usuarios.php',       'users',            'Usuarios',            'Gestión'],
-        ['administrador/feriados.php',       'calendar-days',    'Feriados y Plazos',   'Procedimiento'],
-        ['ia/dashboard.php',                 'sparkles',         'Inteligencia Artificial', 'Sistema'],
-        ['reportes/reportes.php',            'file-bar-chart',   'Reportes',            'Sistema'],
-        ['administrador/auditoria.php',      'shield-check',     'Logs de Auditoría',   'Sistema'],
+        ['administrador/supervision.php',    'activity',           'Supervisión Global'],
+        ['administrador/usuarios.php',       'users',              'Usuarios'],
+        ['administrador/feriados.php',       'calendar-days',      'Feriados y Plazos'],
+        ['administrador/asistente-ia.php',   'sliders-horizontal', 'Configuración IA'],
+        ['administrador/auditoria.php',      'shield-check',       'Logs de Auditoría'],
     ],
     'TESISTA' => [
-        ['tesista/dashboard.php',           'layout-dashboard', 'Mi expediente',   'Expediente'],
-        ['tesista/etapa1-proyecto.php',     'file-text',        '1. Proyecto',     'Procedimiento'],
-        ['tesista/etapa2-borrador.php',     'copy',             '2. Borrador',     'Procedimiento'],
-        ['tesista/etapa3-sustentacion.php', 'award',            '3. Sustentación', 'Procedimiento'],
-        ['tesista/mensajes.php',            'message-square',   'Mensajes',        'Comunicación'],
+        ['tesista/dashboard.php',           'layout-dashboard', 'Mi expediente'],
+        ['tesista/etapa1-proyecto.php',     'file-text',        '1. Proyecto'],
+        ['tesista/etapa2-borrador.php',     'copy',             '2. Borrador'],
+        ['tesista/etapa3-sustentacion.php', 'award',            '3. Sustentación'],
+        ['tesista/mensajes.php',            'message-square',   'Mensajes'],
     ],
     'JURADO' => [
-        ['jurado/listado.php',      'inbox',           '1. Tesis Asignadas',      'Evaluación'],
-        ['jurado/evaluacion.php',   'clipboard-check', '2. Revisión y Dictamen',  'Evaluación'],
-        ['jurado/flujo-etapas.php', 'calendar-clock',  '3. Sustentaciones',       'Evaluación'],
-        ['ia/dashboard.php',        'sparkles',        'Inteligencia Artificial', 'Apoyo'],
+        ['jurado/listado.php',      'inbox',           '1. Tesis Asignadas'],
+        ['jurado/evaluacion.php',   'clipboard-check', '2. Revisión y Dictamen'],
+        ['jurado/flujo-etapas.php', 'calendar-clock',  '3. Sustentaciones'],
     ],
     'SECRETARIA' => [
-        ['secretaria/dashboard.php',         'layout-grid',   'Panel de Control',          'Panel'],
-        ['secretaria/expedientes.php',       'folder',        '1. Expedientes',            'Procedimiento'],
-        ['secretaria/asignacion-jurado.php', 'scale',         '2. Asignar Jurados',        'Procedimiento'],
-        ['secretaria/flujo-etapas.php',      'git-branch',    '3. Flujo y Visto Bueno',    'Procedimiento'],
-        ['secretaria/agenda.php',            'calendar-range','4. Sustentaciones',         'Procedimiento'],
-        ['reportes/reportes.php',            'file-bar-chart','Reportes',                  'Sistema'],
-        ['ia/dashboard.php',                 'sparkles',      'Inteligencia Artificial',    'Apoyo'],
+        ['secretaria/dashboard.php',         'layout-grid',    'Panel de Control'],
+        ['secretaria/expedientes.php',       'folder',         '1. Expedientes'],
+        ['secretaria/asignacion-jurado.php', 'scale',          '2. Asignar Jurados'],
+        ['secretaria/flujo-etapas.php',      'git-branch',     '3. Flujo y Visto Bueno'],
+        ['secretaria/agenda.php',            'calendar-range', '4. Sustentaciones'],
+        ['reportes/reportes.php',            'file-bar-chart', 'Reportes'],
     ],
 ];
-$items = $menus[$role] ?? [['dashboard/dashboard.php', 'layout-dashboard', 'Dashboard', 'Panel']];
+$items = $menus[$role] ?? [['dashboard/dashboard.php', 'layout-dashboard', 'Dashboard']];
 
 /** Etiquetas cortas para la barra inferior móvil. */
 $mobile_labels = [
-    'Panel Central' => 'Panel',          'Usuarios' => 'Usuarios',
+    'Usuarios' => 'Usuarios',
     'Supervisión Global' => 'Supervis.', 'Feriados y Plazos' => 'Feriados',
     'Configuración IA' => 'Config. IA',  'Logs de Auditoría' => 'Logs',
     'Mi expediente' => 'Expediente',
@@ -75,7 +67,7 @@ $mobile_labels = [
     'Panel de Control' => 'Panel',       '1. Expedientes' => 'Exped.',
     '2. Asignar Jurados' => 'Jurados',   '3. Flujo y Visto Bueno' => 'Flujo',
     '4. Sustentaciones' => 'Agenda',     'Dashboard' => 'Inicio',
-    'Reportes' => 'Reportes',       'Inteligencia Artificial' => 'IA',
+    'Reportes' => 'Reportes',
 ];
 
 /**
@@ -136,21 +128,12 @@ function nav_url($file) {
 
     <!-- Navegación -->
     <nav class="flex-1 min-h-0 overflow-y-auto p-3 space-y-1">
-        <p class="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-white/60">
-            Navegación
-        </p>
-        <?php $last_group = null; ?>
-        <?php foreach ($items as [$file, $icon, $label, $group]):
+        <?php foreach ($items as [$file, $icon, $label]):
             $_parts = explode('?', $file, 2);
             $_file_key = basename($_parts[0]) . (isset($_parts[1]) ? '?' . $_parts[1] : '');
             $active = strpos($file, '?') !== false
                 ? ($_file_key === $current_page_key)
-                : (basename($file) === $current_page);
-            if ($group !== $last_group): ?>
-                <p class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-white/50">
-                    <?php echo htmlspecialchars($group); ?>
-                </p>
-            <?php $last_group = $group; endif; ?>
+                : (basename($file) === $current_page); ?>
             <a href="<?php echo htmlspecialchars(nav_url($file)); ?>"
                class="nav-item <?php echo $active ? 'nav-item-active' : ''; ?>">
                 <i data-lucide="<?php echo $icon; ?>" class="w-4 h-4 shrink-0"></i>

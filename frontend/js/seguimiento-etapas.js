@@ -1,9 +1,9 @@
 /**
  * seguimiento-etapas.js — Seguimiento por etapa para el Tesista.
- * Muestra en qué punto del procedimiento está cada una de las 3 etapas:
- * presentación, recepción, jurado asignado, revisión, dictamen, observaciones
- * y quién tiene actualmente el expediente.
- * Datos: GET /api/stages/my/flow (+ GET /api/juries/thesis/{id} opcional).
+ * Muestra de forma resumida en qué punto está cada una de las 3 etapas:
+ * presentación, revisión, observaciones y quién tiene el expediente.
+ * El stepper, el estado y el avance ya vienen en la cabecera; aquí no se repiten.
+ * Datos: GET /api/stages/my/flow.
  */
 (function (window) {
     'use strict';
@@ -35,23 +35,6 @@
         return STATUS[stage && stage.status] || STATUS.pendiente;
     }
 
-    /** Barra gráfica del estado normativo: Registro → Revisión → Subsanación → Aprobado. */
-    function pipelineHtml(status) {
-        const pasos = ['Registro', 'Revisión', 'Subsanación', 'Aprobado'];
-        const indice = {
-            pendiente: 0, en_proceso: 0, en_revision: 1, observado: 2, completado: 3,
-        }[status] ?? 0;
-        return `<div class="flex items-center gap-1 mt-3" aria-label="Estado del procedimiento">
-            ${pasos.map((nombre, i) => `
-                ${i > 0 ? '<span class="flex-1 h-0.5 ' + (i <= indice ? 'bg-emerald-400' : 'bg-slate-200') + '"></span>' : ''}
-                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${i === indice
-                    ? 'bg-emerald-600 text-white'
-                    : i < indice ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-400'}">
-                    ${esc(nombre)}
-                </span>`).join('')}
-        </div>`;
-    }
-
     function ownerOf(stage) {
         switch (stage && stage.status) {
             case 'en_revision': return { label: 'Jurado evaluador', icon: 'users' };
@@ -74,7 +57,7 @@
         </li>`;
     }
 
-    function stageCard(stage, index, juryCount, activeCode) {
+    function stageCard(stage, index, activeCode) {
         const info = STAGE_INFO[stage.code] || { n: index, label: stage.name || 'Etapa' };
         const st = statusOf(stage);
         const owner = ownerOf(stage);
@@ -82,8 +65,6 @@
         const obs = Array.isArray(stage.observations) ? stage.observations : [];
         const docs = Array.isArray(stage.documents) ? stage.documents : [];
         const submitted = stage.submitted_at || null;
-        const received = stage.validated_at
-            || (submitted && docs.length ? submitted : (docs.length ? 'Documentos recibidos' : null));
         const reviewed = stage.status === 'en_revision'
             ? 'En revisión por el jurado'
             : stage.status === 'completado'
@@ -91,12 +72,12 @@
                 : stage.status === 'observado'
                     ? 'Dictamen con observaciones'
                     : null;
+        // Solo los hitos que aportan información nueva: el estado y el avance
+        // ya están en la cabecera del expediente.
         const milestonesHtml = [
-            milestone('Fecha de presentación', submitted, !!submitted, 'calendar-check'),
-            milestone('Recepción por Secretaría', received, !!received, 'inbox'),
-            milestone('Asignación de jurado', juryCount ? `${juryCount} jurado(s) asignado(s)` : null, juryCount > 0, 'scale'),
-            milestone('Estado de revisión', reviewed, stage.status === 'completado', 'clipboard-check'),
-            milestone('Observaciones recibidas', obs.length ? `${obs.length} observación(es)` : 'Sin observaciones', obs.length > 0, 'message-square'),
+            milestone('Presentación', submitted, !!submitted, 'calendar-check'),
+            milestone('Revisión', reviewed, stage.status === 'completado', 'clipboard-check'),
+            milestone('Observaciones', obs.length ? `${obs.length} registrada(s)` : 'Sin observaciones', obs.length > 0, 'message-square'),
         ].join('');
 
         const detail = stage.checklist && Array.isArray(stage.checklist.items)
@@ -115,7 +96,6 @@
                 </div>
                 <span class="badge ${st.badge} shrink-0"><i data-lucide="${st.icon}" class="w-3 h-3"></i> ${esc(st.label)}</span>
             </div>
-            ${pipelineHtml(stage.status)}
             <ul class="mt-4 divide-y divide-slate-100 border-y border-slate-100">${milestonesHtml}</ul>
             <div class="mt-4 flex items-center justify-between gap-2 text-[11px]">
                 <span class="flex items-center gap-1.5 text-slate-500 min-w-0">
@@ -130,7 +110,7 @@
     }
 
     function timelineHtml(events) {
-        const evts = (Array.isArray(events) ? events : []).slice(0, 8);
+        const evts = (Array.isArray(events) ? events : []).slice(0, 4);
         if (!evts.length) {
             return '<p class="text-xs text-slate-400 text-center py-4">Aún no hay movimientos registrados.</p>';
         }
@@ -155,24 +135,15 @@
             return;
         }
 
-        let juryCount = 0;
-        try {
-            const juries = await api.get(`/juries/thesis/${flow.thesis.id}`);
-            if (Array.isArray(juries)) juryCount = juries.length;
-        } catch (_e) { /* el seguimiento funciona sin el conteo */ }
-
         const activeCode = flow.current_stage ? flow.current_stage.code : null;
         root.innerHTML = `
         <section class="card card-pad space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div class="section-title">
-                    <i data-lucide="route" class="w-4 h-4 text-slate-500"></i>
-                    Seguimiento por etapa
-                </div>
-                <span class="badge badge-primary">Progreso general: ${esc(flow.progress_percent || 0)}%</span>
+            <div class="section-title">
+                <i data-lucide="route" class="w-4 h-4 text-slate-500"></i>
+                Seguimiento por etapa
             </div>
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                ${(flow.stages || []).map((s, i) => stageCard(s, i + 1, juryCount, activeCode)).join('')}
+                ${(flow.stages || []).map((s, i) => stageCard(s, i + 1, activeCode)).join('')}
             </div>
             <div class="border-t border-slate-100 pt-4">
                 <p class="section-title mb-3"><i data-lucide="history" class="w-4 h-4 text-slate-500"></i> Últimos movimientos</p>
