@@ -32,7 +32,7 @@ class StageTransitionService:
     @staticmethod
     def principal_jury_ids(thesis_id):
         return [j.id for j in Jury.query.filter_by(thesis_id=thesis_id).all()
-                if j.role in PRINCIPAL_JURY_ROLES]
+                if j.role in PRINCIPAL_JURY_ROLES and j.status != "RECHAZADO"]
 
     @classmethod
     def documentos_faltantes(cls, thesis_id, stage_code):

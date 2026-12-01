@@ -2,6 +2,7 @@ from datetime import datetime
 from backend.models.thesis import Thesis
 from backend.models.jury import Jury
 from backend.models.evaluation import Evaluation
+from backend.utils.constants import PRINCIPAL_JURY_ROLES
 from backend.models.teacher import Teacher
 from backend.services.business_days_service import BusinessDaysService
 from backend.services.notification_service import NotificationService
@@ -69,15 +70,17 @@ class ThesisService:
             db.session.add(jury)
             db.session.flush()
 
-            # Crear evaluación asociada para la etapa PROYECTO (15 días hábiles)
-            eval_entry = Evaluation(
-                jury_id=jury.id,
-                eval_stage="PROYECTO",
-                status="PENDIENTE",
-                start_date=assigned_at,
-                due_date=due_datetime
-            )
-            db.session.add(eval_entry)
+            # Solo los 3 titulares evalúan. Los dos complementos quedan en
+            # reserva y Secretaría puede activarlos como reemplazo.
+            if role_name in PRINCIPAL_JURY_ROLES:
+                eval_entry = Evaluation(
+                    jury_id=jury.id,
+                    eval_stage="PROYECTO",
+                    status="PENDIENTE",
+                    start_date=assigned_at,
+                    due_date=due_datetime
+                )
+                db.session.add(eval_entry)
             created_juries.append(jury)
 
             # Notificar al docente

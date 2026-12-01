@@ -62,7 +62,7 @@ if (isset($_SESSION['userSession']) && is_array($_SESSION['userSession'])) {
         'ADMINISTRADOR' => 'administrador/supervision.php',
         'SECRETARIA'    => 'secretaria/dashboard.php',
         'JURADO'        => 'jurado/listado.php',
-        'TESISTA'       => 'tesista/dashboard.php',
+        'TESISTA'       => 'tesista/etapa1-proyecto.php',
     ];
     $session_redirect = isset($_SESSION['userSession']['redirect']) ? (string) $_SESSION['userSession']['redirect'] : '';
     $session_redirect = str_replace('\\', '/', $session_redirect);
@@ -73,7 +73,7 @@ if (isset($_SESSION['userSession']) && is_array($_SESSION['userSession'])) {
     if ($session_redirect === '' || preg_match('#^https?://#i', $session_redirect)
         || $session_redirect === 'index.php' || $session_redirect === 'login.php'
         || strpos($session_redirect, '..') !== false) {
-        $session_redirect = $default_redirects[$session_role] ?? 'tesista/dashboard.php';
+        $session_redirect = $default_redirects[$session_role] ?? 'tesista/etapa1-proyecto.php';
     }
 
     $_SESSION['userSession']['redirect'] = $session_redirect;
@@ -110,7 +110,7 @@ if (isset($_SESSION['userSession']) && isset($roles_por_modulo[$modulo]) && is_a
             'ADMINISTRADOR' => 'administrador/supervision.php',
             'SECRETARIA'    => 'secretaria/dashboard.php',
             'JURADO'        => 'jurado/listado.php',
-            'TESISTA'       => 'tesista/dashboard.php',
+            'TESISTA'       => 'tesista/etapa1-proyecto.php',
         ];
         $destino = $_SESSION['userSession']['redirect'] ?? ($default_redirects[$user_role] ?? 'index.php');
         $destino_path = parse_url((string) $destino, PHP_URL_PATH) ?: (string) $destino;

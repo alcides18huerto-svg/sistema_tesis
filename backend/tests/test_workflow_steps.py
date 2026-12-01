@@ -11,8 +11,11 @@ from backend.models.teacher import Teacher
 from backend.models.thesis import Thesis
 from backend.models.jury import Jury
 from backend.models.document import Document
+from backend.models.evaluation import Evaluation
 from backend.models.thesis_stage import ThesisStage, StageEvent, StageObservation
 from backend.models.stage_step import StageStep
+from backend.services.evaluation_service import EvaluationService
+from backend.services.stage_flow_service import StageFlowService
 from flask_jwt_extended import create_access_token
 
 JURY_ROLES = ['PRESIDENTE', 'SECRETARIO', 'VOCAL', 'ASESOR', 'AUDITOR']
@@ -100,6 +103,56 @@ def _set(app, t_id, **fields):
 
 
 EST, SEC, JUR = "est@unheval.edu.pe", "sec@unheval.edu.pe", "doc1@unheval.edu.pe"
+
+
+def _prepare_three_votes(app, t_id, statuses):
+    with app.app_context():
+        thesis = db.session.get(Thesis, t_id)
+        thesis.status = 'EN_REVISION'
+        thesis.current_stage = 'PROYECTO'
+        stages = StageFlowService.ensure_stages(thesis)
+        stages[0].status = 'en_revision'
+        stages[0].submitted_at = datetime.utcnow()
+        due = datetime.utcnow() + timedelta(days=15)
+        juries = EvaluationService.voting_juries(t_id)
+        for jury, status in zip(juries, statuses):
+            db.session.add(Evaluation(
+                jury_id=jury.id,
+                eval_stage='PROYECTO',
+                status=status,
+                due_date=due,
+                completed_date=datetime.utcnow(),
+            ))
+        db.session.commit()
+
+
+def test_three_approvals_automatically_open_next_stage(app):
+    t_id = _new_thesis(app)
+    _prepare_three_votes(app, t_id, ['APROBADO', 'APROBADO', 'APROBADO'])
+    with app.app_context():
+        thesis = db.session.get(Thesis, t_id)
+        outcome = EvaluationService._advance_thesis_stage(
+            thesis, 'PROYECTO', 'APROBADO')
+        db.session.commit()
+        assert outcome == 'approved'
+        assert ThesisStage.query.filter_by(
+            thesis_id=t_id, code='PROYECTO').one().status == 'completado'
+        assert ThesisStage.query.filter_by(
+            thesis_id=t_id, code='BORRADOR').one().status == 'en_proceso'
+
+
+def test_three_votes_with_one_observation_wait_for_secretaria(app):
+    t_id = _new_thesis(app)
+    _prepare_three_votes(app, t_id, ['APROBADO', 'OBSERVADO', 'APROBADO'])
+    with app.app_context():
+        thesis = db.session.get(Thesis, t_id)
+        outcome = EvaluationService._advance_thesis_stage(
+            thesis, 'PROYECTO', 'APROBADO')
+        db.session.commit()
+        stage = ThesisStage.query.filter_by(
+            thesis_id=t_id, code='PROYECTO').one()
+        assert outcome == 'secretaria'
+        assert stage.status == 'observado_secretaria'
 
 
 def test_workflow_starts_at_project_presentation(app, client):
@@ -212,7 +265,7 @@ def test_project_stage_with_observation_cycle(app, client):
     assert data['stages'][0]['steps'][-1]['reference'] == 'RD-123-2026'
 
 
-def test_tesista_can_withdraw_unreviewed_stage_to_edit_request(app, client):
+def test_tesista_cannot_withdraw_submitted_stage(app, client):
     t_id = _new_thesis(app)
     client.get('/api/stages/my/flow', headers=_h(app, EST))
 
@@ -228,15 +281,12 @@ def test_tesista_can_withdraw_unreviewed_stage_to_edit_request(app, client):
         headers=_h(app, EST),
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 409
+    assert 'ya fue enviada' in response.get_json()['error']
     with app.app_context():
         stage = db.session.get(ThesisStage, stage_id)
-        assert stage.status == 'en_proceso'
-        assert stage.submitted_at is None
-        event = StageEvent.query.filter_by(
-            thesis_stage_id=stage_id, event_type='envio_retirado'
-        ).one()
-        assert event.actor_role == 'TESISTA'
+        assert stage.status == 'en_revision'
+        assert stage.submitted_at is not None
 
 
 def test_tesista_cannot_withdraw_stage_after_new_jury_observation(app, client):
@@ -265,7 +315,7 @@ def test_tesista_cannot_withdraw_stage_after_new_jury_observation(app, client):
     )
 
     assert response.status_code == 409
-    assert 'observaciones' in response.get_json()['error']
+    assert 'ya fue enviada' in response.get_json()['error']
     with app.app_context():
         assert db.session.get(ThesisStage, stage_id).status == 'en_revision'
 

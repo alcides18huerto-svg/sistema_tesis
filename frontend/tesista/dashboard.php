@@ -1,4 +1,7 @@
 <?php
+header('Location: etapa1-proyecto.php');
+exit;
+
 $page_title  = "Mi Estado - Tesista";
 $module_name = "Portal Tesista";
 

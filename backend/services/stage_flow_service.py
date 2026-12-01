@@ -247,6 +247,7 @@ class StageFlowService:
                            academic_line=getattr(thesis, "academic_line", None),
                        ),
                        "members": members,
+                       "fut": thesis.fut_to_dict(),
                        "modality": "GRUPAL" if (thesis.extra_members or []) else "INDIVIDUAL",
                        "juries": StageFlowService._juries_payload(thesis),
                        "documents": [StageFlowService._doc_payload(d) for d in thesis_docs]},
@@ -282,9 +283,26 @@ class StageFlowService:
             raise StageFlowError(
                 "Venció el plazo de 15 días hábiles para subsanar. "
                 "Solicite una prórroga a Secretaría.", 409)
+        is_subsanacion = stage.status == "observado"
         stage.status = "en_revision"
         stage.submitted_at = datetime.utcnow()
         stage.subsanacion_due_date = None
+        from backend.services.evaluation_service import EvaluationService
+        EvaluationService._create_stage_evaluations(thesis, stage.code)
+        if is_subsanacion:
+            from backend.services.business_days_service import BusinessDaysService
+            due_date = BusinessDaysService.calculate_due_date(date.today())
+            due_datetime = datetime.combine(due_date, datetime.max.time())
+            for evaluation in EvaluationService.voting_evaluations(thesis.id, stage.code):
+                evaluation.status = "PENDIENTE"
+                evaluation.start_date = datetime.utcnow()
+                evaluation.due_date = due_datetime
+                evaluation.completed_date = None
+                evaluation.comments = None
+        thesis.current_stage = stage.code
+        thesis.stage_status = "EN_REVISION"
+        if ThesisStateMachine.can_transition(thesis, "EN_REVISION"):
+            ThesisStateMachine.transition(thesis, "EN_REVISION")
         StageFlowService._event(thesis.id, stage.id, user.id, role, "envio_revision",
                                 f"Tesista envió '{stage.name}' a revisión")
         advisor_uid = thesis.advisor.user_id if getattr(thesis, "advisor", None) else None
@@ -296,6 +314,11 @@ class StageFlowService:
 
     @staticmethod
     def withdraw_submission(thesis, stage, user, role):
+        raise StageFlowError(
+            "La solicitud ya fue enviada y no puede retirarse. Solo se habilitará "
+            "otra entrega al avanzar de etapa o por subsanación derivada por Secretaría.",
+            409,
+        )
         if stage.status != "en_revision":
             raise StageFlowError("Solo puede retirar una etapa que está en revisión", 409)
 
@@ -339,6 +362,11 @@ class StageFlowService:
 
     @staticmethod
     def review(thesis, stage, user, role, decision, observation_text, category="general"):
+        raise StageFlowError(
+            "Registre el dictamen desde Evaluaciones. La etapa se resolverá "
+            "automáticamente cuando concluyan los tres jurados habilitados.",
+            409,
+        )
         if stage.status != "en_revision":
             raise StageFlowError("La etapa no está en revisión (envío del tesista pendiente)", 409)
         decision = (decision or "").strip().lower()
@@ -373,6 +401,27 @@ class StageFlowService:
 
     @staticmethod
     def secretaria_validate(thesis, stage, user, role):
+        if stage.status == "observado_secretaria":
+            from backend.services.business_days_service import BusinessDaysService
+            from backend.utils.constants import WORKING_DAYS_DEADLINE
+            vencimiento = BusinessDaysService.calculate_due_date(
+                date.today(), WORKING_DAYS_DEADLINE)
+            stage.status = "observado"
+            stage.subsanacion_due_date = datetime.combine(
+                vencimiento, datetime.max.time())
+            StageFlowService._event(
+                thesis.id, stage.id, user.id, role, "subsanacion_derivada",
+                f"Secretaría derivó la subsanación de '{stage.name}' al tesista")
+            StageFlowService._notify(
+                [StageFlowService._student_user_id(thesis)],
+                f"Secretaría habilitó la subsanación de '{stage.name}'. "
+                "Revise los dictámenes y presente los documentos corregidos.")
+            AuditService.log(
+                f"Subsanación derivada al tesista (tesis {thesis.id}, etapa {stage.code})",
+                entity_type="THESIS_STAGE", entity_id=stage.id)
+            db.session.commit()
+            return stage
+
         if stage.status not in ("en_revision", "completado"):
             raise StageFlowError("Solo puede validarse una etapa enviada a revisión", 409)
 

@@ -106,7 +106,7 @@ include '../includes/sidebar.php';
 
                         <div class="field">
                             <label for="auxiliarSelect" class="label">
-                                Jurado auxiliar <span class="text-danger">*</span>
+                                Jurado suplente 1 <span class="text-danger">*</span>
                                 <span class="badge badge-neutral">Complemento</span>
                             </label>
                             <select id="auxiliarSelect" class="select">
@@ -116,7 +116,7 @@ include '../includes/sidebar.php';
 
                         <div class="field">
                             <label for="auditorSelect" class="label">
-                                Jurado auditor <span class="text-danger">*</span>
+                                Jurado suplente 2 <span class="text-danger">*</span>
                                 <span class="badge badge-neutral">Complemento</span>
                             </label>
                             <select id="auditorSelect" class="select">
@@ -127,7 +127,7 @@ include '../includes/sidebar.php';
                         <!-- Regla en una línea: el detalle normativo vive en el manual -->
                         <div class="flex items-center gap-2 text-[11px] text-slate-500">
                             <i data-lucide="check-circle-2" width="14" height="14" class="text-[#15803d] shrink-0"></i>
-                            <span><strong>Regla SGC:</strong> 3 titulares (conformidad 3/3) + 1 auxiliar + 1 auditor.</span>
+                            <span><strong>Conformación:</strong> 3 jurados titulares + 2 suplentes. Los suplentes solo revisan cuando Secretaría los activa.</span>
                         </div>
 
                         <button type="button" id="assignJuryBtn" class="btn btn-primary btn-block">

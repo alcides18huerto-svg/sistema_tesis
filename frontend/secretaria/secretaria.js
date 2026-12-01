@@ -568,8 +568,7 @@ function renderAsignJurado(thesis) {
     const titulares = ['PRESIDENTE', 'SECRETARIO', 'VOCAL'].reduce((n, r) => n + count(r), 0);
     const summary = `
         <span class="badge badge-primary">${titulares}/3 titulares</span>
-        <span class="badge badge-neutral">${count('AUXILIAR')}/1 auxiliar</span>
-        <span class="badge badge-neutral">${count('AUDITOR')}/1 auditor</span>`;
+        <span class="badge badge-neutral">${count('AUXILIAR') + count('AUDITOR') + count('ACCESITARIO')}/2 suplentes</span>`;
 
     root.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -598,6 +597,8 @@ function renderEstadoFlujo(thesis) {
     };
     const events = Array.isArray(thesis.events) ? thesis.events : [];
     const lastEvent = events[0];
+    const workflowStage = thesis.workflow_stage || null;
+    const awaitingSubsanacion = workflowStage && workflowStage.status === 'observado_secretaria';
     root.innerHTML = `
         <section class="flow-status">
             <div class="flow-status-row">
@@ -610,11 +611,29 @@ function renderEstadoFlujo(thesis) {
             </div>
             ${lastEvent ? `<div class="flow-status-row"><span class="flow-label">Último movimiento</span><strong class="text-muted">${UI.escapeHTML(lastEvent.description)}</strong></div>` : ''}
             <div class="flow-actions">
-                <button type="button" class="btn btn-outline" onclick="openSecAction('formal','${encodeURIComponent(thesis.id)}')">Derivar expediente al tesista</button>
+                ${awaitingSubsanacion ? `
+                <button type="button" class="btn btn-primary"
+                        onclick="deriveSubsanacion('${encodeURIComponent(thesis.id)}','${encodeURIComponent(workflowStage.id)}')">
+                    Enviar subsanación al tesista
+                </button>` : `
+                <button type="button" class="btn btn-outline" onclick="openSecAction('formal','${encodeURIComponent(thesis.id)}')">Derivar expediente al tesista</button>`}
             </div>
         </section>`;
     UI.refreshIcons();
 }
+
+window.deriveSubsanacion = async function (thesisId, stageId) {
+    const response = await api.post(
+        `/stages/thesis/${decodeURIComponent(thesisId)}/stages/${decodeURIComponent(stageId)}/secretaria-validate`,
+        {}
+    );
+    if (!response || response.error) {
+        UI.notify((response && response.error) || 'No se pudo derivar la subsanación.', 'error');
+        return;
+    }
+    UI.notify('Subsanación enviada al tesista.', 'success');
+    loadVerExpediente();
+};
 
 window.expDetTab = function (tabId) {
     const tab = document.querySelector(`#verExpTabs [data-tab="${tabId}"]`);
@@ -739,8 +758,8 @@ function buildJuradosAsignadosMarkup(juries) {
         'PRESIDENTE': 'Presidente · titular',
         'SECRETARIO': 'Secretario · titular',
         'VOCAL': 'Vocal · titular',
-        'AUXILIAR': 'Jurado auxiliar · complemento',
-        'AUDITOR': 'Jurado auditor · complemento',
+        'AUXILIAR': 'Jurado suplente 1 · reserva',
+        'AUDITOR': 'Jurado suplente 2 · reserva',
         'ACCESITARIO': 'Accesitario · sustitución',
         'ASESOR': 'Asesor',
         'VOCAL_SUPLENTE': 'Vocal suplente',
@@ -748,6 +767,10 @@ function buildJuradosAsignadosMarkup(juries) {
     };
     const sorted = (Array.isArray(juries) ? juries : []).slice().sort((a, b) =>
         (ROLE_ORDER[String(a.role || '').toUpperCase()] || 99) - (ROLE_ORDER[String(b.role || '').toUpperCase()] || 99));
+    const principalRoles = ['PRESIDENTE', 'SECRETARIO', 'VOCAL'];
+    const reserves = sorted.filter(j =>
+        ['AUXILIAR', 'AUDITOR', 'ACCESITARIO'].includes(String(j.role || '').toUpperCase())
+        && String(j.status || '').toUpperCase() !== 'RECHAZADO');
     const evalBadge = (status) => {
         const map = {
             'PENDIENTE': 'badge-warning',
@@ -765,10 +788,20 @@ function buildJuradosAsignadosMarkup(juries) {
     return `
         <div class="stack-xs" style="width:100%">
             ${sorted.map(j => {
+                const role = String(j.role || '').toUpperCase();
                 const category = String(j.category || '').toUpperCase();
                 const categoryBadge = category
                     ? `<span class="badge badge-neutral shrink-0" style="font-size:9px">${UI.escapeHTML(category)}</span>`
                     : '';
+                const hasActiveReplacement = sorted.some(other =>
+                    other.jury_id !== j.jury_id
+                    && String(other.role || '').toUpperCase() === role
+                    && String(other.status || '').toUpperCase() !== 'RECHAZADO');
+                const canReplace = principalRoles.includes(role)
+                    && !['APROBADO', 'OBSERVADO', 'RECHAZADO'].includes(String(j.evaluation_status || '').toUpperCase())
+                    && reserves.length > 0
+                    && !(String(j.status || '').toUpperCase() === 'RECHAZADO' && hasActiveReplacement);
+                const reserve = reserves[0];
                 return `
             <div class="list-item">
                 <div class="row gap-2 min-w-0">
@@ -784,12 +817,30 @@ function buildJuradosAsignadosMarkup(juries) {
                     ${categoryBadge}
                 </div>
                 <div class="row gap-2 shrink-0">
-                    ${evalBadge(j.evaluation_status)}
+                    ${evalBadge(String(j.status || '').toUpperCase() === 'RECHAZADO' ? 'RECHAZADO' : j.evaluation_status)}
+                    ${canReplace ? `<button type="button" class="btn btn-outline btn-sm"
+                        onclick="activateAlternate('${encodeURIComponent(j.jury_id)}','${encodeURIComponent(reserve.teacher_id)}','${UI.escapeHTML(reserve.teacher_name || 'suplente')}')">
+                        Activar suplente
+                    </button>` : ''}
                 </div>
             </div>`;
             }).join('')}
         </div>`;
 }
+
+window.activateAlternate = async function (juryId, teacherId, teacherName) {
+    if (!window.confirm(`¿Activar a ${teacherName} como reemplazo del jurado titular?`)) return;
+    const response = await api.put(
+        `/juries/${decodeURIComponent(juryId)}/reassign`,
+        { teacher_id: decodeURIComponent(teacherId) }
+    );
+    if (!response || response.error) {
+        UI.notify((response && response.error) || 'No se pudo activar al suplente.', 'error');
+        return;
+    }
+    UI.notify('Jurado suplente activado correctamente.', 'success');
+    loadVerExpediente();
+};
 
 
 window.openExpedienteJurados = async function (thesisId) {
@@ -1139,7 +1190,7 @@ async function assignJury() {
     const auditor = document.getElementById('auditorSelect')?.value;
 
     if (!thesisId || !president || !secretary || !vocal || !auxiliar || !auditor) {
-        UI.notify('Seleccione el expediente y los 5 especialistas (3 titulares, 1 auxiliar y 1 auditor).', 'error');
+        UI.notify('Seleccione el expediente y los 5 jurados (3 titulares y 2 suplentes).', 'error');
         return;
     }
 
@@ -1175,7 +1226,7 @@ async function assignJury() {
     }
 
     if (juries.length > 5) {
-        UI.notify('El jurado de Posgrado admite como máximo 5 especialistas (3 titulares + 1 auxiliar + 1 auditor).', 'error');
+        UI.notify('El jurado admite 5 integrantes: 3 titulares y 2 suplentes.', 'error');
         return;
     }
 

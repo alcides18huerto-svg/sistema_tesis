@@ -74,7 +74,7 @@ class Config:
     CORS_ORIGINS = [o.strip() for o in _cors_raw.split(',') if o.strip() and o.strip() != '*']
 
     # Límites
-    MAX_CONTENT_LENGTH = int(os.environ.get('MAX_CONTENT_LENGTH', str(20 * 1024 * 1024)))
+    MAX_CONTENT_LENGTH = int(os.environ.get('MAX_CONTENT_LENGTH', str(150 * 1024 * 1024)))
     MAX_LOGIN_ATTEMPTS_PER_MINUTE = int(os.environ.get('MAX_LOGIN_ATTEMPTS', '60'))
     MAX_FORGOT_ATTEMPTS_PER_MINUTE = int(os.environ.get('MAX_FORGOT_ATTEMPTS', '5'))
     MAX_RESET_ATTEMPTS_PER_MINUTE = int(os.environ.get('MAX_RESET_ATTEMPTS', '10'))

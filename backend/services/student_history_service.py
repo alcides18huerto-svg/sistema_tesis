@@ -316,6 +316,7 @@ class StudentHistoryService:
             "advisor_name": thesis.advisor_name,
             "members": StudentHistoryService._members(thesis),
             "modality": "GRUPAL" if (thesis.extra_members or []) else "INDIVIDUAL",
+            "fut": thesis.fut_to_dict(),
             "submission": StudentHistoryService._submission(
                 thesis, reviews, has_submitted_file
             ),

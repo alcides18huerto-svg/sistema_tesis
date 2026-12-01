@@ -209,9 +209,6 @@ def reassign_jury(jury_id):
     asignación con el reemplazo, heredando la fecha de vencimiento vigente.
     """
     j = Jury.query.get_or_404(jury_id)
-    if j.status == "ACEPTADO":
-        return jsonify({"error": "No se puede reemplazar a un jurado que ya aceptó"}), 409
-
     thesis = Thesis.query.get(j.thesis_id)
     if not thesis or ThesisStateMachine.is_terminal(thesis):
         return jsonify({"error": "El expediente ya está dictaminado; no admite cambios de terna"}), 409
@@ -226,35 +223,71 @@ def reassign_jury(jury_id):
     if Teacher.query.get(teacher_id) is None:
         return jsonify({"error": "El jurado indicado no existe"}), 404
 
-    if Jury.query.filter_by(thesis_id=j.thesis_id, teacher_id=teacher_id).first():
-        return jsonify({"error": "El jurado ya integra esta terna"}), 409
+    current_stage = thesis.current_stage or "PROYECTO"
+    current_eval = Evaluation.query.filter_by(
+        jury_id=j.id, eval_stage=current_stage).first()
+    if current_eval and current_eval.status in ("APROBADO", "OBSERVADO", "RECHAZADO"):
+        return jsonify({"error": "El jurado ya emitió su dictamen y no puede reemplazarse"}), 409
+
+    existing_member = Jury.query.filter_by(
+        thesis_id=j.thesis_id, teacher_id=teacher_id).first()
+    if existing_member and existing_member.role not in ("AUXILIAR", "AUDITOR", "ACCESITARIO"):
+        return jsonify({"error": "El jurado ya ocupa un puesto titular en esta terna"}), 409
 
     # La categoría del escalafón es informativa: no bloquea el reemplazo de
     # un miembro de la terna (igual que en la asignación inicial).
 
     # Heredar fecha límite del expediente (el plazo corre desde la asignación
     # original, no se reinicia al cambiar a un miembro de la terna).
-    previous_eval = Evaluation.query.filter_by(jury_id=j.id).first()
+    previous_eval = Evaluation.query.filter_by(
+        jury_id=j.id, eval_stage=current_stage).first()
     due_date = previous_eval.due_date if previous_eval else None
+    replacement_due = (
+        due_date if due_date and due_date > datetime.utcnow()
+        else default_due_datetime()
+    )
 
     j.status = "RECHAZADO"
 
-    replacement = Jury(
-        thesis_id=j.thesis_id,
-        teacher_id=teacher_id,
-        role=j.role,
-        status="ASIGNADO",
-    )
-    db.session.add(replacement)
-    db.session.flush()
+    if existing_member:
+        replacement = existing_member
+        replacement.role = j.role
+        replacement.status = "ASIGNADO"
+    else:
+        replacement = Jury(
+            thesis_id=j.thesis_id,
+            teacher_id=teacher_id,
+            role=j.role,
+            status="ASIGNADO",
+        )
+        db.session.add(replacement)
+        db.session.flush()
 
-    db.session.add(Evaluation(
-        jury_id=replacement.id,
-        status="PENDIENTE",
-        start_date=previous_eval.start_date if previous_eval else None,
-        due_date=due_date or default_due_datetime(),
-    ))
+    replacement_eval = Evaluation.query.filter_by(
+        jury_id=replacement.id, eval_stage=current_stage).first()
+    if replacement_eval:
+        replacement_eval.status = "PENDIENTE"
+        replacement_eval.completed_date = None
+        replacement_eval.start_date = (
+            previous_eval.start_date if previous_eval else datetime.utcnow())
+        replacement_eval.due_date = replacement_due
+    else:
+        db.session.add(Evaluation(
+            jury_id=replacement.id,
+            eval_stage=current_stage,
+            status="PENDIENTE",
+            start_date=previous_eval.start_date if previous_eval else datetime.utcnow(),
+            due_date=replacement_due,
+        ))
     db.session.commit()
+
+    replacement_teacher = Teacher.query.get(teacher_id)
+    if replacement_teacher and replacement_teacher.user_id:
+        NotificationService.send(
+            replacement_teacher.user_id,
+            f"Secretaría lo activó como {replacement.role} suplente para revisar "
+            f"la etapa {current_stage} de la tesis '{thesis.title}'."
+        )
 
     AuditService.log(
         f"Jurado ID {jury_id} reemplazado por jurado ID {teacher_id} "

@@ -21,7 +21,7 @@ message_bp = Blueprint('message_bp', __name__)
 
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'uploads', 'messages')
 ALLOWED_EXT = {'.pdf', '.doc', '.docx', '.png', '.jpg', '.jpeg', '.txt'}
-MAX_BYTES = 20 * 1024 * 1024
+MAX_BYTES = 150 * 1024 * 1024
 
 
 def _my_thesis_ids(user, role):
@@ -142,7 +142,7 @@ def create_message():
         size = file.tell()
         file.seek(0)
         if size > MAX_BYTES:
-            return jsonify({'error': 'El archivo supera 20 MB.'}), 400
+            return jsonify({'error': 'El archivo supera 150 MB.'}), 400
         os.makedirs(UPLOAD_DIR, exist_ok=True)
         safe = secure_filename(file.filename) or 'archivo' + ext
         attachment_name = f"{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}_{secrets.token_hex(6)}_{safe}"

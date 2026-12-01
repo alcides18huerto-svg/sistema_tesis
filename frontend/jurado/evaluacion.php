@@ -52,9 +52,6 @@ include '../includes/sidebar.php';
             </div>
 
 
-            <!-- Pestañas de Etapa (igual que en el detalle) -->
-            <nav class="stage-tabs" id="stageTabs" aria-label="Etapas de la tesis"></nav>
-
             <!-- Informe firmado, rúbrica y dictamen agrupados en un solo panel -->
             <div class="split-review jury-eval-grid">
 

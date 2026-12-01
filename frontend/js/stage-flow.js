@@ -5,6 +5,7 @@
     completado: { icon: "check-circle-2", label: "Completado", cls: "is-done", badge: "badge-success" },
     en_proceso: { icon: "loader", label: "En progreso", cls: "is-active", badge: "badge-primary" },
     en_revision: { icon: "clock", label: "En revisión", cls: "is-review", badge: "badge-warning" },
+    observado_secretaria: { icon: "clock", label: "Pendiente de Secretaría", cls: "is-review", badge: "badge-warning" },
     observado: { icon: "alert-triangle", label: "Observado", cls: "is-review", badge: "badge-danger" },
     pendiente: { icon: "clock", label: "Pendiente", cls: "is-pending", badge: "badge-neutral" }
   };
@@ -27,7 +28,7 @@
         <strong class="text-sm text-[#14532d]">${flow.progress_percent || 0}%</strong></div>`;
   }
 
-  function stageCardHTML(s, role, thesisDocs) {
+  function stageCardHTML(s, role, thesisDocs, thesis, session) {
     const st = STATUS[s.status] || STATUS.pendiente;
     // Documentos de la etapa; si el expediente es antiguo y aún no tiene
     // documentos vinculados a la etapa, se usan los del expediente completo.
@@ -38,8 +39,9 @@
     const cl = s.checklist;
     const canUpload = role === "TESISTA" && (s.status === "en_proceso" || s.status === "observado");
     const canSubmit = canUpload && (!cl || cl.complete) && (s.documents || []).length + ((cl && cl.items.filter(i => i.uploaded).length) || 0) > 0;
-    const canReview = role === "JURADO" && s.status === "en_revision";
-    const canValidate = (role === "SECRETARIA" || role === "ADMINISTRADOR") && (s.status === "en_revision" || s.status === "completado");
+    const canReview = false;
+    const canValidate = (role === "SECRETARIA" || role === "ADMINISTRADOR")
+      && s.status === "observado_secretaria";
     const locked = s.status === "pendiente";
     const plazo = window.StageDocuments && s.deadline ? window.StageDocuments.deadlineHtml(s.deadline) : "";
     const submitAction = canSubmit
@@ -51,6 +53,10 @@
           stageStatus: s.status,
           canUpload: canUpload,
           requestKey: s.id,
+          thesisId: thesis && thesis.id,
+          stageId: s.id,
+          thesis: thesis,
+          session: session,
           footerHtml: submitAction
         })
       : "";
@@ -66,7 +72,9 @@
       <div class="flex flex-wrap gap-2">
         ${canReview ? `<button class="btn btn-primary" data-action="approve">Aprobar</button>
           <button class="btn btn-danger" data-action="observe">Observar / Rechazar</button>` : ""}
-        ${canValidate ? `<button class="btn btn-primary" data-action="validate">Visto bueno (Secretaría)</button>` : ""}
+        ${canValidate ? `<button class="btn btn-primary" data-action="validate">${
+          s.status === "observado_secretaria" ? "Enviar subsanación al tesista" : "Visto bueno (Secretaría)"
+        }</button>` : ""}
       </div>
       ${(canReview) ? `<label class="label" for="obs-${s.id}">Observaciones del Asesor</label>
         <textarea id="obs-${s.id}" data-obs class="textarea" rows="3" placeholder="Metodología, normas APA, formato..."></textarea>
@@ -98,7 +106,7 @@
           <h2 class="page-title">${esc(flow.thesis.title)}</h2>${stepperHTML(flow)}</section>`;
     root.innerHTML = `${header}
       <div class="stage-flow-layout">
-        <div class="stage-flow-main stack">${(flow.stages || []).map(s => stageCardHTML(s, role, flow.thesis && flow.thesis.documents)).join("")}</div>
+        <div class="stage-flow-main stack">${(flow.stages || []).map(s => stageCardHTML(s, role, flow.thesis && flow.thesis.documents, flow.thesis, window.UI && window.UI.session ? window.UI.session() : null)).join("")}</div>
         ${sidebarHTML(flow)}</div>`;
     window.UI.refreshIcons();
   }

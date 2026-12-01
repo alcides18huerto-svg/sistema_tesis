@@ -55,7 +55,7 @@ class TestConfigSecurity(unittest.TestCase):
 
     def test_content_length_limited(self):
         self.assertGreater(Config.MAX_CONTENT_LENGTH, 0)
-        self.assertLessEqual(Config.MAX_CONTENT_LENGTH, 50 * 1024 * 1024)
+        self.assertLessEqual(Config.MAX_CONTENT_LENGTH, 200 * 1024 * 1024)
 
     def test_test_uri_is_sqlite(self):
         self.assertIn('sqlite', Config.SQLALCHEMY_DATABASE_URI)

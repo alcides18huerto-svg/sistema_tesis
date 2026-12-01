@@ -129,7 +129,7 @@ def upload_stage_document(thesis_id, stage_id):
         return jsonify({"error": "No se envió ningún archivo"}), 400
     def work():
         stage = StageFlowService._get_stage(thesis_id, stage_id)
-        if stage.status in ("completado", "en_revision"):
+        if stage.status not in ("en_proceso", "observado"):
             raise StageFlowError("No puede subir documentos en este estado de la etapa", 409)
 
         # El tipo enviado por la tarjeta de documento permite que el checklist
@@ -195,7 +195,12 @@ def secretaria_validate(thesis_id, stage_id):
     def work():
         stage = StageFlowService._get_stage(thesis_id, stage_id)
         StageFlowService.secretaria_validate(t, stage, get_request_user(), get_request_role())
-        return jsonify({"message": f"Visto bueno: '{stage.name}' completada",
+        message = (
+            f"Subsanación de '{stage.name}' enviada al tesista"
+            if stage.status == "observado"
+            else f"Visto bueno: '{stage.name}' completada"
+        )
+        return jsonify({"message": message,
                         "stage": stage.to_dict()}), 200
     return _run(work)
 

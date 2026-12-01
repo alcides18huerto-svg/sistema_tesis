@@ -131,7 +131,7 @@
             <label class="dropzone" data-dropzone tabindex="0" role="button">
                 <div class="dropzone-icon"><i data-lucide="upload-cloud" class="w-6 h-6 text-[#14532d]"></i></div>
                 <p class="dropzone-title">Subir documento de esta etapa</p>
-                <p class="dropzone-hint">PDF, DOC o DOCX · Máx. 20 MB</p>
+                <p class="dropzone-hint">PDF, DOC o DOCX · Máx. 150 MB</p>
                 <input type="file" accept=".pdf,.doc,.docx" data-file-input>
             </label>
         </div>` : '';
@@ -164,8 +164,8 @@
                 input.addEventListener('change', async () => {
                     if (!input.files[0]) return;
                     const file = input.files[0];
-                    if (!/\.(pdf|doc|docx)$/i.test(file.name || '') || file.size > 20 * 1024 * 1024) {
-                        window.UI.notify('Formato no válido o archivo mayor a 20 MB. Use PDF, DOC o DOCX.', 'error');
+                    if (!/\.(pdf|doc|docx)$/i.test(file.name || '') || file.size > 150 * 1024 * 1024) {
+                        window.UI.notify('Formato no válido o archivo mayor a 150 MB. Use PDF, DOC o DOCX.', 'error');
                         input.value = '';
                         return;
                     }
