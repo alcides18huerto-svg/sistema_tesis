@@ -33,7 +33,7 @@ async function handleRegisterSubmit(e) {
     const expediente = document.getElementById('regExpediente')?.value.trim();
 
     if (!title || !studentCode) {
-        if (resultEl) { resultEl.style.display = 'block'; resultEl.innerHTML = '<p style="color:var(--color-danger);">⚠️ Ingrese el título y el código real del estudiante.</p>'; }
+        if (resultEl) { resultEl.style.display = 'block'; resultEl.innerHTML = '<p style="color:var(--color-danger);">⚠️ Ingrese el título y el código real del tesista.</p>'; }
         return;
     }
 
@@ -185,7 +185,7 @@ function renderThesisDetails(t) {
     badge.style.color = s.color;
 
     document.getElementById('thesisMeta').textContent =
-        `EXP-2026-${String(t.id).padStart(3, '0')} · ${t.author || 'Estudiante UNHEVAL'} · Cód. ${t.student_code || ''}`;
+        `EXP-2026-${String(t.id).padStart(3, '0')} · ${t.author || 'Tesista UNHEVAL'} · Cód. ${t.student_code || ''}`;
 
     document.getElementById('infoStatus').textContent = s.label;
     document.getElementById('infoStatus').style.color = s.color;

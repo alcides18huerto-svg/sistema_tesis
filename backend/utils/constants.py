@@ -55,9 +55,9 @@ TEACHER_CATEGORIES = (
 )
 
 TEACHER_CATEGORY_LABELS = {
-    TEACHER_CATEGORY_PRINCIPAL: 'Docente principal',
-    TEACHER_CATEGORY_AUXILIAR: 'Docente auxiliar',
-    TEACHER_CATEGORY_AUDITOR: 'Docente auditor',
+    TEACHER_CATEGORY_PRINCIPAL: 'Jurado principal',
+    TEACHER_CATEGORY_AUXILIAR: 'Jurado auxiliar',
+    TEACHER_CATEGORY_AUDITOR: 'Jurado auditor',
 }
 
 # Líneas Académicas Oficiales SGC - Unidad de Posgrado UNHEVAL
@@ -129,10 +129,8 @@ WARNING_DAYS_URGENT = 2     # Semáforo rojo a falta de 2 días
 WARNING_DAYS_ALERT = 5      # Semáforo amarillo a falta de 5 días
 
 
-# Compatibilidad con nombres de rol heredados en BD/c?digo antiguo
+# Compatibilidad con nombres de rol heredados en BD/código antiguo.
 ROLE_ALIASES = {
-    'ESTUDIANTE': ROLE_TESISTA,
-    'STUDENT': ROLE_TESISTA,
     'DOCENTE': ROLE_JURADO,
     'TEACHER': ROLE_JURADO,
     'ADMIN': ROLE_ADMIN,

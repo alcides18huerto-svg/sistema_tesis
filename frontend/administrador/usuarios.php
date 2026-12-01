@@ -110,8 +110,8 @@ include '../includes/sidebar.php';
                     <div class="field">
                         <label for="uf_role_id" class="label">Rol *</label>
                         <select id="uf_role_id" class="select" required>
-                            <option value="4">Estudiante</option>
-                            <option value="3">Docente</option>
+                            <option value="4">Tesista</option>
+                            <option value="3">Jurado</option>
                             <option value="2">Secretaría</option>
                             <option value="1">Administrador</option>
                         </select>
@@ -129,7 +129,7 @@ include '../includes/sidebar.php';
                 <div id="uf_student_fields" class="stack-sm" style="border-top:1px solid var(--border-soft);padding-top:.875rem">
                     <div class="form-grid">
                         <div class="field">
-                            <label for="uf_student_code" class="label">Código de estudiante *</label>
+                            <label for="uf_student_code" class="label">Código de tesista *</label>
                             <input type="text" id="uf_student_code" class="input" placeholder="Ej: 2019110234">
                         </div>
                         <div class="field">
@@ -148,7 +148,7 @@ include '../includes/sidebar.php';
                 <div id="uf_teacher_fields" class="stack-sm hidden" style="border-top:1px solid var(--border-soft);padding-top:.875rem">
                     <div class="form-grid">
                         <div class="field">
-                            <label for="uf_teacher_code" class="label">Código docente</label>
+                            <label for="uf_teacher_code" class="label">Código de jurado</label>
                             <input type="text" id="uf_teacher_code" class="input" placeholder="Ej: DOC-1001">
                         </div>
                         <div class="field">
@@ -163,17 +163,17 @@ include '../includes/sidebar.php';
                                    placeholder="Ej: Doctor en Ciencias de la Computación">
                         </div>
                         <div class="field">
-                            <label for="uf_category" class="label">Categoría docente *</label>
+                            <label for="uf_category" class="label">Categoría del jurado *</label>
                             <select id="uf_category" class="select">
-                                <option value="AUXILIAR">Auxiliar (se elige al azar)</option>
-                                <option value="AUDITOR">Auditor (se elige al azar)</option>
-                                <option value="PRINCIPAL">Principal (siempre revisa)</option>
+                                <option value="AUXILIAR">Jurado auxiliar (se elige al azar)</option>
+                                <option value="AUDITOR">Jurado auditor (se elige al azar)</option>
+                                <option value="PRINCIPAL">Jurado principal (siempre revisa)</option>
                             </select>
                         </div>
                     </div>
                     <p class="text-muted" style="font-size:.75rem">
-                        Los <strong>principales</strong> integran siempre la terna (Presidente, Secretario y Vocal).
-                        De los <strong>auxiliares</strong> y <strong>auditores</strong> se elige uno de cada categoría al azar.
+                        Los jurados <strong>principales</strong> integran siempre la terna (Presidente, Secretario y Vocal).
+                        Se elige un jurado <strong>auxiliar</strong> y un <strong>auditor</strong> al azar.
                     </p>
                 </div>
 

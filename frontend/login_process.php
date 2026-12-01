@@ -111,8 +111,6 @@ if ($http_code === 200 && isset($data['token'])) {
     $user = $data['user'];
     $role = strtoupper(trim((string)($user['role'] ?? 'TESISTA')));
     $role_aliases = [
-        'ESTUDIANTE' => 'TESISTA',
-        'STUDENT'    => 'TESISTA',
         'ADMIN'      => 'ADMINISTRADOR',
         'DOCENTE'    => 'JURADO',
         'TEACHER'    => 'JURADO',

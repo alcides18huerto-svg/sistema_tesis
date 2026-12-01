@@ -4,7 +4,7 @@ PRAGMA synchronous = NORMAL;
 
 CREATE TABLE IF NOT EXISTS roles (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT UNIQUE NOT NULL, -- 'admin', 'secretaria', 'jurado', 'estudiante', 'asesor'
+    name TEXT UNIQUE NOT NULL, -- 'ADMINISTRADOR', 'SECRETARIA', 'JURADO', 'TESISTA'
     description TEXT
 );
 

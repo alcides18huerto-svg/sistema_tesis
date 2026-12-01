@@ -17,7 +17,7 @@ async function loadOverview() {
         if (data.error || data.isOffline) throw new Error(data.error || 'No se pudo conectar con la API de métricas.');
 
         const byStatus = data.by_status || {};
-        setKPI('val-total',    data.total_theses ?? 0,  `${data.total_students ?? 0} estudiantes · ${data.total_teachers ?? 0} docentes`);
+        setKPI('val-total',    data.total_theses ?? 0,  `${data.total_students ?? 0} tesistas · ${data.total_teachers ?? 0} jurados`);
         setKPI('val-revision', byStatus['EN_REVISION'] ?? 0, 'Por evaluar');
         setKPI('val-aprobadas', byStatus['APROBADO'] ?? 0,   'Histórico');
         setKPI('val-vencidas', data.overdue_evaluations ?? 0, 'Requieren atención');

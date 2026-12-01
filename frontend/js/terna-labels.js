@@ -13,8 +13,8 @@
         PRESIDENTE: { label: 'Presidente', short: 'Pres.', kind: 'titular' },
         SECRETARIO: { label: 'Secretario', short: 'Sec.', kind: 'titular' },
         VOCAL: { label: 'Vocal', short: 'Vocal', kind: 'titular' },
-        AUXILIAR: { label: 'Docente auxiliar', short: 'Aux.', kind: 'complemento' },
-        AUDITOR: { label: 'Docente auditor', short: 'Aud.', kind: 'complemento' },
+        AUXILIAR: { label: 'Jurado auxiliar', short: 'Aux.', kind: 'complemento' },
+        AUDITOR: { label: 'Jurado auditor', short: 'Aud.', kind: 'complemento' },
         ACCESITARIO: { label: 'Accesitario (sustitución)', short: 'Acc.', kind: 'legal' },
         // Compatibilidad con registros heredados
         ASESOR: { label: 'Asesor', short: 'Asesor', kind: 'asesor' },

@@ -22,7 +22,12 @@ from backend.services.audit_service import AuditService
 from backend.services import login_guard
 from backend.services.teacher_service import normalize_category
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
-from backend.utils.constants import ROLE_JURADO, ROLE_TESISTA, ROLES_LIST
+from backend.utils.constants import (
+    ROLE_JURADO,
+    ROLE_TESISTA,
+    ROLES_LIST,
+    canonical_role_name,
+)
 from backend.utils.validators import validate_unheval_email
 from backend.extensions import db
 import logging
@@ -35,7 +40,7 @@ MIN_PASSWORD_LENGTH = 8
 
 def _role_name(role_id):
     role = Role.query.get(role_id)
-    return role.name if role else "N/A"
+    return canonical_role_name(role.name) if role else "N/A"
 
 
 def _serialize_user(u):
@@ -93,6 +98,7 @@ def _validate_email(email: str):
 
 def _sync_profile(user, data, role_name):
     # Crea o completa el perfil (Student / Teacher) según el rol del usuario."
+    role_name = canonical_role_name(role_name)
     if role_name == ROLE_TESISTA:
         student = Student.query.filter_by(user_id=user.id).first()
         if not student:
@@ -109,7 +115,7 @@ def _sync_profile(user, data, role_name):
         teacher.teacher_code = (data.get('teacher_code') or teacher.teacher_code or f"DOC-{user.id:04d}").strip()
         teacher.department = (data.get('department') or teacher.department or 'Ingeniería de Sistemas').strip()
         teacher.academic_degree = (data.get('academic_degree') or teacher.academic_degree or None)
-        # Categoría docente (PRINCIPAL / AUXILIAR / AUDITOR): define el rol en la terna.
+        # Categoría del jurado (PRINCIPAL / AUXILIAR / AUDITOR): define su rol en la terna.
         if 'category' in data:
             teacher.category = normalize_category(data.get('category'))
 
@@ -153,10 +159,11 @@ def create_user():
     role = Role.query.get(data['role_id'])
     if not role:
         return jsonify({"error": "El rol indicado no existe."}), 400
-    if role.name not in ROLES_LIST:
+    role_name = canonical_role_name(role.name)
+    if role_name not in ROLES_LIST:
         return jsonify({"error": f"Rol no permitido: {role.name}"}), 400
-    if role.name == ROLE_TESISTA and not data.get('student_code'):
-        return jsonify({"error": "El código de estudiante es obligatorio para el rol TESISTA."}), 400
+    if role_name == ROLE_TESISTA and not data.get('student_code'):
+        return jsonify({"error": "El código de tesista es obligatorio."}), 400
     user = User(
         email=data['email'].strip().lower(),
         first_name=data['first_name'].strip(),
@@ -169,10 +176,10 @@ def create_user():
     try:
         # Crear también el perfil correspondiente (Student / Teacher)
         db.session.flush()
-        _sync_profile(user, data, role.name)
+        _sync_profile(user, data, role_name)
         # El tesista necesita expediente desde el alta: así entra con la
         # Etapa 1 abierta y las demás bloqueadas hasta completarla.
-        if role.name == ROLE_TESISTA:
+        if role_name == ROLE_TESISTA:
             from backend.services.stage_flow_service import StageFlowService
             student = Student.query.filter_by(user_id=user.id).first()
             StageFlowService.ensure_thesis_for_student(student)
@@ -477,6 +484,6 @@ def list_roles():
     roles = Role.query.all()
     return jsonify([{
         "id": r.id,
-        "name": r.name,
+        "name": canonical_role_name(r.name),
         "description": r.description
     } for r in roles]), 200

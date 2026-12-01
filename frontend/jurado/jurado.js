@@ -1064,6 +1064,7 @@ window.openAiModalForThesis = async function (thesisId, thesisTitle, authorName,
         }
 
         modalBody.innerHTML = renderAiReview(report);
+        initAiReferenceSearch(modalBody, report);
         UI.refreshIcons();
 
     } catch (err) {
@@ -1120,7 +1121,138 @@ async function runAiReview() {
     }
 
     results.innerHTML = renderAiReview(report);
+    initAiReferenceSearch(results, report);
     UI.refreshIcons();
+}
+
+function initAiReferenceSearch(container, report) {
+    const input = container.querySelector('#aiReferenceSearchInput');
+    const searchButton = container.querySelector('#aiReferenceSearchButton');
+    const searchResults = container.querySelector('#aiReferenceSearchResults');
+    const selectedList = container.querySelector('#aiReferenceSelected');
+    const applyButton = container.querySelector('#aiReferenceApplyButton');
+    if (!input || !searchButton || !searchResults || !selectedList || !applyButton) return;
+
+    const selected = new Map(
+        (report.reference_examples || []).map(example => [Number(example.thesis_id), example])
+    );
+    let available = new Map();
+
+    const renderSelected = () => {
+        selectedList.innerHTML = selected.size
+            ? Array.from(selected.values()).map(example => `
+                <li class="row-between text-xs">
+                    <span>${UI.escapeHTML(example.title)} · ${UI.escapeHTML(example.category_label)}</span>
+                    <button type="button" class="btn btn-outline btn-sm" data-remove-reference="${example.thesis_id}">
+                        Quitar
+                    </button>
+                </li>`).join('')
+            : '<li class="text-muted text-xs">Aún no seleccionó ejemplos.</li>';
+        applyButton.disabled = selected.size === 0;
+    };
+
+    searchButton.addEventListener('click', async () => {
+        const term = input.value.trim();
+        if (!term) {
+            searchResults.innerHTML = '<p class="text-muted text-xs">Escriba un título, código o término para buscar.</p>';
+            return;
+        }
+
+        UI.setLoading(searchButton, true, 'Buscando…');
+        try {
+            const response = await api.get(`/theses/?search=${encodeURIComponent(term)}`);
+            if (!Array.isArray(response)) {
+                searchResults.innerHTML = `<p class="text-danger text-xs">${UI.escapeHTML(response?.error || 'No se pudo completar la búsqueda.')}</p>`;
+                return;
+            }
+
+            available = new Map();
+            response.forEach(thesis => {
+                const status = String(thesis.status || '').toUpperCase();
+                const category = ['APROBADO', 'SUSTENTADO'].includes(status)
+                    ? 'favorable'
+                    : ['OBSERVADO', 'RECHAZADO'].includes(status)
+                        ? 'requiere_revision' : null;
+                if (!category || Number(thesis.id) === Number(report.thesis_id)) return;
+                available.set(Number(thesis.id), {
+                    thesis_id: Number(thesis.id),
+                    title: thesis.title || 'Tesis sin título',
+                    status,
+                    category,
+                    category_label: category === 'favorable' ? 'Resultado favorable' : 'Requiere revisión',
+                });
+            });
+
+            const results = Array.from(available.values());
+            searchResults.innerHTML = results.length
+                ? results.map(example => `
+                    <li class="row-between text-xs">
+                        <span>${UI.escapeHTML(example.title)} · ${UI.escapeHTML(example.status)}</span>
+                        <button type="button" class="btn btn-outline btn-sm"
+                                data-add-reference="${example.thesis_id}">
+                            ${selected.has(example.thesis_id) ? 'Seleccionada' : 'Agregar'}
+                        </button>
+                    </li>`).join('')
+                : '<p class="text-muted text-xs">No hay tesis aprobadas, sustentadas, observadas o rechazadas que coincidan y estén disponibles para su rol.</p>';
+        } catch (error) {
+            searchResults.innerHTML = `<p class="text-danger text-xs">${UI.escapeHTML(error.message || 'Error al buscar referencias.')}</p>`;
+        } finally {
+            if (container.contains(searchButton)) UI.setLoading(searchButton, false);
+        }
+    });
+
+    searchResults.addEventListener('click', event => {
+        const button = event.target.closest?.('[data-add-reference]');
+        if (!button) return;
+        const id = Number(button.dataset.addReference);
+        const example = available.get(id);
+        if (!example || selected.has(id)) return;
+
+        for (const [selectedId, selectedExample] of selected) {
+            if (selectedExample.category === example.category) selected.delete(selectedId);
+        }
+        selected.set(id, example);
+        renderSelected();
+        searchResults.querySelectorAll('[data-add-reference]').forEach(resultButton => {
+            resultButton.textContent = selected.has(Number(resultButton.dataset.addReference))
+                ? 'Seleccionada' : 'Agregar';
+        });
+    });
+
+    selectedList.addEventListener('click', event => {
+        const button = event.target.closest?.('[data-remove-reference]');
+        if (!button) return;
+        selected.delete(Number(button.dataset.removeReference));
+        renderSelected();
+        searchResults.querySelectorAll('[data-add-reference]').forEach(resultButton => {
+            resultButton.textContent = selected.has(Number(resultButton.dataset.addReference))
+                ? 'Seleccionada' : 'Agregar';
+        });
+    });
+
+    applyButton.addEventListener('click', async () => {
+        UI.setLoading(applyButton, true, 'Comparando…');
+        const stage = report.stage || getActiveStage() || 'BORRADOR';
+        try {
+            const response = await api.post(
+                `/ai/review/${encodeURIComponent(report.thesis_id)}?stage=${encodeURIComponent(stage)}`,
+                { reference_ids: Array.from(selected.keys()) }
+            );
+            if (!response || response.error) {
+                UI.notify(response?.error || 'No se pudo comparar con los ejemplos.', 'error');
+                return;
+            }
+            container.innerHTML = renderAiReview(response);
+            initAiReferenceSearch(container, response);
+            UI.refreshIcons();
+        } catch (error) {
+            UI.notify(error.message || 'Error al comparar con los ejemplos.', 'error');
+        } finally {
+            if (container.contains(applyButton)) UI.setLoading(applyButton, false);
+        }
+    });
+
+    renderSelected();
 }
 
 /** Renderiza el reporte de revisión con IA (todo el contenido se escapa). */
@@ -1174,26 +1306,32 @@ function renderAiReview(r) {
                 <span style="width:${pct}%"></span>
             </div>
             <ul class="stack-xs">` +
-            r.structure.sections.map(s => `
+            r.structure.sections.map(s => {
+                const mentioned = !s.present && s.via === 'mencion';
+                return `
                 <li class="row-between" style="font-size:.8125rem">
                     <span class="row gap-2">
-                        <i data-lucide="${s.present ? 'check-circle-2' : 'x-circle'}"
+                        <i data-lucide="${s.present ? 'check-circle-2' : mentioned ? 'alert-circle' : 'x-circle'}"
                            width="14" height="14"
-                           style="color:${s.present ? 'var(--c-emerald-500, #10b981)' : 'var(--c-red-600, #dc2626)'}"></i>
+                           style="color:${s.present ? 'var(--c-emerald-500, #10b981)' : mentioned ? 'var(--c-amber-700, #b45309)' : 'var(--c-red-600, #dc2626)'}"></i>
                         ${UI.escapeHTML(s.label)}
                     </span>
-                    <span class="badge ${s.present ? 'badge-success' : 'badge-danger'}">
-                        ${s.present ? UI.escapeHTML(s.via === 'encabezado' ? 'Encontrada' : 'Mencionada') : 'Faltante'}
+                    <span class="badge ${s.present ? 'badge-success' : mentioned ? 'badge-warning' : 'badge-danger'}">
+                        ${s.present ? 'Encabezado encontrado' : mentioned ? 'Mencionada, sin encabezado' : 'Faltante'}
                     </span>
-                </li>`).join('') +
+                </li>`;
+            }).join('') +
             '</ul>';
     }
 
     // Similitud
-    const sim = r.similarity || { matches: [], max_percent: 0, label: 'Baja' };
-    const simTone = sim.label === 'Alta' ? 'badge-danger'
-        : sim.label === 'Media' ? 'badge-warning' : 'badge-success';
-    const matches = (sim.matches || []).filter(m => m.similarity_percent > 0).map(m => `
+    const sim = r.similarity || { matches: [], max_percent: null, label: 'Sin datos', available: false };
+    const simMatches = Array.isArray(sim.matches) ? sim.matches : [];
+    const simAvailable = sim.available ?? simMatches.length > 0;
+    const simTone = !simAvailable ? 'badge-neutral'
+        : sim.label === 'Alta' ? 'badge-danger'
+            : sim.label === 'Media' ? 'badge-warning' : 'badge-success';
+    const matches = simMatches.filter(m => m.similarity_percent > 0).map(m => `
         <li class="row-between" style="font-size:.8125rem">
             <span class="truncate" style="max-width:16rem" title="${UI.escapeAttr(m.title)}">
                 ${UI.escapeHTML(m.title)}
@@ -1207,11 +1345,42 @@ function renderAiReview(r) {
                 </span>
             </span>
         </li>`).join('') ||
-        '<li class="text-muted" style="font-size:.75rem">Sin otras tesis registradas para comparar.</li>';
+        `<li class="text-muted" style="font-size:.75rem">${simAvailable
+            ? 'No se encontraron coincidencias relevantes en el corpus disponible.'
+            : 'No hay tesis disponibles para comparar; la similitud no se puede estimar.'}</li>`;
+
+    const referenceExamples = Array.isArray(r.reference_examples) ? r.reference_examples : [];
+    const referenceExamplesHtml = referenceExamples.length ? `
+        <ul class="stack-xs" style="margin-top:.5rem">
+            ${referenceExamples.map(example => `
+                <li class="text-xs">
+                    <span class="badge ${example.category === 'favorable' ? 'badge-success' : 'badge-warning'}">
+                        ${UI.escapeHTML(example.category_label)}
+                    </span>
+                    ${UI.escapeHTML(example.title)} · ${UI.escapeHTML(example.status)}
+                    · similitud ${example.similarity_percent}% (${example.source === 'documento' ? 'documentos' : 'títulos'})
+                </li>`).join('')}
+        </ul>` : '';
 
     // Predicción
     const pred = r.prediction || {};
+    const hasApprovalProbability = pred.probability_approval !== null
+        && pred.probability_approval !== undefined
+        && Number.isFinite(Number(pred.probability_approval));
+    const approvalProbability = hasApprovalProbability ? Number(pred.probability_approval) : null;
     const isGood = pred.prediction === 'PROBABLE_APROBACION';
+    const predictionTone = !hasApprovalProbability ? 'badge-neutral'
+        : isGood ? 'badge-success'
+            : approvalProbability < 40 ? 'badge-danger' : 'badge-warning';
+    const predictionLabel = !hasApprovalProbability ? 'Sin datos'
+        : isGood ? 'Probable aprobación'
+            : approvalProbability < 40 ? 'Riesgo alto de observación' : 'Riesgo de observación';
+    const trainingSamples = Number(pred.training_samples) || 0;
+    const predictionModelHint = pred.model_source === 'sintetico'
+        ? `Modelo de demostración con ${trainingSamples} registros sintéticos; la probabilidad es orientativa.`
+        : pred.model_source
+            ? `Modelo entrenado con ${trainingSamples} registros etiquetados.`
+            : '';
 
     // Palabras clave
     const keywords = (r.keywords || []).map(k => `
@@ -1229,22 +1398,34 @@ function renderAiReview(r) {
         const pct = r.structure.completeness_pct;
         const found = r.structure.found;
         const total = r.structure.total;
-        const missing = (r.structure.sections || []).filter(s => !s.present).map(s => s.label);
+        const sections = r.structure.sections || [];
+        const missing = sections.filter(s => !s.present && s.via !== 'mencion').map(s => s.label);
+        const mentioned = sections.filter(s => !s.present && s.via === 'mencion').map(s => s.label);
         let structMsg = `Estructura académica: ${pct}% de completitud (${found}/${total} secciones detectadas).`;
         if (pct >= 85) structMsg += ' La organización del documento es sólida para esta etapa.';
         else if (pct >= 50) structMsg += ' Hay secciones importantes por reforzar o evidenciar con mayor claridad.';
         else structMsg += ' La estructura presenta vacíos relevantes que pueden afectar la evaluación.';
         if (missing.length) structMsg += ` Secciones no detectadas: ${missing.join(', ')}.`;
+        if (mentioned.length) structMsg += ` Secciones mencionadas pero sin encabezado: ${mentioned.join(', ')}.`;
         reasoningParts.push(structMsg);
     } else {
         reasoningParts.push('No fue posible evaluar la estructura con suficiente evidencia textual extraída del documento; la conclusión se apoya en las demás señales disponibles.');
     }
-    if (sim) {
+    if (simAvailable) {
         let simMsg = `Similitud con otras tesis: nivel ${sim.label} (${sim.max_percent}%).`;
         if (sim.label === 'Alta') simMsg += ' Se recomienda revisar coincidencias temáticas o textuales con trabajos previos.';
         else if (sim.label === 'Media') simMsg += ' Existen coincidencias moderadas; conviene verificar la originalidad de los apartados afines.';
         else simMsg += ' No se observan coincidencias relevantes en el corpus comparado.';
         reasoningParts.push(simMsg);
+    } else {
+        reasoningParts.push('No hay tesis disponibles como referencia; no es posible estimar la similitud.');
+    }
+    if (referenceExamples.length) {
+        reasoningParts.push(
+            `Ejemplos comparativos seleccionados: ${referenceExamples.map(example =>
+                `${example.category_label} (${example.status})`
+            ).join(' y ')}. Esta comparación es orientativa y no reentrena el modelo.`
+        );
     }
     if (pred && pred.probability_approval != null) {
         const feats = pred.features || {};
@@ -1296,16 +1477,20 @@ function renderAiReview(r) {
                     </div>
                     <div class="row gap-2" style="align-items:baseline">
                         <span class="page-title" style="font-size:1.5rem">
-                            ${pred.probability_approval ?? '—'}%
+                            ${hasApprovalProbability ? `${approvalProbability}%` : '—'}
                         </span>
-                        <span class="badge ${isGood ? 'badge-success' : 'badge-warning'}">
-                            ${UI.escapeHTML(isGood ? 'Probable aprobación' : 'Riesgo de observación')}
+                        <span class="badge ${predictionTone}">
+                            ${UI.escapeHTML(predictionLabel)}
                         </span>
                     </div>
                     <p class="text-muted" style="font-size:.6875rem;margin-top:.25rem">
                         Observaciones registradas: ${pred.features ? pred.features.num_observations : '—'}
                         · Días transcurridos: ${pred.features ? pred.features.days_elapsed : '—'}
                     </p>
+                    ${predictionModelHint ? `
+                        <p class="text-amber-700" style="font-size:.6875rem;margin-top:.25rem">
+                            ${UI.escapeHTML(predictionModelHint)}
+                        </p>` : ''}
                 </div>
                 <div>
                     <div class="section-title" style="font-size:.8125rem;margin-bottom:.5rem">
@@ -1313,12 +1498,35 @@ function renderAiReview(r) {
                         Similitud con otras tesis
                     </div>
                     <div class="row gap-2" style="align-items:center">
-                        <span class="badge ${simTone}">${sim.max_percent}% · ${UI.escapeHTML(sim.label)}</span>
+                        <span class="badge ${simTone}">${simAvailable
+                            ? `${sim.max_percent}% · ${UI.escapeHTML(sim.label)}`
+                            : 'Sin datos'}</span>
                     </div>
                     <ul class="stack-xs" style="margin-top:.5rem">${matches}</ul>
+                    ${referenceExamplesHtml}
                 </div>
             </div>
         </div>
+        <section class="rounded-lg border border-slate-200 p-3" style="margin-top:1rem">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Buscar ejemplos para comparar
+            </h4>
+            <p class="text-xs text-muted mb-2">
+                Busca tesis aprobadas/sustentadas o observadas/rechazadas que estén disponibles para tu rol.
+                Se puede comparar un ejemplo de cada tipo; esto no reentrena el modelo.
+            </p>
+            <div class="row gap-2">
+                <input id="aiReferenceSearchInput" type="search" class="input flex-1"
+                       maxlength="100" placeholder="Título, código o término">
+                <button id="aiReferenceSearchButton" type="button" class="btn btn-outline btn-sm">Buscar</button>
+            </div>
+            <ul id="aiReferenceSearchResults" class="stack-xs" style="margin-top:.5rem"></ul>
+            <ul id="aiReferenceSelected" class="stack-xs" style="margin-top:.5rem"></ul>
+            <button id="aiReferenceApplyButton" type="button" class="btn btn-primary btn-sm"
+                    style="margin-top:.5rem" disabled>
+                Comparar ejemplos en esta revisión
+            </button>
+        </section>
         ${stageBlock}
         <div style="margin-top:1rem">
             <div class="section-title" style="font-size:.8125rem;margin-bottom:.5rem">

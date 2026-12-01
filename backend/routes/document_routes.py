@@ -110,7 +110,7 @@ def list_documents(thesis_id):
 @role_required('TESISTA', 'SECRETARIA', 'ADMINISTRADOR', 'JURADO')
 def upload_document():
     # El personal (Secretaría/Admin) puede subir documentos a cualquier expediente.
-    # El estudiante puede subir documentos a su propia tesis con los tipos
+    # El tesista puede subir documentos a su propia tesis con los tipos
     # permitidos en ALLOWED_TYPES del DocumentService.
     if 'file' not in request.files:
         return jsonify({"error": "No se envió ningún archivo"}), 400
@@ -132,7 +132,7 @@ def upload_document():
     elif not user_is_staff(role) and (
         (doc_type or '') not in ALLOWED_TYPES or (doc_type or '') in JURY_ONLY_TYPES
     ):
-        return jsonify({"error": "Tipo de documento no permitido para el estudiante"}), 403
+        return jsonify({"error": "Tipo de documento no permitido para el tesista"}), 403
 
     doc, error = DocumentService.upload(thesis_id, file, name, doc_type)
     if error:

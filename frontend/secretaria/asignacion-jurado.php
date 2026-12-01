@@ -106,7 +106,7 @@ include '../includes/sidebar.php';
 
                         <div class="field">
                             <label for="auxiliarSelect" class="label">
-                                Docente auxiliar <span class="text-danger">*</span>
+                                Jurado auxiliar <span class="text-danger">*</span>
                                 <span class="badge badge-neutral">Complemento</span>
                             </label>
                             <select id="auxiliarSelect" class="select">
@@ -116,7 +116,7 @@ include '../includes/sidebar.php';
 
                         <div class="field">
                             <label for="auditorSelect" class="label">
-                                Docente auditor <span class="text-danger">*</span>
+                                Jurado auditor <span class="text-danger">*</span>
                                 <span class="badge badge-neutral">Complemento</span>
                             </label>
                             <select id="auditorSelect" class="select">

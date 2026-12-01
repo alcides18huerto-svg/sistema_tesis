@@ -384,11 +384,11 @@ function renderStudentJuries(list, juries) {
         <li class="list-item">
             <div class="flex items-center gap-3 min-w-0">
                 <div class="avatar avatar-slate">
-                    ${UI.escapeHTML(UI.initials(jury.teacher_name || 'Docente'))}
+                    ${UI.escapeHTML(UI.initials(jury.teacher_name || 'Jurado'))}
                 </div>
                 <div class="min-w-0">
                     <p class="truncate text-xs font-bold text-slate-800">
-                        ${UI.escapeHTML(jury.teacher_name || 'Docente')}
+                        ${UI.escapeHTML(jury.teacher_name || 'Jurado')}
                     </p>
                     <span class="text-[10px] text-slate-400 font-medium">
                         ${UI.escapeHTML(jury.role || 'Jurado')}
@@ -496,7 +496,7 @@ function renderTimeline(container, thesis, days) {
     const finalMeta = { APROBADO: 'Aprobado', RECHAZADO: 'Rechazado' }[st] || 'Pendiente';
 
     const steps = [
-        { title: 'Solicitud enviada por el estudiante', meta: submittedAt, state: 'done',
+        { title: 'Solicitud enviada por el tesista', meta: submittedAt, state: 'done',
           desc: 'Solicitud de trámite recibida oficialmente.' },
         { title: 'Carga oficial de tesis por Secretaría', meta: submittedAt, state: 'done',
           desc: 'Secretaría validó los requisitos y cargó el documento oficial.' },
@@ -680,7 +680,10 @@ function setupRequestDropZones() {
 
         dropZone.addEventListener('drop', (e) => {
             const files = e.dataTransfer.files;
-            if (files.length) applyRequestFile(files[0], fileInput, field);
+            if (files.length) {
+                fileInput.files = files;
+                applyRequestFile(files[0], fileInput, field);
+            }
         });
 
         fileInput.addEventListener('change', () => {

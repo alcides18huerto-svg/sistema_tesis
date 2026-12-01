@@ -1,4 +1,5 @@
 """Pruebas del flujo de pasos: Proyecto → Borrador → Sustentación → Cierre."""
+from datetime import datetime, timedelta
 import pytest
 import _testconfig  # noqa: E402,F401 (fuerza SQLite)
 from backend.app import create_app
@@ -10,7 +11,7 @@ from backend.models.teacher import Teacher
 from backend.models.thesis import Thesis
 from backend.models.jury import Jury
 from backend.models.document import Document
-from backend.models.thesis_stage import ThesisStage, StageEvent
+from backend.models.thesis_stage import ThesisStage, StageEvent, StageObservation
 from backend.models.stage_step import StageStep
 from flask_jwt_extended import create_access_token
 
@@ -24,7 +25,7 @@ def app():
     with app.app_context():
         db.create_all()
         roles = {}
-        for name in ['ADMINISTRADOR', 'SECRETARIA', 'DOCENTE', 'ESTUDIANTE']:
+        for name in ['ADMINISTRADOR', 'SECRETARIA', 'DOCENTE', 'TESISTA']:
             roles[name] = Role(name=name)
             db.session.add(roles[name])
         db.session.commit()
@@ -38,8 +39,8 @@ def app():
 
         user("admin@unheval.edu.pe", 'ADMINISTRADOR')
         user("sec@unheval.edu.pe", 'SECRETARIA')
-        est = user("est@unheval.edu.pe", 'ESTUDIANTE')
-        other = user("otro@unheval.edu.pe", 'ESTUDIANTE')
+        est = user("est@unheval.edu.pe", 'TESISTA')
+        other = user("otro@unheval.edu.pe", 'TESISTA')
         db.session.add(Student(user_id=est.id, student_code="E1", faculty="F", school="S"))
         db.session.add(Student(user_id=other.id, student_code="E2", faculty="F", school="S"))
         for i in range(1, 7):  # 5 del jurado + 1 docente ajeno
@@ -117,6 +118,40 @@ def test_workflow_starts_at_project_presentation(app, client):
     assert data['progress_percent'] == 0
 
 
+@pytest.mark.parametrize(
+    ("legacy_stage", "thesis_status"),
+    [(3, "EN_REVISION"), (2, "APROBADO")],
+)
+def test_legacy_approved_project_opens_draft_stage(app, client, legacy_stage, thesis_status):
+    t_id = _new_thesis(app)
+    _set(app, t_id, stage=legacy_stage, status=thesis_status)
+
+    response = client.get('/api/stages/my/flow', headers=_h(app, EST))
+
+    assert response.status_code == 200
+    stages = response.get_json()["stages"]
+    assert stages[0]["status"] == "completado"
+    assert stages[1]["status"] == "en_proceso"
+
+
+def test_existing_legacy_flow_repairs_project_stage_status(app, client):
+    t_id = _new_thesis(app)
+    _set(app, t_id, stage=3)
+    client.get('/api/stages/my/flow', headers=_h(app, EST))
+
+    with app.app_context():
+        project = ThesisStage.query.filter_by(thesis_id=t_id, order_index=1).one()
+        project.status = "en_proceso"
+        db.session.commit()
+
+    response = client.get('/api/stages/my/flow', headers=_h(app, EST))
+
+    assert response.status_code == 200
+    stages = response.get_json()["stages"]
+    assert stages[0]["status"] == "completado"
+    assert stages[1]["status"] == "en_proceso"
+
+
 def test_steps_cannot_be_skipped_and_roles_are_enforced(app, client):
     t_id = _new_thesis(app)
     # Secretaría no puede saltarse la presentación del tesista.
@@ -175,6 +210,64 @@ def test_project_stage_with_observation_cycle(app, client):
     assert data['current_stage'] == 'BORRADOR'
     assert data['stages'][0]['completed'] is True
     assert data['stages'][0]['steps'][-1]['reference'] == 'RD-123-2026'
+
+
+def test_tesista_can_withdraw_unreviewed_stage_to_edit_request(app, client):
+    t_id = _new_thesis(app)
+    client.get('/api/stages/my/flow', headers=_h(app, EST))
+
+    with app.app_context():
+        stage = ThesisStage.query.filter_by(thesis_id=t_id, code='PROYECTO').one()
+        stage.status = 'en_revision'
+        stage.submitted_at = datetime.utcnow()
+        stage_id = stage.id
+        db.session.commit()
+
+    response = client.post(
+        f'/api/stages/thesis/{t_id}/stages/{stage_id}/withdraw',
+        headers=_h(app, EST),
+    )
+
+    assert response.status_code == 200
+    with app.app_context():
+        stage = db.session.get(ThesisStage, stage_id)
+        assert stage.status == 'en_proceso'
+        assert stage.submitted_at is None
+        event = StageEvent.query.filter_by(
+            thesis_stage_id=stage_id, event_type='envio_retirado'
+        ).one()
+        assert event.actor_role == 'TESISTA'
+
+
+def test_tesista_cannot_withdraw_stage_after_new_jury_observation(app, client):
+    t_id = _new_thesis(app)
+    client.get('/api/stages/my/flow', headers=_h(app, EST))
+
+    with app.app_context():
+        stage = ThesisStage.query.filter_by(thesis_id=t_id, code='PROYECTO').one()
+        submitted_at = datetime.utcnow()
+        stage.status = 'en_revision'
+        stage.submitted_at = submitted_at
+        stage_id = stage.id
+        jury_user = User.query.filter_by(email=JUR).one()
+        db.session.add(StageObservation(
+            thesis_stage_id=stage_id,
+            author_user_id=jury_user.id,
+            author_role='JURADO',
+            content='Revisar el documento',
+            created_at=submitted_at + timedelta(seconds=1),
+        ))
+        db.session.commit()
+
+    response = client.post(
+        f'/api/stages/thesis/{t_id}/stages/{stage_id}/withdraw',
+        headers=_h(app, EST),
+    )
+
+    assert response.status_code == 409
+    assert 'observaciones' in response.get_json()['error']
+    with app.app_context():
+        assert db.session.get(ThesisStage, stage_id).status == 'en_revision'
 
 
 def test_jury_must_be_complete_before_review(app, client):

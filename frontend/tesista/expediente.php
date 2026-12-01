@@ -97,61 +97,91 @@ include '../includes/sidebar.php';
                     <!-- Adjuntos administrativos; el PDF de tesis se presenta después de la revisión. -->
                     <div class="stack">
                         <span class="label">Documentos obligatorios *</span>
-
-                        <div class="field">
-                            <span class="label text-xs">Carta de aceptación del asesor *</span>
-                            <div id="dropZoneCarta" class="dropzone" tabindex="0" role="button"
-                                 aria-label="Seleccionar carta de aceptación del asesor">
-                                <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5"></i></div>
-                                <p class="dropzone-title">Carta de aceptación del asesor</p>
-                                <p class="dropzone-hint">PDF, DOC o DOCX · Máx. 20 MB</p>
-                                <input type="file" id="reqCartaInput" accept=".pdf,.doc,.docx" required>
-                            </div>
-                            <div id="cartaFileName" class="alert alert-success hidden" style="margin-top:.5rem">
-                                <i data-lucide="check-circle-2" class="w-4 h-4"></i><span id="cartaFileNameText"></span>
-                            </div>
-                        </div>
-
-                        <div class="field">
-                            <span class="label text-xs">Boleta de pago *</span>
-                            <div id="dropZoneBoleta" class="dropzone" tabindex="0" role="button"
-                                 aria-label="Seleccionar boleta de pago">
-                                <div class="dropzone-icon"><i data-lucide="receipt" class="w-5 h-5"></i></div>
-                                <p class="dropzone-title">Boleta de pago</p>
-                                <p class="dropzone-hint">PDF, DOC o DOCX</p>
-                                <input type="file" id="reqBoletaInput" accept=".pdf,.doc,.docx" required>
-                            </div>
-                            <div id="boletaFileName" class="alert alert-success hidden" style="margin-top:.5rem">
-                                <i data-lucide="check-circle-2" class="w-4 h-4"></i><span id="boletaFileNameText"></span>
-                            </div>
-                        </div>
-
-                        <div class="field">
-                            <span class="label text-xs">FUT (Formulario Único de Trámite) *</span>
-                            <div id="dropZoneFut" class="dropzone" tabindex="0" role="button"
-                                 aria-label="Seleccionar FUT">
-                                <div class="dropzone-icon"><i data-lucide="file-signature" class="w-5 h-5"></i></div>
-                                <p class="dropzone-title">FUT</p>
-                                <p class="dropzone-hint">PDF, DOC o DOCX</p>
-                                <input type="file" id="reqFutInput" accept=".pdf,.doc,.docx" required>
-                            </div>
-                            <div id="futFileName" class="alert alert-success hidden" style="margin-top:.5rem">
-                                <i data-lucide="check-circle-2" class="w-4 h-4"></i><span id="futFileNameText"></span>
-                            </div>
-                        </div>
-
-                        <div class="field">
-                            <span class="label text-xs">Proyecto / tesis en PDF *</span>
-                            <div id="dropZoneTesis" class="dropzone" tabindex="0" role="button"
-                                 aria-label="Seleccionar el PDF del proyecto de tesis">
-                                <div class="dropzone-icon"><i data-lucide="file-text" class="w-5 h-5"></i></div>
-                                <p class="dropzone-title">Proyecto o informe de tesis</p>
-                                <p class="dropzone-hint">Solo PDF · Nombre sugerido: PROYECTO_TESIS.pdf</p>
-                                <input type="file" id="reqTesisInput" accept=".pdf,application/pdf" required>
-                            </div>
-                            <div id="tesisFileName" class="alert alert-success hidden" style="margin-top:.5rem">
-                                <i data-lucide="check-circle-2" class="w-4 h-4"></i><span id="tesisFileNameText"></span>
-                            </div>
+                        <div class="stage-request-table-wrap" tabindex="0" role="region"
+                             aria-label="Documentos obligatorios de la solicitud">
+                            <table class="stage-request-table request-documents-table">
+                                <thead>
+                                    <tr>
+                                        <th>Documento requerido</th>
+                                        <th>Requisito</th>
+                                        <th>Archivo</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>
+                                            <p class="text-xs font-semibold text-slate-800">Carta de aceptación del asesor</p>
+                                            <p class="doc-card-hint">PDF, DOC o DOCX · Máx. 20 MB</p>
+                                        </td>
+                                        <td><span class="badge badge-danger">Obligatorio</span></td>
+                                        <td>
+                                            <div id="dropZoneCarta" class="request-doc-file-picker" tabindex="0" role="button"
+                                                 aria-label="Seleccionar carta de aceptación del asesor">
+                                                <i data-lucide="upload" class="w-3.5 h-3.5"></i><span>Elegir archivo</span>
+                                            </div>
+                                            <input type="file" id="reqCartaInput" class="request-doc-file-input"
+                                                   accept=".pdf,.doc,.docx" required>
+                                            <div id="cartaFileName" class="alert alert-success hidden request-doc-file-name">
+                                                <i data-lucide="check-circle-2" class="w-4 h-4"></i><span id="cartaFileNameText"></span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>
+                                            <p class="text-xs font-semibold text-slate-800">Boleta de pago</p>
+                                            <p class="doc-card-hint">PDF, DOC o DOCX · Máx. 20 MB</p>
+                                        </td>
+                                        <td><span class="badge badge-danger">Obligatorio</span></td>
+                                        <td>
+                                            <div id="dropZoneBoleta" class="request-doc-file-picker" tabindex="0" role="button"
+                                                 aria-label="Seleccionar boleta de pago">
+                                                <i data-lucide="upload" class="w-3.5 h-3.5"></i><span>Elegir archivo</span>
+                                            </div>
+                                            <input type="file" id="reqBoletaInput" class="request-doc-file-input"
+                                                   accept=".pdf,.doc,.docx" required>
+                                            <div id="boletaFileName" class="alert alert-success hidden request-doc-file-name">
+                                                <i data-lucide="check-circle-2" class="w-4 h-4"></i><span id="boletaFileNameText"></span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>
+                                            <p class="text-xs font-semibold text-slate-800">FUT (Formulario Único de Trámite)</p>
+                                            <p class="doc-card-hint">PDF, DOC o DOCX · Máx. 20 MB</p>
+                                        </td>
+                                        <td><span class="badge badge-danger">Obligatorio</span></td>
+                                        <td>
+                                            <div id="dropZoneFut" class="request-doc-file-picker" tabindex="0" role="button"
+                                                 aria-label="Seleccionar FUT">
+                                                <i data-lucide="upload" class="w-3.5 h-3.5"></i><span>Elegir archivo</span>
+                                            </div>
+                                            <input type="file" id="reqFutInput" class="request-doc-file-input"
+                                                   accept=".pdf,.doc,.docx" required>
+                                            <div id="futFileName" class="alert alert-success hidden request-doc-file-name">
+                                                <i data-lucide="check-circle-2" class="w-4 h-4"></i><span id="futFileNameText"></span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>
+                                            <p class="text-xs font-semibold text-slate-800">Proyecto / tesis en PDF</p>
+                                            <p class="doc-card-hint">Solo PDF · Máx. 20 MB</p>
+                                        </td>
+                                        <td><span class="badge badge-danger">Obligatorio</span></td>
+                                        <td>
+                                            <div id="dropZoneTesis" class="request-doc-file-picker" tabindex="0" role="button"
+                                                 aria-label="Seleccionar el PDF del proyecto de tesis">
+                                                <i data-lucide="upload" class="w-3.5 h-3.5"></i><span>Elegir archivo</span>
+                                            </div>
+                                            <input type="file" id="reqTesisInput" class="request-doc-file-input"
+                                                   accept=".pdf,application/pdf" required>
+                                            <div id="tesisFileName" class="alert alert-success hidden request-doc-file-name">
+                                                <i data-lucide="check-circle-2" class="w-4 h-4"></i><span id="tesisFileNameText"></span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
 

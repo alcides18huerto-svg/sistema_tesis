@@ -103,7 +103,7 @@
     function renderDocuments(container, stage, thesisId, role, onUploadReload) {
         if (!container) return;
         const docs = Array.isArray(stage.documents) ? stage.documents : [];
-        const canUpload = role === 'ESTUDIANTE' && (stage.status === 'en_proceso' || stage.status === 'observado');
+        const canUpload = role === 'TESISTA' && (stage.status === 'en_proceso' || stage.status === 'observado');
 
         let docsHtml = '';
         if (docs.length) {
@@ -184,9 +184,9 @@
     /* ------------------------------------------------------------------ */
     function renderActions(container, stage, thesisId, role, handlers) {
         if (!container) return;
-        const isEstudiante = role === 'ESTUDIANTE';
-        const canSubmit = isEstudiante && (stage.status === 'en_proceso' || stage.status === 'observado') && stage.documents && stage.documents.length > 0;
-        const canRespond = isEstudiante && stage.status === 'observado';
+        const isTesista = role === 'TESISTA';
+        const canSubmit = isTesista && (stage.status === 'en_proceso' || stage.status === 'observado') && stage.documents && stage.documents.length > 0;
+        const canRespond = isTesista && stage.status === 'observado';
 
         let buttonsHtml = '';
         if (canSubmit) {

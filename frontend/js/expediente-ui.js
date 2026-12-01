@@ -318,15 +318,26 @@
     function subsanacionPanelHtml(stage, flow, prefix) {
         const info = subsanacionInfo(stage);
         if (!info) return '';
-        const docs = (flow && flow.thesis && Array.isArray(flow.thesis.documents)) ? flow.thesis.documents : [];
+        const thesisDocs = (flow && flow.thesis && Array.isArray(flow.thesis.documents)) ? flow.thesis.documents : [];
+        const docs = Array.isArray(stage.documents) && stage.documents.length ? stage.documents : thesisDocs;
+        const submitId = `${prefix}SubsanacionSubmitBtn`;
+        const submitHtml = `<button type="button" class="btn btn-primary w-full" id="${submitId}" data-subsanacion-submit="1">
+            <i data-lucide="send" class="w-4 h-4"></i>
+            <span>Enviar corrección a revisión</span>
+        </button>`;
         const upload = (window.StageDocuments && typeof window.StageDocuments.uploadFieldsHtml === 'function')
             ? window.StageDocuments.uploadFieldsHtml(stage.code, docs, {
                 observado: true,
                 stageStatus: 'observado',
-                canUpload: true
+                canUpload: true,
+                requestKey: `${flow && flow.thesis ? flow.thesis.id : ''}:${stage.id}:SUBSANACION`,
+                thesisId: flow && flow.thesis ? flow.thesis.id : null,
+                stageId: stage.id,
+                thesis: (flow && flow.thesis) || null,
+                session: window.UI && typeof window.UI.session === 'function' ? window.UI.session() : null,
+                footerHtml: submitHtml
             })
             : '';
-        const submitId = `${prefix}SubsanacionSubmitBtn`;
         return `<div class="subsanacion-panel">
             <div class="subsanacion-countdown sla-${info.tone}">
                 <span class="exp-sla-icon"><i data-lucide="alarm-clock" class="w-5 h-5"></i></span>
@@ -337,10 +348,7 @@
                 </div>
             </div>
             ${upload ? `<div class="subsanacion-upload">${upload}</div>` : ''}
-            <button type="button" class="btn btn-primary w-full mt-4" id="${submitId}" data-subsanacion-submit="1">
-                <i data-lucide="send" class="w-4 h-4"></i>
-                <span>Enviar corrección a revisión</span>
-            </button>
+            ${upload ? '' : submitHtml}
         </div>`;
     }
 

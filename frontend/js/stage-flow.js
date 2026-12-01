@@ -42,19 +42,17 @@
     const canValidate = (role === "SECRETARIA" || role === "ADMINISTRADOR") && (s.status === "en_revision" || s.status === "completado");
     const locked = s.status === "pendiente";
     const plazo = window.StageDocuments && s.deadline ? window.StageDocuments.deadlineHtml(s.deadline) : "";
+    const submitAction = canSubmit
+      ? `<button type="button" class="btn btn-primary w-full" data-action="submit"><i data-lucide="send" class="w-4 h-4"></i>Enviar a revisión</button>`
+      : "";
     const docCards = !locked && window.StageDocuments
       ? window.StageDocuments.uploadFieldsHtml(s.code, stageDocs, {
           observado: s.status === "observado",
           stageStatus: s.status,
-          canUpload: canUpload
+          canUpload: canUpload,
+          requestKey: s.id,
+          footerHtml: submitAction
         })
-      : "";
-    const checklistSummary = !locked && cl && Array.isArray(cl.items) && cl.items.length
-      ? `<div class="doc-upload-head">
-          <span class="badge ${cl.complete ? "badge-success" : "badge-warning"}">
-            ${cl.items.filter(i => i.uploaded).length}/${cl.items.length} requisitos
-          </span>
-        </div>`
       : "";
 
     return `<section class="card card-pad stack-sm" data-stage-id="${s.id}" data-stage-code="${esc(s.code)}">
@@ -63,11 +61,9 @@
       ${plazo}
       ${locked ? `<div class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500 flex items-center gap-2">
         <i data-lucide="lock" class="w-4 h-4"></i>Disponible solo después de aprobar la etapa anterior.</div>` : ""}
-      ${checklistSummary}
       ${docCards}
       ${obs ? `<ul class="stack-sm">${obs}</ul>` : ""}
       <div class="flex flex-wrap gap-2">
-        ${canSubmit ? `<button class="btn btn-primary" data-action="submit">Enviar a revisión</button>` : ""}
         ${canReview ? `<button class="btn btn-primary" data-action="approve">Aprobar</button>
           <button class="btn btn-danger" data-action="observe">Observar / Rechazar</button>` : ""}
         ${canValidate ? `<button class="btn btn-primary" data-action="validate">Visto bueno (Secretaría)</button>` : ""}
@@ -108,6 +104,25 @@
   }
   async function bind(root, thesisId, role, reload) {
     const tid = () => (typeof thesisId === "function" ? thesisId() : thesisId);
+    if (window.StageDocuments) {
+      window.StageDocuments.bindUploadForms(root, (form) => {
+        const card = form.closest("[data-stage-id]");
+        if (!card) return null;
+        const stageId = card.dataset.stageId;
+        return (file, docType) => {
+          const meta = { type: docType, name: file.name };
+          if (window.services?.stages?.uploadDocument) {
+            return window.services.stages.uploadDocument(tid(), stageId, file, meta);
+          }
+          const fd = new FormData();
+          fd.append("file", file);
+          fd.append("type", docType);
+          fd.append("name", file.name);
+          return api.post(`/stages/thesis/${tid()}/stages/${stageId}/documents`, fd);
+        };
+      }, reload);
+    }
+
     root.addEventListener("click", async (ev) => {
       const btn = ev.target.closest("[data-action]");
       if (!btn) return;
@@ -125,9 +140,12 @@
     });
     root.addEventListener("change", async (ev) => {
       const input = ev.target.closest("[data-file-input]");
+      if (input && input.closest("[data-stage-request-form]")) return;
       if (!input || !input.files[0]) return;
       const card = input.closest("[data-stage-id]");
       const docType = input.dataset.docType || "PDF_TESIS";
+      const requestKey = input.closest("[data-stage-request-root]")?.dataset.requestKey;
+      const requestWasOpen = !!input.closest("[data-stage-request-modal]")?.open;
       if (window.StageDocuments) {
         const check = window.StageDocuments.validateFile(card.dataset.stageCode, docType, input.files[0]);
         if (!check.ok) { window.UI.notify(check.error, "error"); input.value = ""; return; }
@@ -139,7 +157,12 @@
       const data = await (window.services?.stages?.uploadDocument(tid(), card.dataset.stageId, input.files[0], { type: docType, name: input.files[0].name })
         || api.post(`/stages/thesis/${tid()}/stages/${card.dataset.stageId}/documents`, fd));
       if (data && data.error) window.UI.notify(data.error || "Error al subir", "error");
-      else { window.UI.notify("Documento subido", "success"); input.value = ""; reload(); }
+      else {
+        window.UI.notify("Documento subido", "success");
+        input.value = "";
+        await reload();
+        if (requestWasOpen && requestKey && window.StageDocuments) window.StageDocuments.openRequest(requestKey);
+      }
     });
   }
   window.StageFlow = { render, bind, stepperHTML };

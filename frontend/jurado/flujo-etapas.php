@@ -17,7 +17,7 @@ include '../includes/header.php'; include '../includes/sidebar.php';
 (function(){
   const root=document.getElementById('stageFlowRoot'), sel=document.getElementById('thesisSelect');
   let thesisId=null;
-  async function loadList(){ const rows=await api.get('/stages/docente/mis-tesis');
+  async function loadList(){ const rows=await api.get('/stages/jurado/mis-tesis');
     sel.innerHTML=(rows||[]).map(r=>`<option value="${r.thesis.id}">${UI.escapeHTML(r.thesis.title)} (${r.progress_percent}%)</option>`).join('');
     if(rows && rows.length){ thesisId=rows[0].thesis.id; await loadFlow(); } else UI.emptyState(root,'inbox','Sin tesis asignadas','No tiene tesis asignadas como jurado.'); }
   async function loadFlow(){

@@ -47,11 +47,11 @@ thesis_bp = Blueprint('thesis_bp', __name__)
 # Estados de tesis en los que el expediente ya no tiene plazo de revisión.
 CLOSED_THESIS_STATUSES = ("APROBADO", "RECHAZADO")
 
-# Un expediente en este estado ya tiene el documento enviado por el estudiante
+# Un expediente en este estado ya tiene el documento enviado por el tesista
 # (Secretaría ya no necesita volver a subirlo: solo designa la terna).
 AUTHORIZED_THESIS_STATUS = "REGISTRADO"
 
-# Tipos de documento que representan la tesis enviada por el estudiante.
+# Tipos de documento que representan la tesis enviada por el tesista.
 THESIS_DOCUMENT_TYPES = ("PDF_TESIS", "WORD_TESIS")
 
 
@@ -136,7 +136,7 @@ def list_theses():
         if not teacher:
             return jsonify([]), 200
 
-        # Solo expedientes donde el docente es jurado formal o asesor
+        # Solo expedientes donde el usuario participa como jurado formal o asesor
         # designado; ambos por ID, nunca por nombre.
         from sqlalchemy import or_
         query = query.outerjoin(Jury, Jury.thesis_id == Thesis.id).filter(
@@ -317,7 +317,7 @@ def get_thesis(thesis_id):
     resolution_num = getattr(t, 'resolution_number', None) or (f"RD-{str(t.id).zfill(3)}-{t.submission_date.year if t.submission_date else 2026}-D-FPSI-UNHEVAL" if t.status in ('EN_REVISION', 'APROBADO', 'SUSTENTADO') else None)
     meetings_data = [m.to_dict() for m in getattr(t, 'meetings', [])]
 
-    # Identificar rol y asignación del docente autenticado si aplica
+    # Identificar rol y asignación del jurado autenticado si aplica
     user = get_request_user()
     role = canonical_role_name(get_request_role())
     my_jury_data = None
@@ -403,7 +403,7 @@ def assign_jury(thesis_id):
             juries_list.append({"teacher_id": int(acc), "role": "ACCESITARIO"})
 
     if not juries_list or len(juries_list) == 0:
-        return jsonify({"error": "Debe asignar al menos un docente o miembro del jurado"}), 400
+        return jsonify({"error": "Debe asignar al menos un miembro del jurado"}), 400
 
     # ── Reglas de conformación de jurado en Posgrado (SGC UNHEVAL M2.1 y M2.2) ──
     # 3 titulares obligatorios (PRESIDENTE, SECRETARIO, VOCAL) + 1 AUXILIAR + 1 AUDITOR.
@@ -457,21 +457,21 @@ def assign_jury(thesis_id):
 
     teacher_ids = [int(item['teacher_id']) for item in juries_list if item.get('teacher_id')]
     if not teacher_ids:
-        return jsonify({"error": "Debe seleccionar los docentes para la asignación"}), 400
+        return jsonify({"error": "Debe seleccionar los jurados para la asignación"}), 400
 
-    # Ningún docente puede ocupar dos roles en la misma terna
+    # Ningún jurado puede ocupar dos roles en la misma terna
     if len(set(teacher_ids)) != len(teacher_ids):
-        return jsonify({"error": "Ningún docente puede ocupar dos roles en la misma terna"}), 400
+        return jsonify({"error": "Ningún jurado puede ocupar dos roles en la misma terna"}), 400
 
     existing_teachers = Teacher.query.filter(Teacher.id.in_(teacher_ids)).all()
     existing_ids = {t.id for t in existing_teachers}
     for tid in teacher_ids:
         if tid not in existing_ids:
-            return jsonify({"error": f"El docente con ID {tid} no existe"}), 404
+            return jsonify({"error": f"El jurado con ID {tid} no existe"}), 404
 
-    # La categoría docente se reporta como aviso, nunca como bloqueo: la
+    # La categoría del jurado se reporta como aviso, nunca como bloqueo: la
     # Secretaría debe poder conformar la terna aunque el escalafón del
-    # docente seleccionado no coincida con el rol complementario.
+    # categoría seleccionada no coincida con el rol complementario.
     teachers_by_id = {t.id: t for t in existing_teachers}
     warnings = []
     for item in juries_list:
@@ -483,7 +483,7 @@ def assign_jury(thesis_id):
             teacher = teachers_by_id.get(int(item['teacher_id']))
             if teacher and TeacherService.category_of(teacher) != expected:
                 warnings.append(
-                    f"Docente {getattr(teacher, 'teacher_code', None) or teacher.id} "
+                    f"Jurado {getattr(teacher, 'teacher_code', None) or teacher.id} "
                     f"tiene categoría {category_label(TeacherService.category_of(teacher))} "
                     f"y ocupa el rol {role}."
                 )
@@ -513,7 +513,7 @@ def assign_jury(thesis_id):
             return jsonify({
                 "error": (
                     "Al expediente le faltan documentos administrativos. "
-                    f"Falta: {missing}. El estudiante debe adjuntarlos desde "
+                    f"Falta: {missing}. El tesista debe adjuntarlos desde "
                     "'Solicitar Trámite'."
                 )
             }), 400
@@ -564,7 +564,7 @@ def _resolve_coauthor(data, requesting_student):
     ).first()
     if not coauthor:
         return None, (jsonify({
-            "error": f"El código del segundo tesista ({raw_code}) no corresponde a ningún estudiante registrado."
+            "error": f"El código del segundo tesista ({raw_code}) no corresponde a ningún tesista registrado."
         }), 404)
     if requesting_student and coauthor.id == requesting_student.id:
         return None, (jsonify({
@@ -587,20 +587,20 @@ def create_thesis():
         return advisor_error
 
     if not title or not student_code:
-        return jsonify({"error": "Faltan datos obligatorios (título, código de estudiante)"}), 400
+        return jsonify({"error": "Faltan datos obligatorios (título, código de tesista)"}), 400
 
     if request_user_is_secretaria_or_admin():
         student = Student.query.filter_by(student_code=student_code).first()
         if not student:
-            return jsonify({"error": "Estudiante no encontrado en la base de datos"}), 404
+            return jsonify({"error": "Tesista no encontrado en la base de datos"}), 404
     else:
         student = Student.query.filter_by(user_id=get_jwt_identity()).first()
         if not student:
-            return jsonify({"error": "Estudiante no encontrado en la base de datos"}), 404
+            return jsonify({"error": "Tesista no encontrado en la base de datos"}), 404
         if student_code and student_code != student.student_code:
             other = Student.query.filter_by(student_code=student_code).first()
             if other and other.id != student.id:
-                return jsonify({"error": "No puede registrar una tesis para otro estudiante"}), 403
+                return jsonify({"error": "No puede registrar una tesis para otro tesista"}), 403
 
     # Modalidad: individual (1 tesista) o grupal (2 tesistas).
     coauthor, coauthor_error = _resolve_coauthor(data, student)
@@ -614,7 +614,7 @@ def create_thesis():
     stage = int(data.get('stage', 1)) if data.get('stage') else 1
     cut_code = sanitize_string(data.get('cut_code', ''))
 
-    # Reintento de una solicitud incompleta: si el estudiante ya tiene un
+    # Reintento de una solicitud incompleta: si el tesista ya tiene un
     # expediente REGISTRADO sin documentos (por ejemplo, porque falló la subida
     # de los adjuntos), se reutiliza en lugar de acumular solicitudes duplicadas.
     resume_thesis = None
@@ -886,7 +886,7 @@ def _thesis_access_or_403(thesis_id):
 @thesis_bp.route('/history', methods=['GET'])
 @token_required
 def get_my_history():
-    """Historial del estudiante autenticado: todas sus solicitudes, revisiones y observaciones."""
+    """Historial del tesista autenticado: todas sus solicitudes, revisiones y observaciones."""
     from backend.services.student_history_service import StudentHistoryService
     role = canonical_role_name(get_request_role())
     if role != ROLE_TESISTA:
@@ -894,28 +894,28 @@ def get_my_history():
 
     history = StudentHistoryService.get_history_for_student(get_request_user().id)
     if history is None:
-        return jsonify({"error": "El usuario autenticado no tiene perfil de estudiante"}), 404
+        return jsonify({"error": "El usuario autenticado no tiene perfil de tesista"}), 404
     return jsonify(history), 200
 
 
 @thesis_bp.route('/student/<int:student_id>/history', methods=['GET'])
 @token_required
 def get_student_history(student_id):
-    """Historial de un estudiante concreto (estudiante dueño o Secretaría/Admin)."""
+    """Historial de un tesista concreto (tesista dueño o Secretaría/Admin)."""
     from backend.services.student_history_service import StudentHistoryService
 
     user = get_request_user()
     role = canonical_role_name(get_request_role())
     if not StudentHistoryService.can_view(user, role, student_id):
-        return jsonify({"error": "No tiene permiso para ver el historial de este estudiante"}), 403
+        return jsonify({"error": "No tiene permiso para ver el historial de este tesista"}), 403
 
     student = Student.query.get(student_id)
     if not student:
-        return jsonify({"error": "Estudiante no encontrado"}), 404
+        return jsonify({"error": "Tesista no encontrado"}), 404
 
     history = StudentHistoryService.get_history_for_student(student.user_id)
     if history is None:
-        return jsonify({"error": "El estudiante no tiene perfil válido"}), 404
+        return jsonify({"error": "El tesista no tiene perfil válido"}), 404
     return jsonify(history), 200
 
 

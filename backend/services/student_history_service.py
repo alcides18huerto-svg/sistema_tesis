@@ -4,7 +4,7 @@ Fuentes (todas ya existentes en la base de datos):
 
 * ``Thesis``      -> cada solicitud enviada por el estudiante.
 * ``Document``    -> PDF adjunto y documentos oficiales de cada solicitud.
-* ``Jury``        -> terna designada (categoría y rol de cada docente).
+* ``Jury``        -> terna designada (categoría y rol de cada jurado).
 * ``Evaluation``  -> revisión de cada jurado (estado, fechas, dictamen).
 * ``Observation``  -> observaciones emitidas por los jurados.
 * ``AuditLog``    -> hitos trazables (registro, asignación, dictamen).
@@ -61,7 +61,7 @@ def _teacher_name(jury) -> str:
         return f"{user.first_name} {user.last_name}".strip()
     if teacher:
         return teacher.teacher_code
-    return "Docente no disponible"
+    return "Jurado no disponible"
 
 
 def _teacher_category(jury) -> str:
@@ -223,7 +223,7 @@ class StudentHistoryService:
                 "date": _fmt(assigned),
                 "type": "TERNA",
                 "title": "Terna evaluadora designada",
-                "detail": f"{len(thesis.juries)} docentes asignados",
+                "detail": f"{len(thesis.juries)} jurados asignados",
             })
 
         for review in reviews:

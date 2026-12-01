@@ -60,9 +60,7 @@ window.onAcademicLineChange = function () {
     }
 
     if (lblStudent) {
-        lblStudent.textContent = line === 'M2.2'
-            ? 'Código de Estudiante / Especialista *'
-            : 'Código de Estudiante / Maestrando *';
+        lblStudent.textContent = 'Código de Tesista *';
     }
 };
 

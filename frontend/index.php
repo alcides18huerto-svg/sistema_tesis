@@ -15,7 +15,6 @@ if (session_status() === PHP_SESSION_NONE) {
 if (isset($_SESSION['userSession'])) {
     $session = is_array($_SESSION['userSession']) ? $_SESSION['userSession'] : [];
     $role = strtoupper(trim((string)($session['role'] ?? 'TESISTA')));
-    if ($role === 'ESTUDIANTE' || $role === 'STUDENT') { $role = 'TESISTA'; }
     if ($role === 'ADMIN') { $role = 'ADMINISTRADOR'; }
     $session['role'] = $role;
 

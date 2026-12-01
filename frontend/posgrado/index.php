@@ -100,7 +100,7 @@ include '../includes/sidebar.php';
                             </div>
 
                             <div class="field">
-                                <label class="label text-xs" id="lblStudentCode">Código de Estudiante / Maestrando *</label>
+                                <label class="label text-xs" id="lblStudentCode">Código de Tesista *</label>
                                 <input type="text" id="expStudentCode" class="input text-xs" required placeholder="Ej: EST2026">
                             </div>
 
@@ -263,7 +263,7 @@ include '../includes/sidebar.php';
                                 <p><strong>ARTÍCULO 1°.-</strong> DESIGNAR como <strong>DOCENTE ASESOR</strong> del mencionado proyecto de investigación a:</p>
                                 <p class="pl-4 font-bold text-slate-900" id="resPaperAdvisor">— Docente Asesor Asignado</p>
 
-                                <p><strong>ARTÍCULO 2°.-</strong> CONFORMAR el <strong>JURADO EVALUADOR Y CALIFICADOR</strong> del proyecto de tesis integrado por los siguientes docentes:</p>
+                                <p><strong>ARTÍCULO 2°.-</strong> CONFORMAR el <strong>JURADO EVALUADOR Y CALIFICADOR</strong> del proyecto de tesis integrado por los siguientes miembros del jurado:</p>
                                 <ul class="pl-6 list-disc space-y-1 font-semibold" id="resPaperJuryList">
                                     <li>Presidente: —</li>
                                     <li>Secretario: —</li>
@@ -706,7 +706,7 @@ include '../includes/sidebar.php';
                                     <i data-lucide="alert-triangle" class="w-5 h-5"></i>
                                 </div>
                                 <div class="min-w-0">
-                                    <p class="text-xs font-bold text-red-900" id="alertJuriesCount">— Docentes</p>
+                                    <p class="text-xs font-bold text-red-900" id="alertJuriesCount">— Jurados</p>
                                     <p class="text-[11px] text-red-700">Jurados con retraso en dictamen (&gt; 15 días)</p>
                                 </div>
                             </div>
@@ -716,7 +716,7 @@ include '../includes/sidebar.php';
                                     <i data-lucide="clock" class="w-5 h-5"></i>
                                 </div>
                                 <div class="min-w-0">
-                                    <p class="text-xs font-bold text-amber-900" id="alertObsCount">— Estudiantes</p>
+                                    <p class="text-xs font-bold text-amber-900" id="alertObsCount">— Tesistas</p>
                                     <p class="text-[11px] text-amber-700">Proyectos con observaciones pendientes (&gt; 30 días)</p>
                                 </div>
                             </div>

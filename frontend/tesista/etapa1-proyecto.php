@@ -1,7 +1,7 @@
 <?php
 /**
  * Etapa 1 — Proyecto de Tesis (Tesista).
- * Vista mínima, en este orden: en qué proceso está → qué debe subir → docentes asignados.
+ * Vista mínima, en este orden: en qué proceso está → qué debe subir → jurados asignados.
  */
 $page_title  = 'Etapa 1: Proyecto de Tesis';
 $module_name = 'Tesista — Etapa 1 de 3';
@@ -37,12 +37,12 @@ include '../includes/sidebar.php';
             <!-- 2. Qué debe subir -->
             <div id="e1ActionPanel" class="space-y-4"></div>
 
-            <!-- 3. Docentes asignados -->
+            <!-- 3. Jurados asignados -->
             <section class="card card-pad">
                 <div class="card-header">
                     <div class="section-title">
                         <i data-lucide="users" class="w-4 h-4 text-slate-500"></i>
-                        Docentes asignados
+                        Jurados asignados
                     </div>
                 </div>
                 <div class="card-body">

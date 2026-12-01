@@ -21,7 +21,10 @@ from backend.extensions import db  # noqa: E402
 from backend.models.document import Document  # noqa: E402
 from backend.models.evaluation import Evaluation  # noqa: E402
 from backend.models.jury import Jury  # noqa: E402
+from backend.models.role import Role  # noqa: E402
+from backend.models.student import Student  # noqa: E402
 from backend.models.thesis import Thesis  # noqa: E402
+from backend.models.user import User  # noqa: E402
 from backend.routes.jury_routes import default_due_datetime  # noqa: E402
 from backend.services.evaluation_service import EvaluationService  # noqa: E402
 from backend.services.thesis_state_machine import (  # noqa: E402
@@ -359,6 +362,31 @@ class TestUserEndpointIsolation(Phase1Base):
         resp = self.client.get('/api/users/', headers=_auth(token))
         self.assertEqual(resp.status_code, 200)
         self.assertGreaterEqual(len(resp.get_json()), 4)
+
+    def test_admin_can_create_tesista_and_open_its_flow(self):
+        tesista_role = Role.query.filter_by(name='TESISTA').one()
+        token = self.token_for(self.admin_user, 'ADMINISTRADOR')
+
+        resp = self.client.post('/api/users/', json={
+            'email': 'nuevo.tesista@unheval.edu.pe',
+            'password': 'Passw0rd123',
+            'first_name': 'Nuevo',
+            'last_name': 'Tesista',
+            'role_id': tesista_role.id,
+            'student_code': 'LEGACY001',
+        }, headers=_auth(token))
+
+        self.assertEqual(resp.status_code, 201, resp.get_json())
+        user = db.session.get(User, resp.get_json()['user_id'])
+        student = Student.query.filter_by(user_id=user.id).one()
+        self.assertEqual(user.role_id, tesista_role.id)
+        self.assertEqual(student.student_code, 'LEGACY001')
+        access_token = self.token_for(user, 'TESISTA')
+        flow = self.client.get('/api/stages/my/flow', headers=_auth(access_token))
+        self.assertEqual(flow.status_code, 200, flow.get_json())
+        users = self.client.get('/api/users/', headers=_auth(token)).get_json()
+        created = next(row for row in users if row['id'] == user.id)
+        self.assertEqual(created['role'], 'TESISTA')
 
     def test_secretaria_students_view_is_operational_only(self):
         token = self.token_for(self.staff_user, 'SECRETARIA')

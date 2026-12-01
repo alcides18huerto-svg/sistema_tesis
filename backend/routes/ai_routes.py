@@ -167,7 +167,7 @@ def nlp_wordcloud():
 
 
 # =====================================================================
-# Revisión completa de una tesis con IA (docente / jurado)
+# Revisión completa de una tesis con IA para el jurado
 # =====================================================================
 
 def _pick_analysis_document(thesis):
@@ -231,9 +231,92 @@ def _similarity_report(thesis, text: str) -> dict:
 
     matches.sort(key=lambda m: m['similarity_percent'], reverse=True)
     top = matches[:5]
-    max_pct = top[0]['similarity_percent'] if top else 0.0
+    if not top:
+        return {
+            "max_percent": None,
+            "label": "Sin datos",
+            "matches": [],
+            "available": False,
+        }
+
+    max_pct = top[0]['similarity_percent']
     label = "Alta" if max_pct >= 40 else "Media" if max_pct >= 20 else "Baja"
-    return {"max_percent": max_pct, "label": label, "matches": top}
+    return {
+        "max_percent": max_pct,
+        "label": label,
+        "matches": top,
+        "available": True,
+    }
+
+
+def _selected_reference_examples(thesis, raw_ids, user, role, current_text):
+    """Compara con hasta dos expedientes accesibles y con resultado final."""
+    if raw_ids is None:
+        return [], None
+    if not isinstance(raw_ids, list) or len(raw_ids) > 2:
+        return None, (jsonify({"error": "Seleccione como máximo dos tesis de referencia."}), 400)
+    if any(not isinstance(value, int) or isinstance(value, bool) or value < 1
+           for value in raw_ids):
+        return None, (jsonify({"error": "Los identificadores de referencia no son válidos."}), 400)
+    if len(set(raw_ids)) != len(raw_ids):
+        return None, (jsonify({"error": "No se puede seleccionar dos veces la misma referencia."}), 400)
+
+    examples = []
+    categories = set()
+    current_has_text = len(current_text or '') >= MIN_USEFUL_CHARS
+    for reference_id in raw_ids:
+        reference = db_get_thesis(reference_id)
+        if not reference:
+            return None, (jsonify({"error": "Una tesis de referencia ya no existe."}), 404)
+        if reference.id == thesis.id:
+            return None, (jsonify({"error": "La tesis revisada no puede ser su propia referencia."}), 400)
+        if not can_access_thesis_id(user, role, reference.id):
+            return None, (jsonify({"error": "No tiene permiso para usar una tesis de referencia."}), 403)
+
+        status = (reference.status or '').upper()
+        if status in ('APROBADO', 'SUSTENTADO'):
+            category, category_label = 'favorable', 'Resultado favorable'
+        elif status in ('OBSERVADO', 'RECHAZADO'):
+            category, category_label = 'requiere_revision', 'Requiere revisión'
+        else:
+            return None, (jsonify({
+                "error": "Solo se pueden usar tesis aprobadas, sustentadas, observadas o rechazadas."
+            }), 400)
+        if category in categories:
+            return None, (jsonify({
+                "error": "Elija como máximo un ejemplo favorable y uno que requiera revisión."
+            }), 400)
+        categories.add(category)
+
+        reference_text = ''
+        document = _pick_analysis_document(reference)
+        if document:
+            safe_name = (document.file_path or '').replace('\\', '/').split('/')[-1]
+            reference_text = extract_text(
+                os.path.join(UPLOAD_FOLDER, safe_name)
+            ).get('text') or ''
+
+        has_reference_text = len(reference_text) >= MIN_USEFUL_CHARS
+        if current_has_text and has_reference_text:
+            left = current_text[:SIMILARITY_SNIPPET]
+            right = reference_text[:SIMILARITY_SNIPPET]
+            source = 'documento'
+        else:
+            left = thesis.title or ''
+            right = reference.title or ''
+            source = 'titulo'
+
+        examples.append({
+            "thesis_id": reference.id,
+            "title": reference.title or 'Tesis sin título',
+            "status": status,
+            "category": category,
+            "category_label": category_label,
+            "similarity_percent": round(compute_similarity(left, right) * 100, 2),
+            "source": source,
+        })
+
+    return examples, None
 
 
 def _prediction_report(thesis) -> dict:
@@ -242,7 +325,11 @@ def _prediction_report(thesis) -> dict:
     days = _days_elapsed(thesis)
     # El modelo Thesis no tiene campo de área temática: se usa el valor por
     # defecto del modelo predictivo (1).
-    return predict_approval_probability(num_obs, days, area_id=1)
+    prediction = predict_approval_probability(num_obs, days, area_id=1)
+    model_info = get_model_info()
+    prediction["model_source"] = model_info.get("source", "sintetico")
+    prediction["training_samples"] = model_info.get("samples", 0)
+    return prediction
 
 
 def _local_review(thesis, stage='BORRADOR') -> dict:
@@ -397,18 +484,17 @@ def review_thesis(thesis_id):
     - BORRADOR: evalúa tesis completa, resultados y similitud.
     - SUSTENTACION: sugiere preguntas clave de defensa.
 
-    Pensada como sugerencia para el jurado/docente: no bloquea ni registra
+    Pensada como sugerencia para el jurado: no bloquea ni registra
     cambios sobre la evaluación.
     """
     user, role = get_request_user(), get_request_role()
 
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        body = {}
     stage = request.args.get('stage')
     if not stage:
-        body = request.get_json(silent=True)
-        if isinstance(body, dict):
-            stage = body.get('stage', 'BORRADOR')
-        else:
-            stage = 'BORRADOR'
+        stage = body.get('stage', 'BORRADOR')
     if isinstance(stage, str):
         stage = stage.strip().upper()
     if stage not in ('PROYECTO', 'BORRADOR', 'SUSTENTACION'):
@@ -422,6 +508,11 @@ def review_thesis(thesis_id):
         return jsonify({"error": "No tiene permiso para revisar esta tesis"}), 403
 
     local = _local_review(thesis, stage)
+    reference_examples, error_response = _selected_reference_examples(
+        thesis, body.get('reference_ids'), user, role, local["text"]
+    )
+    if error_response:
+        return error_response
 
     return jsonify({
         "thesis_id": thesis.id,
@@ -433,6 +524,7 @@ def review_thesis(thesis_id):
         "keywords": local["keywords"],
         "similarity": local["similarity"],
         "prediction": local["prediction"],
+        "reference_examples": reference_examples,
         "stage_analysis": local.get("stage_analysis"),
         "warnings": local["warnings"],
         "generated_at": datetime.utcnow().isoformat(timespec='seconds'),
@@ -543,11 +635,19 @@ def llm_review_thesis(thesis_id):
                       "Un administrador debe habilitarlo en el panel.")
         }), 400
 
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = {}
     instructions = str(data.get('instructions') or '')[:500]
 
     local = _local_review(thesis)
     local_report = {k: v for k, v in local.items() if k != 'text'}
+    reference_examples, error_response = _selected_reference_examples(
+        thesis, data.get('reference_ids'), user, role, local["text"]
+    )
+    if error_response:
+        return error_response
+    local_report["reference_examples"] = reference_examples
 
     try:
         llm_result = llm_service.review_with_llm(
@@ -577,6 +677,7 @@ def llm_review_thesis(thesis_id):
         "keywords": local["keywords"],
         "similarity": local["similarity"],
         "prediction": local["prediction"],
+        "reference_examples": reference_examples,
         "warnings": local["warnings"],
         "assistant": llm_result["review"],
         "model": llm_result.get("model"),

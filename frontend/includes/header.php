@@ -45,13 +45,9 @@ if (!isset($_SESSION['userSession']) && !$is_public_page) {
     exit();
 }
 
-// Normaliza sesiones heredadas (p. ej. rol/ruta antigua "estudiante" -> "tesista")
-// para evitar bucles de redirecci?n tras actualizaciones del sistema.
+// Normaliza rutas heredadas para evitar bucles de redirección tras actualizaciones.
 if (isset($_SESSION['userSession']) && is_array($_SESSION['userSession'])) {
     $session_role = strtoupper(trim((string)($_SESSION['userSession']['role'] ?? '')));
-    if ($session_role === 'ESTUDIANTE' || $session_role === 'STUDENT') {
-        $session_role = 'TESISTA';
-    }
     if ($session_role === 'ADMIN') {
         $session_role = 'ADMINISTRADOR';
     }

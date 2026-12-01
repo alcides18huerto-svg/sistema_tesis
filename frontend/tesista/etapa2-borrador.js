@@ -55,7 +55,7 @@ const Etapa2Borrador = (() => {
         thesis = flow.thesis;
         stage2 = flow.stages.find(s => s.order === 2) || flow.stages[1];
 
-        // Vista mínima: proceso → documentos a subir → docentes asignados.
+        // Vista mínima: proceso → documentos a subir → jurados asignados.
         renderExpedienteHeader(flow);
         renderTeachers(thesis);
         renderActionPanel();
@@ -90,7 +90,7 @@ const Etapa2Borrador = (() => {
             juries.forEach(j => rows.push(`<div class="list-item">
                 <span class="badge badge-neutral shrink-0">${esc(j.role || 'Jurado')}</span>
                 <div class="min-w-0">
-                    <p class="text-sm font-semibold text-slate-800 truncate">${esc(j.teacher_name || 'Docente')}</p>
+                    <p class="text-sm font-semibold text-slate-800 truncate">${esc(j.teacher_name || 'Jurado')}</p>
                     <p class="text-[10px] text-slate-400">${esc(j.evaluation_status || 'Pendiente')}</p>
                 </div>
             </div>`));
@@ -280,14 +280,11 @@ const Etapa2Borrador = (() => {
 
         const status = stage2 ? stage2.status : 'pendiente';
         const observado = status === 'observado';
-        const docs = (thesis && thesis.documents) || [];
+        const docs = documentsForStage(stage2);
         const plazoUsar = (observado && stage2 && stage2.deadline_subsanacion)
             ? stage2.deadline_subsanacion : (stage2 && stage2.deadline);
 
         const plazoHtml = window.StageDocuments ? window.StageDocuments.deadlineHtml(plazoUsar) : '';
-        const docsHtml = window.StageDocuments
-            ? window.StageDocuments.uploadFieldsHtml('BORRADOR', docs, { observado, stageStatus: status })
-            : '';
         const faltan = window.StageDocuments
             ? window.StageDocuments.missingForStage('BORRADOR', docs, { observado }) : [];
         const puedeEnviar = (status === 'en_proceso' || observado) && faltan.length === 0;
@@ -299,14 +296,32 @@ const Etapa2Borrador = (() => {
             : faltan.length
                 ? `<p class="text-xs text-amber-700">Faltan documentos: ${esc(faltan.join(', '))}</p>`
                 : `<span class="badge badge-neutral">${status === 'en_revision' ? 'En revisión por el jurado' : 'Esperando habilitación'}</span>`;
+        const docsHtml = status !== 'observado' && window.StageDocuments
+            ? window.StageDocuments.uploadFieldsHtml('BORRADOR', docs, {
+                observado,
+                stageStatus: status,
+                requestKey: `${thesisId}:BORRADOR`,
+                thesisId,
+                stageId: stage2 && stage2.id,
+                thesis,
+                session: UI.session(),
+                footerHtml: actionHtml
+            })
+            : '';
 
         container.innerHTML = `${plazoHtml}
             <section class="card card-pad space-y-4">
-                ${docsHtml || '<p class="text-xs text-slate-400">No hay documentos configurados para esta etapa.</p>'}
-                <div class="border-t border-slate-100 pt-4">${actionHtml}</div>
+                ${docsHtml || (status === 'observado'
+                    ? '<p class="text-sm text-slate-600">Cargue las correcciones desde la solicitud de subsanación en el panel de observaciones.</p>'
+                    : '<p class="text-xs text-slate-400">No hay documentos configurados para esta etapa.</p>')}
             </section>`;
         UI.refreshIcons();
         attachActionListeners();
+    }
+
+    function documentsForStage(stage) {
+        const stageDocs = stage && Array.isArray(stage.documents) ? stage.documents : [];
+        return stageDocs.length ? stageDocs : ((thesis && thesis.documents) || []);
     }
 
     function renderStep1Info() {
@@ -365,7 +380,7 @@ const Etapa2Borrador = (() => {
             ${hasAdvisor ? `
             <div class="space-y-3">
                 <div class="flex items-center gap-3">
-                    <div class="avatar avatar-slate">${UI.initials(thesis.advisor_name || 'Docente')}</div>
+                    <div class="avatar avatar-slate">${UI.initials(thesis.advisor_name || 'Docente asesor')}</div>
                     <div class="min-w-0">
                         <p class="text-sm font-bold text-slate-800">${esc(thesis.advisor_name)}</p>
                         <span class="text-[10px] text-slate-500">Docente asesor asignado</span>
@@ -481,9 +496,9 @@ const Etapa2Borrador = (() => {
                 <div class="list-item border-b border-slate-100 last:border-0 pb-2">
                     <div class="flex items-center justify-between gap-3 min-w-0">
                         <div class="flex items-center gap-3 min-w-0">
-                            <div class="avatar avatar-slate">${UI.initials(j.teacher_name || 'Docente')}</div>
+                            <div class="avatar avatar-slate">${UI.initials(j.teacher_name || 'Jurado')}</div>
                             <div class="min-w-0">
-                                <p class="text-xs font-bold text-slate-800 truncate">${esc(j.teacher_name || 'Docente')}</p>
+                                <p class="text-xs font-bold text-slate-800 truncate">${esc(j.teacher_name || 'Jurado')}</p>
                                 <span class="text-[10px] text-slate-400">${esc(j.role || 'Jurado')}</span>
                             </div>
                         </div>
@@ -717,8 +732,27 @@ const Etapa2Borrador = (() => {
     }
 
     function attachActionListeners(stepN) {
+        if (window.StageDocuments) {
+            window.StageDocuments.bindUploadForms(document, () => async (file, docType) => {
+                const meta = { name: file.name, type: docType };
+                if (stage2 && window.services?.documents?.uploadToStage) {
+                    return window.services.documents.uploadToStage(thesisId, stage2.id, file, meta);
+                }
+                if (window.services?.documents?.upload) {
+                    return window.services.documents.upload(thesisId, file, meta);
+                }
+                const fd = new FormData();
+                fd.append('file', file);
+                fd.append('thesis_id', thesisId);
+                fd.append('name', file.name);
+                fd.append('type', docType);
+                return api.post('/documents/upload', fd);
+            }, reload);
+        }
+
         document.querySelectorAll('[data-file-input]').forEach(input => {
             input.onchange = async () => {
+                if (input.closest('[data-stage-request-form]')) return;
                 if (!input.files[0]) return;
                 const docType = input.dataset.docType || 'PDF_TESIS';
                 const validacion = window.StageDocuments
@@ -734,13 +768,20 @@ const Etapa2Borrador = (() => {
                 fd.append('name', input.files[0].name);
                 fd.append('type', docType);
                 const btn = input.closest('.doc-card-upload') || input.closest('.dropzone');
+                const requestKey = input.closest('[data-stage-request-root]')?.dataset.requestKey;
+                const requestWasOpen = !!input.closest('[data-stage-request-modal]')?.open;
                 UI.setLoading(btn, true, 'Subiendo…');
                 try {
                     const data = await (stage2 && window.services?.documents?.uploadToStage
                         ? window.services.documents.uploadToStage(thesisId, stage2.id, input.files[0], { name: input.files[0].name, type: docType })
                         : window.services?.documents?.upload(thesisId, input.files[0], { name: input.files[0].name, type: docType }) || api.post('/documents/upload', fd));
                     if (data && data.error) { UI.notify(data.error || 'Error al subir', 'error'); }
-                    else { UI.notify('Documento subido', 'success'); input.value = ''; await reload(); }
+                    else {
+                        UI.notify('Documento subido', 'success');
+                        input.value = '';
+                        await reload();
+                        if (requestWasOpen && requestKey) window.StageDocuments.openRequest(requestKey);
+                    }
                 } finally { UI.setLoading(btn, false); }
             };
         });
@@ -750,7 +791,7 @@ const Etapa2Borrador = (() => {
             btn9.onclick = async () => {
                 if (!stage2) { UI.notify('No se encontró la etapa', 'error'); return; }
                 const faltan = window.StageDocuments.missingForStage(
-                    'BORRADOR', (thesis && thesis.documents) || [],
+                    'BORRADOR', documentsForStage(stage2),
                     { observado: stage2.status === 'observado' });
                 if (faltan.length) { UI.notify('Faltan documentos: ' + faltan.join(', '), 'error'); return; }
                 UI.setLoading(btn9, true, 'Enviando a revisión…');
@@ -767,7 +808,7 @@ const Etapa2Borrador = (() => {
             btn14.onclick = async () => {
                 if (!stage2) { UI.notify('No se encontró la etapa', 'error'); return; }
                 const faltan = window.StageDocuments.missingForStage(
-                    'BORRADOR', (thesis && thesis.documents) || [], { observado: true });
+                    'BORRADOR', documentsForStage(stage2), { observado: true });
                 if (faltan.length) { UI.notify('Faltan documentos: ' + faltan.join(', '), 'error'); return; }
                 UI.setLoading(btn14, true, 'Re-enviando a revisión…');
                 try {
@@ -787,7 +828,7 @@ const Etapa2Borrador = (() => {
             btnSub.onclick = async () => {
                 if (!stage2) { UI.notify('No se encontró la etapa', 'error'); return; }
                 const faltan = window.StageDocuments.missingForStage(
-                    'BORRADOR', (thesis && thesis.documents) || [], { observado: true });
+                    'BORRADOR', documentsForStage(stage2), { observado: true });
                 if (faltan.length) { UI.notify('Faltan documentos: ' + faltan.join(', '), 'error'); return; }
                 UI.setLoading(btnSub, true, 'Enviando corrección…');
                 try {

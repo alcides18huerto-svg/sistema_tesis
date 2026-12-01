@@ -5,7 +5,7 @@ metodología, resultados, conclusiones, referencias) a partir del texto
 extraído del documento. Heurística de dos niveles:
 
 1. Encabezado: línea corta que comienza con el nombre de la sección.
-2. Mención: la frase aparece en cualquier punto del documento.
+2. Mención: la frase aparece en el documento, pero no cuenta como sección presente.
 """
 import re
 import unicodedata
@@ -46,19 +46,22 @@ def check_structure(text: str) -> dict:
 
     Retorna:
       {
-        "sections": [{ key, label, present, via }],   # via: "encabezado" | "mencion"
-        "missing": [labels...],
-        "found": n,
+        "sections": [{ key, label, present, via }],
+        "missing": [labels...],  # secciones sin encabezado
+        "found": n,              # encabezados encontrados
         "total": m,
         "completeness_pct": float
       }
+
+    ``via`` distingue entre un encabezado real y una mención en el texto.
+    Solo los encabezados cuentan para ``present`` y la completitud.
     """
     norm = _normalize(text)
     lines = [_normalize(line) for line in (text or '').splitlines()]
 
     sections = []
     for key, label, variants in REQUIRED_SECTIONS:
-        present, via = False, None
+        heading_found = False
         for variant in variants:
             if not variant:
                 continue
@@ -67,18 +70,24 @@ def check_structure(text: str) -> dict:
             for line in lines:
                 stripped = re.sub(r'^[\s\.\d]*(capitulo\s*)?', '', line).strip()
                 if stripped.startswith(variant) and _is_heading_line(stripped):
-                    present, via = True, "encabezado"
+                    heading_found = True
                     break
-            if present:
+            if heading_found:
                 break
-            # 2) Mención en cualquier parte del texto.
-            if re.search(r'\b' + re.escape(variant) + r'\b', norm):
-                present, via = True, "mencion"
-                break
+
+        via = "encabezado" if heading_found else None
+        if not heading_found:
+            # 2) Mención: useful evidence, but not proof of a section heading.
+            for variant in variants:
+                if not variant:
+                    continue
+                if re.search(r'\b' + re.escape(variant) + r'\b', norm):
+                    via = "mencion"
+                    break
         sections.append({
             "key": key,
             "label": label,
-            "present": present,
+            "present": heading_found,
             "via": via,
         })
 

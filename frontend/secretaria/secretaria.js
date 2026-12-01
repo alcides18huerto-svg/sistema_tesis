@@ -18,7 +18,7 @@ const ExpState = {
     sortDir: 'asc'
 };
 
-/** Solicitudes de estudiantes indexadas por clave. */
+/** Solicitudes de tesistas indexadas por clave. */
 let pendingStudentRequests = {};
 
 /** Expedientes cargados para el formulario de asignación. */
@@ -697,7 +697,7 @@ function renderVerExpedienteInfo(thesis) {
                 <strong class="mono" style="color:var(--c-primary-dark)">${UI.escapeHTML(code)}</strong></div>
             <div class="row-between"><span class="text-muted">Tesista</span>
                 <strong>${UI.escapeHTML(thesis.author || 'No disponible')}</strong></div>
-            <div class="row-between"><span class="text-muted">Código de estudiante</span>
+            <div class="row-between"><span class="text-muted">Código de tesista</span>
                 <strong>${UI.escapeHTML(thesis.student_code || 'No disponible')}</strong></div>
             <div class="row-between"><span class="text-muted">Asesor del expediente</span>
                 <strong>${UI.escapeHTML(thesis.advisor_name || 'No asignado')}</strong></div>
@@ -739,8 +739,8 @@ function buildJuradosAsignadosMarkup(juries) {
         'PRESIDENTE': 'Presidente · titular',
         'SECRETARIO': 'Secretario · titular',
         'VOCAL': 'Vocal · titular',
-        'AUXILIAR': 'Docente auxiliar · complemento',
-        'AUDITOR': 'Docente auditor · complemento',
+        'AUXILIAR': 'Jurado auxiliar · complemento',
+        'AUDITOR': 'Jurado auditor · complemento',
         'ACCESITARIO': 'Accesitario · sustitución',
         'ASESOR': 'Asesor',
         'VOCAL_SUPLENTE': 'Vocal suplente',
@@ -905,7 +905,7 @@ const JURY_SELECT_IDS = [
 ];
 const JURY_REQUIREMENTS = { PRINCIPAL: 3, AUXILIAR: 1, AUDITOR: 1 };
 
-/** Contador compacto de docentes disponibles por categoría. */
+/** Contador compacto de jurados disponibles por categoría. */
 function renderSpecialistCounts(teachers) {
     const root = document.getElementById('specialistCounts');
     if (!root) return;
@@ -1162,7 +1162,7 @@ async function assignJury() {
     // Ningún jurado puede repetirse en la conformación
     const allIds = juries.map(j => j.teacher_id);
     if (new Set(allIds).size !== allIds.length) {
-        UI.notify('Ningún docente puede ocupar dos roles en el jurado.', 'error');
+        UI.notify('Ningún jurado puede ocupar dos roles en la terna.', 'error');
         return;
     }
 
@@ -1300,7 +1300,7 @@ function getDocumentTypeFromFile(fileName) {
 
 /**
  * Solicitudes del tesista aún pendientes de que Secretaría las tramite.
- * Solo entran los estudiantes sin expediente o con expediente en REGISTRADO
+ * Solo entran los tesistas sin expediente o con expediente en REGISTRADO
  * (validado pero todavía sin terna de jurados).
  */
 async function loadPendingStudentRequests() {
@@ -1442,7 +1442,7 @@ function loadStudentRequestData(key) {
 }
 
 /**
- * Muestra el documento que ya envió el estudiante y oculta el paso de subida.
+ * Muestra el documento que ya envió el tesista y oculta el paso de subida.
  * Así Secretaría solo valida y asigna la terna (no vuelve a cargar el PDF).
  */
 function setSubmittedDocument(doc) {
@@ -1471,7 +1471,7 @@ function setSubmittedDocument(doc) {
     UI.refreshIcons();
 }
 
-/** Recupera el PDF ya adjunto al expediente (el que envió el estudiante). */
+/** Recupera el PDF ya adjunto al expediente (el que envió el tesista). */
 async function loadSubmittedDocument(thesisId) {
     if (!thesisId) {
         setSubmittedDocument(null);
@@ -1494,14 +1494,14 @@ async function loadSubmittedDocument(thesisId) {
 
     // Expediente antiguo sin documento: se permite (excepcionalmente) subirlo.
     setSubmittedDocument(null);
-    UI.notify('Este expediente no tiene el PDF enviado por el estudiante. '
+    UI.notify('Este expediente no tiene el PDF enviado por el tesista. '
         + 'Puede subirlo manualmente de forma excepcional.', 'warning');
 }
 
-/** Tipos de documento que representan la tesis enviada por el estudiante. */
+/** Tipos de documento que representan la tesis enviada por el tesista. */
 const THESIS_DOC_TYPES = ['PDF_TESIS', 'WORD_TESIS'];
 
-/** Descarga el documento que el estudiante envió en su solicitud. */
+/** Descarga el documento que el tesista envió en su solicitud. */
 async function downloadSubmittedDocument(thesisId) {
     if (!thesisId) {
         UI.notify('Seleccione primero una solicitud.', 'error');
@@ -1518,7 +1518,7 @@ async function downloadSubmittedDocument(thesisId) {
     const submitted = documents.find(d => THESIS_DOC_TYPES.includes(String(d.type || '').toUpperCase()));
 
     if (!submitted) {
-        UI.notify('Este expediente no tiene el documento enviado por el estudiante.', 'error');
+        UI.notify('Este expediente no tiene el documento enviado por el tesista.', 'error');
         return;
     }
 
@@ -1536,7 +1536,7 @@ async function handleUploadSubmit(event) {
     const fileInput = document.getElementById('officialPdfInput');
 
     if (!title || !studentCode) {
-        UI.notify('Complete el título y el código del estudiante.', 'error');
+        UI.notify('Complete el título y el código del tesista.', 'error');
         return;
     }
 
@@ -1585,10 +1585,10 @@ async function handleUploadSubmit(event) {
         thesisId = created.id;
     }
 
-    // El documento ya lo envió el estudiante: no se sube de nuevo.
+    // El documento ya lo envió el tesista: no se sube de nuevo.
     if (hasSubmittedDoc) {
         UI.setLoading(button, false);
-        UI.notify('Expediente validado. El documento ya había sido enviado por el estudiante.', 'success');
+        UI.notify('Expediente validado. El documento ya había sido enviado por el tesista.', 'success');
         setTimeout(() => {
             window.location.href = `asignacion-jurado.php?id=${thesisId}`;
         }, 900);

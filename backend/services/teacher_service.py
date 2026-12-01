@@ -1,10 +1,10 @@
-"""Categorias docentes y conformacion automatica de ternas (regla UNHEVAL).
+"""Categorias de jurados y conformacion automatica de ternas (regla UNHEVAL).
 
 Regla de negocio:
-    * Docentes PRINCIPALES  -> siempre revisan. Aportan la terna obligatoria
+    * Jurados PRINCIPALES   -> siempre revisan. Aportan la terna obligatoria
       (Presidente, Secretario y Vocal).
-    * Docentes AUXILIARES   -> se elige 1 al azar.
-    * Docentes AUDITORES    -> se elige 1 al azar.
+    * Jurados AUXILIARES    -> se elige 1 al azar.
+    * Jurados AUDITORES     -> se elige 1 al azar.
 
 La propuesta automatica es solo una sugerencia: Secretaria puede cambiar los
 nombres antes de confirmar. El backend valida la regla al asignar.
@@ -33,11 +33,11 @@ def normalize_category(value) -> str:
 
 
 def category_label(value) -> str:
-    return TEACHER_CATEGORY_LABELS.get(normalize_category(value), 'Docente auxiliar')
+    return TEACHER_CATEGORY_LABELS.get(normalize_category(value), 'Jurado auxiliar')
 
 
 def principal_role(index: int) -> str:
-    """Rol del n-esimo docente principal: PRESIDENTE, SECRETARIO, VOCAL, VOCAL..."""
+    """Rol del n-esimo jurado principal: PRESIDENTE, SECRETARIO, VOCAL, VOCAL..."""
     if index < len(PRINCIPAL_JURY_ROLES):
         return PRINCIPAL_JURY_ROLES[index]
     return PRINCIPAL_JURY_ROLES[-1]
@@ -54,7 +54,7 @@ class TeacherService:
 
     @staticmethod
     def get_by_category(category: str):
-        """Docentes activos de una categoria (solo cuentas habilitadas)."""
+        """Jurados activos de una categoria (solo cuentas habilitadas)."""
         teachers = Teacher.query.all()
         wanted = normalize_category(category)
         return [
@@ -76,11 +76,11 @@ class TeacherService:
 
     @staticmethod
     def eligible_for_role(teacher, role: str) -> bool:
-        """True si el docente puede ocupar ese rol de terna segun su categoria."""
+        """True si el jurado puede ocupar ese rol de terna segun su categoria."""
         role = (role or '').upper()
         if not TeacherService._is_active(teacher):
             return False
-        # Cualquier docente puede ocupar un rol obligatorio; solo los roles
+        # Cualquier jurado puede ocupar un rol obligatorio; solo los roles
         # extra (ASESOR / AUDITOR) exigen la categoria correspondiente.
         if role in PRINCIPAL_JURY_ROLES:
             return True
@@ -120,7 +120,7 @@ class TeacherService:
         if len(principals) < THESIS_PRINCIPALS_COUNT:
             missing[TEACHER_CATEGORY_PRINCIPAL] = THESIS_PRINCIPALS_COUNT - len(principals)
             warnings.append(
-                f"Se requieren {THESIS_PRINCIPALS_COUNT} docentes PRINCIPAL y hay {len(principals)}."
+                f"Se requieren {THESIS_PRINCIPALS_COUNT} jurados PRINCIPAL y hay {len(principals)}."
             )
 
         # 2) AUXILIAR y AUDITOR: uno de cada uno, al azar.
@@ -134,13 +134,13 @@ class TeacherService:
             else:
                 missing[category] = 1
                 warnings.append(
-                    f"No hay docentes {category_label(category).lower()} activos: "
+                    f"No hay {category_label(category).lower()} activos: "
                     "el complemento aleatorio no se pudo completar."
                 )
 
         taken = {t.id for t in main_teachers} | {t.id for t in extras}
         if len(taken) != len(main_teachers) + len(extras):
-            warnings.append("Se detectaron docentes repetidos; revise la terna antes de confirmar.")
+            warnings.append("Se detectaron jurados repetidos; revise la terna antes de confirmar.")
 
         main = [
             TeacherService._member(t, principal_role(i))

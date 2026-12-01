@@ -18,8 +18,8 @@ se configuran aparte; aquí solo vive el orden y la responsabilidad.
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
-ROLE_ESTUDIANTE = 'ESTUDIANTE'
-ROLE_DOCENTE = 'DOCENTE'
+ROLE_TESISTA = 'TESISTA'
+ROLE_JURADO = 'JURADO'
 STAFF = ('SECRETARIA', 'ADMINISTRADOR')
 
 # Códigos de etapa. PROYECTO/BORRADOR/SUSTENTACION coinciden con thesis_stages;
@@ -61,21 +61,21 @@ class StepDef:
 
 WORKFLOW = {
     STAGE_PROYECTO: (
-        StepDef('PRESENTACION', 'Presentación del proyecto', (ROLE_ESTUDIANTE,), (REQ_DOCUMENTS,)),
+        StepDef('PRESENTACION', 'Presentación del proyecto', (ROLE_TESISTA,), (REQ_DOCUMENTS,)),
         StepDef('SECRETARIA', 'Verificación en Secretaría', STAFF),
         StepDef('JURADO', 'Designación y notificación del jurado', STAFF, (REQ_JURY,)),
-        StepDef('DECISION', 'Observaciones o aprobación', (ROLE_DOCENTE,), is_decision=True),
+        StepDef('DECISION', 'Observaciones o aprobación', (ROLE_JURADO,), is_decision=True),
         StepDef('RESOLUCION', 'Resolución de aprobación', STAFF, (REQ_REFERENCE,)),
     ),
     STAGE_BORRADOR: (
-        StepDef('PRESENTACION', 'Presentación del borrador', (ROLE_ESTUDIANTE,), (REQ_DOCUMENTS,)),
+        StepDef('PRESENTACION', 'Presentación del borrador', (ROLE_TESISTA,), (REQ_DOCUMENTS,)),
         StepDef('VALIDACION', 'Validación documental', STAFF),
         StepDef('JURADO', 'Envío al jurado evaluador', STAFF, (REQ_JURY,)),
-        StepDef('DECISION', 'Observaciones o conformidad', (ROLE_DOCENTE,), is_decision=True),
+        StepDef('DECISION', 'Observaciones o conformidad', (ROLE_JURADO,), is_decision=True),
         StepDef('SIMILITUD', 'Constancia de similitud', STAFF, (REQ_SIMILARITY,)),
     ),
     STAGE_SUSTENTACION: (
-        StepDef('SOLICITUD', 'Solicitud de sustentación', (ROLE_ESTUDIANTE,)),
+        StepDef('SOLICITUD', 'Solicitud de sustentación', (ROLE_TESISTA,)),
         StepDef('PROGRAMACION', 'Programación de fecha, lugar y hora', STAFF, (REQ_DEFENSE_SCHEDULED,)),
         StepDef('RESOLUCION', 'Resolución de sustentación', STAFF, (REQ_REFERENCE,)),
         StepDef('ACTO_PUBLICO', 'Acto público de sustentación', STAFF),
@@ -83,7 +83,7 @@ WORKFLOW = {
         StepDef('ACTA', 'Acta de sustentación', STAFF, (REQ_DEFENSE_ACT,)),
     ),
     STAGE_CIERRE: (
-        StepDef('DOCUMENTACION_FINAL', 'Documentación final', (ROLE_ESTUDIANTE,)),
+        StepDef('DOCUMENTACION_FINAL', 'Documentación final', (ROLE_TESISTA,)),
         StepDef('REPOSITORIO', 'Publicación en el Repositorio Institucional', STAFF, (REQ_REPOSITORY,)),
     ),
 }

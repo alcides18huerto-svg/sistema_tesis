@@ -26,15 +26,30 @@ class StageFlowService:
     @staticmethod
     def ensure_stages(thesis):
         stages = ThesisStage.query.filter_by(thesis_id=thesis.id).order_by(ThesisStage.order_index).all()
+        legacy = getattr(thesis, "stage", 1) or 1
+        project_approved = (
+            (getattr(thesis, "status", "") or "").upper() == "APROBADO"
+            and legacy <= 2
+        )
         if stages:
+            project = next((stage for stage in stages if stage.order_index == 1), None)
+            draft = next((stage for stage in stages if stage.order_index == 2), None)
+            if project and (legacy >= 3 or project_approved) and project.status in ("pendiente", "en_proceso"):
+                project.status = "completado"
+                project.completed_at = project.completed_at or thesis.approval_date or datetime.utcnow()
+            if project_approved and draft and draft.status == "pendiente":
+                draft.status = "en_proceso"
             return stages
         created = []
         for order, code, name, legacy_stage in STAGE_DEFS:
             status = "en_proceso" if order == 1 else "pendiente"
             # Sincroniza con el stage legacy (1-6) si la tesis ya avanzó.
-            legacy = getattr(thesis, "stage", 1) or 1
-            if legacy >= legacy_stage and order > 1:
+            if order == 1 and (legacy >= 3 or project_approved):
+                status = "completado"
+            elif legacy >= legacy_stage and order > 1:
                 status = "completado" if legacy > legacy_stage else "en_proceso"
+            elif order == 2 and project_approved:
+                status = "en_proceso"
             s = ThesisStage(thesis_id=thesis.id, code=code, name=name,
                             order_index=order, status=status)
             db.session.add(s)
@@ -280,6 +295,49 @@ class StageFlowService:
         return stage
 
     @staticmethod
+    def withdraw_submission(thesis, stage, user, role):
+        if stage.status != "en_revision":
+            raise StageFlowError("Solo puede retirar una etapa que está en revisión", 409)
+
+        latest_observation = StageObservation.query.filter_by(
+            thesis_stage_id=stage.id
+        ).order_by(StageObservation.created_at.desc(), StageObservation.id.desc()).first()
+        if latest_observation and (
+            not stage.submitted_at
+            or latest_observation.created_at >= stage.submitted_at
+        ):
+            raise StageFlowError(
+                "El jurado ya registró observaciones. Revise el dictamen antes de editar la solicitud.",
+                409,
+            )
+
+        stage.status = "en_proceso"
+        stage.submitted_at = None
+        stage.subsanacion_due_date = None
+        StageFlowService._event(
+            thesis.id, stage.id, user.id, role, "envio_retirado",
+            f"Tesista retiró '{stage.name}' de revisión para editar la solicitud",
+        )
+        reviewer_ids = [
+            jury.teacher.user_id
+            for jury in thesis.juries
+            if getattr(jury, "teacher", None) and jury.teacher.user_id
+        ]
+        if getattr(thesis, "advisor", None) and thesis.advisor.user_id:
+            reviewer_ids.append(thesis.advisor.user_id)
+        StageFlowService._notify(
+            reviewer_ids,
+            f"El tesista retiró '{stage.name}' de revisión para editar la solicitud.",
+        )
+        AuditService.log(
+            f"Etapa '{stage.name}' retirada de revisión (tesis {thesis.id})",
+            entity_type="THESIS_STAGE",
+            entity_id=stage.id,
+        )
+        db.session.commit()
+        return stage
+
+    @staticmethod
     def review(thesis, stage, user, role, decision, observation_text, category="general"):
         if stage.status != "en_revision":
             raise StageFlowError("La etapa no está en revisión (envío del tesista pendiente)", 409)
@@ -292,7 +350,7 @@ class StageFlowService:
             stage.status = "completado"
             stage.completed_at = datetime.utcnow()
             StageFlowService._event(thesis.id, stage.id, user.id, role, "etapa_aprobada_docente",
-                                    f"Docente aprobó '{stage.name}'")
+                                    f"Jurado aprobó '{stage.name}'")
         elif decision in ("observado", "observar", "rechazado"):
             from backend.services.business_days_service import BusinessDaysService
             from backend.utils.constants import WORKING_DAYS_DEADLINE
@@ -303,12 +361,12 @@ class StageFlowService:
                 date.today(), WORKING_DAYS_DEADLINE)
             stage.subsanacion_due_date = datetime.combine(vencimiento, datetime.max.time())
             StageFlowService._event(thesis.id, stage.id, user.id, role, "etapa_observada",
-                                    f"Docente observó/rechazó '{stage.name}'")
+                                    f"Jurado observó/rechazó '{stage.name}'")
         else:
             raise StageFlowError("decision debe ser 'aprobado' u 'observado'", 400)
         StageFlowService._notify([StageFlowService._student_user_id(thesis)],
                                  f"Su etapa '{stage.name}' fue {decision}. Revise las observaciones.")
-        AuditService.log(f"Revisión docente de '{stage.name}': {decision} (tesis {thesis.id})",
+        AuditService.log(f"Revisión del jurado de '{stage.name}': {decision} (tesis {thesis.id})",
                          entity_type="THESIS_STAGE", entity_id=stage.id)
         db.session.commit()
         return stage

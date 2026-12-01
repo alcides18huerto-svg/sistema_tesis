@@ -106,7 +106,7 @@ def get_thesis_by_student():
     user_id = int(get_jwt_identity())
     student = Student.query.filter_by(user_id=user_id).first()
     if not student:
-        return jsonify({"error": "Perfil de estudiante no encontrado"}), 404
+        return jsonify({"error": "Perfil de tesista no encontrado"}), 404
 
     theses = Thesis.query.filter_by(student_id=student.id).all()
     result = []
@@ -179,8 +179,8 @@ def export_pdf(report_type):
             lines.append(f"  {estado:<12}: {sum(1 for e in evaluations if e.status == estado)}")
         lines.append('')
         lines.append(f"Total de tesis: {Thesis.query.count()}")
-        lines.append(f"Total de estudiantes: {Student.query.count()}")
-        lines.append(f"Total de docentes: {Teacher.query.count()}")
+        lines.append(f"Total de tesistas: {Student.query.count()}")
+        lines.append(f"Total de jurados: {Teacher.query.count()}")
 
     elif tipo == 'plazos':
         titulo = 'Reporte de Control de Plazos Normativos'
@@ -393,8 +393,8 @@ def export_posgrado_markdown():
 ---
 
 ## 3. Alertas y Cuellos de Botella
-- **Jurados con retraso en dictamen (> 15 días):** {stats['overdue_teachers_count']} Docentes
-- **Proyectos con observaciones pendientes de corrección (> 30 días):** {stats['pending_observations_count']} Estudiantes
+- **Jurados con retraso en dictamen (> 15 días):** {stats['overdue_teachers_count']} Jurados
+- **Proyectos con observaciones pendientes de corrección (> 30 días):** {stats['pending_observations_count']} Tesistas
 
 ---
 
@@ -432,7 +432,7 @@ def export_posgrado_csv():
     writer.writerow(["Tesis Aprobadas este Periodo", stats['approved_this_period']])
     writer.writerow(["Tesis en Revision", stats['in_review']])
     writer.writerow(["Tiempo Promedio de Tramitacion (dias)", stats['average_days']])
-    writer.writerow(["Docentes con retraso > 15 dias", stats['overdue_teachers_count']])
+    writer.writerow(["Jurados con retraso > 15 dias", stats['overdue_teachers_count']])
     writer.writerow(["Observaciones pendientes > 30 dias", stats['pending_observations_count']])
     writer.writerow([])
     writer.writerow(["ETAPA", "TOTAL", "EN TIEMPO", "FUERA DE PLAZO"])

@@ -18,7 +18,7 @@ def _assigned_teacher_can_edit(evaluation_id):
     jury = Jury.query.get(evaluation.jury_id)
     teacher = Teacher.query.get(jury.teacher_id) if jury else None
     if not teacher or str(teacher.user_id) != str(get_jwt_identity()):
-        return False, "La evaluación no está asignada a este docente."
+        return False, "La evaluación no está asignada a este jurado."
     return True, None
 
 evaluation_bp = Blueprint('evaluation_bp', __name__)
@@ -187,10 +187,10 @@ def complete_evaluation(evaluation_id):
 @evaluation_bp.route('/my/thesis/<int:thesis_id>', methods=['GET'])
 @role_required(ROLE_JURADO)
 def get_my_evaluation(thesis_id):
-    """Evaluación del docente autenticado para un expediente y etapa concretos."""
+    """Evaluación del jurado autenticado para un expediente y etapa concretos."""
     teacher = Teacher.query.filter_by(user_id=int(get_jwt_identity())).first()
     if not teacher:
-        return jsonify({"error": "El usuario autenticado no tiene perfil de docente."}), 403
+        return jsonify({"error": "El usuario autenticado no tiene perfil de jurado."}), 403
     juries = Jury.query.filter_by(thesis_id=thesis_id, teacher_id=teacher.id).all()
     if not juries:
         return jsonify({"error": "No está asignado como jurado de este expediente."}), 403

@@ -1,7 +1,7 @@
 /**
- * mensajeria.js — Mensajería Tesista ↔ Secretaría, organizada por estudiante.
+ * mensajeria.js — Mensajería Tesista ↔ Secretaría, organizada por tesista.
  * ---------------------------------------------------------------------------
- * La Secretaría elige primero al estudiante y luego (opcionalmente) el
+ * La Secretaría elige primero al tesista y luego (opcionalmente) el
  * expediente; el destinatario queda determinado por el titular de la tesis.
  * El tesista ve siempre una sola conversación con Secretaría.
  * Endpoints: GET/POST /api/messages/, PUT /api/messages/{id}/read,
@@ -40,9 +40,9 @@
 
             const studentField = this._isStaff ? `
                 <div>
-                    <label class="label" for="msgStudent">Estudiante</label>
+                    <label class="label" for="msgStudent">Tesista</label>
                     <select id="msgStudent" class="select">
-                        <option value="">— Seleccione estudiante —</option>
+                        <option value="">— Seleccione tesista —</option>
                     </select>
                 </div>` : `
                 <div>
@@ -55,7 +55,7 @@
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
                     <div class="section-title">
                         <i data-lucide="messages-square" class="w-4 h-4 text-slate-500"></i>
-                        ${this._isStaff ? 'Mensajes por estudiante' : 'Mis mensajes con Secretaría'}
+                        ${this._isStaff ? 'Mensajes por tesista' : 'Mis mensajes con Secretaría'}
                     </div>
                     <button type="button" class="btn btn-outline btn-sm" onclick="Mensajeria.load()">
                         <i data-lucide="refresh-cw" width="14" height="14"></i><span>Actualizar</span>
@@ -64,7 +64,7 @@
 
                 ${this._isStaff ? `
                 <div class="space-y-2">
-                    <input type="search" id="msgStudentSearch" class="input" placeholder="Buscar estudiante por nombre o código…">
+                    <input type="search" id="msgStudentSearch" class="input" placeholder="Buscar tesista por nombre o código…">
                     <div id="msgThreadList" class="flex flex-wrap gap-2"></div>
                 </div>` : ''}
 
@@ -85,7 +85,7 @@
                 <div class="border-t border-slate-100 pt-4 space-y-3">
                     <label for="msgContent" class="label">Nuevo mensaje</label>
                     <textarea id="msgContent" class="input" rows="3" maxlength="2000"
-                              placeholder="Escriba su mensaje para ${this._isStaff ? 'el estudiante' : 'Secretaría'}…"></textarea>
+                              placeholder="Escriba su mensaje para ${this._isStaff ? 'el tesista' : 'Secretaría'}…"></textarea>
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <label class="btn btn-outline btn-sm cursor-pointer">
                             <i data-lucide="paperclip" width="14" height="14"></i><span id="msgFileName">Adjuntar archivo</span>
@@ -133,7 +133,7 @@
                 });
                 const studentSel = document.getElementById('msgStudent');
                 if (studentSel) {
-                    studentSel.innerHTML = '<option value="">— Seleccione estudiante —</option>'
+                    studentSel.innerHTML = '<option value="">— Seleccione tesista —</option>'
                         + this._students.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.student_code)})</option>`).join('');
                 }
             }
@@ -288,7 +288,7 @@
             if (this._isStaff) {
                 const student = this._selectedStudent();
                 if (!student) {
-                    UI.notify('Seleccione el estudiante destinatario.', 'warning');
+                    UI.notify('Seleccione el tesista destinatario.', 'warning');
                     return;
                 }
                 fd.append('recipient_id', student.user_id);

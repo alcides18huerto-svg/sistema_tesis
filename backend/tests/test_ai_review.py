@@ -8,6 +8,7 @@ import os
 import sys
 import unittest
 import zipfile
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
 import _testconfig  # noqa: E402,F401 (fuerza SQLite + AI_CACHE_DIR temporal)
@@ -20,6 +21,7 @@ from backend.models.student import Student  # noqa: E402
 from backend.models.teacher import Teacher  # noqa: E402
 from backend.models.thesis import Thesis  # noqa: E402
 from backend.models.jury import Jury  # noqa: E402
+from backend.routes.ai_routes import _similarity_report  # noqa: E402
 from backend.services.document_service import DocumentService, UPLOAD_FOLDER  # noqa: E402
 from backend.services.text_extraction import extract_text, load_cached_texts  # noqa: E402
 from backend.ai.nlp.structure import check_structure  # noqa: E402
@@ -110,6 +112,35 @@ class StructureTest(unittest.TestCase):
         by_key = {s['key']: s for s in result['sections']}
         self.assertTrue(by_key['metodologia']['present'])
         self.assertEqual(by_key['metodologia']['via'], 'encabezado')
+
+    def test_mentions_do_not_count_as_sections(self):
+        text = (
+            "Esta introducción describe los objetivos y el marco teórico. "
+            "La metodología presenta resultados preliminares, conclusiones "
+            "y referencias."
+        )
+        result = check_structure(text)
+
+        self.assertEqual(result['found'], 0)
+        self.assertEqual(result['completeness_pct'], 0.0)
+        self.assertEqual(len(result['missing']), result['total'])
+        self.assertTrue(all(
+            not section['present'] and section['via'] == 'mencion'
+            for section in result['sections']
+        ))
+
+    def test_heading_variant_wins_over_earlier_mention(self):
+        result = check_structure(
+            "La metodología incluye un marco teórico y antecedentes previos.\n"
+            "Bases teóricas\nContenido de la sección."
+        )
+        section = next(
+            section for section in result['sections']
+            if section['key'] == 'marco_teorico'
+        )
+
+        self.assertTrue(section['present'])
+        self.assertEqual(section['via'], 'encabezado')
 
     def test_empty_text(self):
         result = check_structure("")
@@ -238,6 +269,14 @@ class ReviewEndpointTest(unittest.TestCase):
         return {'Authorization': f'Bearer {token}'}
 
     # ── Endpoint ──────────────────────────────────────────────────────
+    def test_similarity_without_comparables_reports_no_data(self):
+        with patch('backend.routes.ai_routes.load_cached_texts', return_value=[]):
+            report = _similarity_report(self.thesis, 'texto de prueba')
+
+        self.assertFalse(report['available'])
+        self.assertIsNone(report['max_percent'])
+        self.assertEqual(report['label'], 'Sin datos')
+
     def test_requires_token(self):
         res = self.client.post(f'/api/ai/review/{self.thesis.id}')
         self.assertEqual(res.status_code, 401)
@@ -267,8 +306,46 @@ class ReviewEndpointTest(unittest.TestCase):
         self.assertEqual(data['structure']['missing'], [])
         self.assertTrue(data['keywords'])
         self.assertIn('probability_approval', data['prediction'])
+        self.assertIn('model_source', data['prediction'])
+        self.assertGreater(data['prediction']['training_samples'], 0)
         self.assertIn('label', data['similarity'])
         self.assertEqual(data['warnings'], [])
+
+    def test_review_can_compare_one_favorable_and_one_observed_reference(self):
+        favorable = Thesis(title='Referencia aprobada', student_id=self.owner.id,
+                          status='APROBADO')
+        observed = Thesis(title='Referencia observada', student_id=self.owner.id,
+                          status='OBSERVADO')
+        db.session.add_all([favorable, observed])
+        db.session.commit()
+
+        res = self.client.post(
+            f'/api/ai/review/{self.thesis.id}',
+            json={'reference_ids': [favorable.id, observed.id]},
+            headers=self._headers(self.admin, 'ADMINISTRADOR'),
+        )
+
+        self.assertEqual(res.status_code, 200)
+        examples = res.get_json()['reference_examples']
+        self.assertEqual(
+            {example['category'] for example in examples},
+            {'favorable', 'requiere_revision'},
+        )
+        self.assertTrue(all(example['source'] == 'titulo' for example in examples))
+
+    def test_review_cannot_use_an_inaccessible_reference(self):
+        reference = Thesis(title='Referencia privada', student_id=self.other.id,
+                           status='APROBADO')
+        db.session.add(reference)
+        db.session.commit()
+
+        res = self.client.post(
+            f'/api/ai/review/{self.thesis.id}',
+            json={'reference_ids': [reference.id]},
+            headers=self._headers(self.owner_user, 'TESISTA'),
+        )
+
+        self.assertEqual(res.status_code, 403)
 
     def test_review_as_assigned_juror(self):
         res = self.client.post(f'/api/ai/review/{self.thesis.id}',

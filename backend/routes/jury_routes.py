@@ -100,7 +100,7 @@ def get_jury(jury_id):
 def accept_jury(jury_id):
     j = Jury.query.get_or_404(jury_id)
     if not can_manage_jury(get_request_user(), get_request_role(), j):
-        return jsonify({"error": "Solo el docente asignado a este jurado puede aceptar la asignación"}), 403
+        return jsonify({"error": "Solo el jurado asignado puede aceptar esta asignación"}), 403
     if j.status != "ASIGNADO":
         return jsonify({"error": f"La asignación ya fue respondida (estado actual: {j.status})"}), 409
     thesis = Thesis.query.get(j.thesis_id)
@@ -114,13 +114,13 @@ def accept_jury(jury_id):
     j.acceptance_date = datetime.utcnow()
     db.session.commit()
 
-    # Notificar al estudiante y a secretaría
+    # Notificar al tesista y a secretaría
     if thesis and thesis.author and thesis.author.user_id:
         teacher = Teacher.query.get(j.teacher_id)
-        docente_name = f"{teacher.user.first_name} {teacher.user.last_name}" if teacher and teacher.user else "Un miembro del jurado"
+        jurado_name = f"{teacher.user.first_name} {teacher.user.last_name}" if teacher and teacher.user else "Un miembro del jurado"
         NotificationService.send(
             thesis.author.user_id,
-            f"El jurado {docente_name} ({j.role}) ha aceptado formalmente la evaluación de su tesis '{thesis.title}'."
+            f"El jurado {jurado_name} ({j.role}) ha aceptado formalmente la evaluación de su tesis '{thesis.title}'."
         )
 
     AuditService.log(
@@ -141,7 +141,7 @@ def accept_jury(jury_id):
 def reject_jury(jury_id):
     j = Jury.query.get_or_404(jury_id)
     if not can_manage_jury(get_request_user(), get_request_role(), j):
-        return jsonify({"error": "Solo el docente asignado a este jurado puede rechazar la asignación"}), 403
+        return jsonify({"error": "Solo el jurado asignado puede rechazar esta asignación"}), 403
     if j.status != "ASIGNADO":
         return jsonify({"error": f"La asignación ya fue respondida (estado actual: {j.status})"}), 409
     thesis = Thesis.query.get(j.thesis_id)
@@ -154,7 +154,7 @@ def reject_jury(jury_id):
     AuditService.log(f"Jurado ID {jury_id} rechazó la asignación", entity_type="JURY", entity_id=jury_id)
 
     # El cupo rechazado debe volver a Secretaría: se libera la evaluación
-    # pendiente de ese docente para no computar un plazo que nunca iniciará.
+    # pendiente de ese jurado para no computar un plazo que nunca iniciará.
     Evaluation.query.filter_by(jury_id=j.id, status="PENDIENTE").delete()
     db.session.commit()
 
@@ -164,7 +164,7 @@ def reject_jury(jury_id):
         for staff in User.query.filter_by(role_id=sec_role.id, is_active=True).all():
             NotificationService.send(
                 staff.id,
-                f"El docente rechazó el rol de jurado en el expediente de tesis ID {j.thesis_id}. "
+                f"El jurado rechazó su asignación en el expediente de tesis ID {j.thesis_id}. "
                 "Debe designar un reemplazo."
             )
 
@@ -205,7 +205,7 @@ def reassign_jury(jury_id):
     """Reemplaza a un jurado que rechazó la asignación, conservando el rol.
 
     Mantiene la integridad de la terna: no se borran filas (perdería el rastro)
-    sino que el docente rechazado queda en RECHAZADO y se crea una nueva
+    sino que el jurado rechazado queda en RECHAZADO y se crea una nueva
     asignación con el reemplazo, heredando la fecha de vencimiento vigente.
     """
     j = Jury.query.get_or_404(jury_id)
@@ -224,10 +224,10 @@ def reassign_jury(jury_id):
         return jsonify({"error": "teacher_id es requerido"}), 400
 
     if Teacher.query.get(teacher_id) is None:
-        return jsonify({"error": "El docente indicado no existe"}), 404
+        return jsonify({"error": "El jurado indicado no existe"}), 404
 
     if Jury.query.filter_by(thesis_id=j.thesis_id, teacher_id=teacher_id).first():
-        return jsonify({"error": "El docente ya integra esta terna"}), 409
+        return jsonify({"error": "El jurado ya integra esta terna"}), 409
 
     # La categoría del escalafón es informativa: no bloquea el reemplazo de
     # un miembro de la terna (igual que en la asignación inicial).
@@ -257,7 +257,7 @@ def reassign_jury(jury_id):
     db.session.commit()
 
     AuditService.log(
-        f"Jurado ID {jury_id} reemplazado por docente ID {teacher_id} "
+        f"Jurado ID {jury_id} reemplazado por jurado ID {teacher_id} "
         f"(rol {j.role}) en tesis ID {j.thesis_id}",
         entity_type="JURY",
         entity_id=replacement.id,
@@ -274,8 +274,8 @@ def reassign_jury(jury_id):
 def suggest_committee():
     """Propone la terna segun la regla de categorias (no persiste nada).
 
-    - Todos los docentes PRINCIPAL activos integran la terna (siempre revisan).
-    - Un docente AUXILIAR y un AUDITOR se eligen al azar.
+    - Todos los jurados PRINCIPAL activos integran la terna (siempre revisan).
+    - Un jurado AUXILIAR y un AUDITOR se eligen al azar.
 
     Query opcional: ?seed=123 para reproducir la misma propuesta.
     """

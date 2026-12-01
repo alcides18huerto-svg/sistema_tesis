@@ -234,7 +234,7 @@ class WorkflowService:
             'paso_' + outcome, f"{wf.STAGE_NAMES[stage_code]} — {verb} el paso '{step.name}'"
             + (f" (ref. {row.reference})" if row.reference else ''))
         advisor_uid = thesis.advisor.user_id if getattr(thesis, 'advisor', None) else None
-        if role == canonical_role_name(wf.ROLE_ESTUDIANTE):
+        if role == canonical_role_name(wf.ROLE_TESISTA):
             StageFlowService._notify([advisor_uid], f"Nuevo paso del tesista: {step.name} ({thesis.title[:60]})")
         else:
             StageFlowService._notify([StageFlowService._student_user_id(thesis)],

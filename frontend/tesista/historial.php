@@ -94,7 +94,7 @@ include '../includes/sidebar.php';
                         <span class="badge badge-neutral shrink-0" id="hdStatus">—</span>
                     </div>
 
-                    <!-- Qué envió el estudiante y en qué punto está -->
+                    <!-- Qué envió el tesista y en qué punto está -->
                     <div class="alert alert-info mt-3" id="hdSubmissionBox">
                         <i data-lucide="send" class="w-4 h-4"></i>
                         <div class="min-w-0">

@@ -1,5 +1,5 @@
 ﻿/**
- * Módulo de Administración — Usuarios, docentes y auditoría.
+ * Módulo de Administración — Usuarios, jurados y auditoría.
  * --------------------------------------------------------------------
  * Cada vista se detecta por la presencia de su elemento raíz. La presentación
  * delega en UI (js/ui.js) y las notificaciones usan toasts en lugar de alert().
@@ -25,7 +25,7 @@ let holidaysPage = 1;
 /** Página actual de la supervisión global. */
 let supervisionPage = 1;
 
-/** Categoría docente por user_id: { [user_id]: { category, category_label } }. */
+/** Categoría del jurado por user_id: { [user_id]: { category, category_label } }. */
 let teacherCategoriesCache = {};
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -71,7 +71,7 @@ async function loadUsers() {
         (window.services?.users?.teachers() || api.get('/users/teachers'))
     ]);
 
-    // Índice de categorías docentes para no perderla al editar un usuario.
+    // Índice de categorías de jurado para no perderla al editar un usuario.
     teacherCategoriesCache = {};
     if (Array.isArray(teachers)) {
         teachers.forEach(t => {
@@ -296,7 +296,7 @@ function openUserModal(user) {
     ['uf_student_code', 'uf_school', 'uf_faculty',
      'uf_teacher_code', 'uf_department', 'uf_academic_degree'].forEach(id => setValue(id, ''));
 
-    // Categoría docente: desde /users/teachers (la lista de usuarios no la incluye).
+    // Categoría del jurado: desde /users/teachers (la lista de usuarios no la incluye).
     const teacher = user && teacherCategoriesCache[user.id];
     setValue('uf_category', teacher ? (teacher.category || 'AUXILIAR') : 'AUXILIAR');
 
@@ -366,7 +366,7 @@ async function submitUserForm(event) {
         payload.school = document.getElementById('uf_school')?.value.trim();
         payload.faculty = document.getElementById('uf_faculty')?.value.trim();
         if (!payload.student_code) {
-            showError('El código de estudiante es obligatorio.');
+            showError('El código de tesista es obligatorio.');
             return;
         }
     } else if (roleId === 3) {

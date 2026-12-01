@@ -81,7 +81,7 @@ def complete_workflow_step(thesis_id, stage_code, step_code):
 def my_flow():
     student = get_student_by_user(get_request_user().id)
     if not student:
-        return jsonify({"error": "Sin perfil de estudiante"}), 403
+        return jsonify({"error": "Sin perfil de tesista"}), 403
     t = Thesis.query.filter_by(student_id=student.id).order_by(Thesis.submission_date.desc()).first()
     if not t:
         # Tesistas creados antes de este ajuste: se genera el expediente base
@@ -101,6 +101,21 @@ def submit_stage(thesis_id, stage_id):
         stage = StageFlowService._get_stage(thesis_id, stage_id)
         StageFlowService.submit(t, stage, get_request_user(), get_request_role())
         return jsonify({"message": f"'{stage.name}' enviado a revisión", "stage": stage.to_dict()}), 200
+    return _run(work)
+
+@stage_bp.route("/thesis/<int:thesis_id>/stages/<int:stage_id>/withdraw", methods=["POST"])
+@role_required("TESISTA")
+def withdraw_stage(thesis_id, stage_id):
+    t, err = _thesis_or_404(thesis_id)
+    if err:
+        return err
+    def work():
+        stage = StageFlowService._get_stage(thesis_id, stage_id)
+        StageFlowService.withdraw_submission(t, stage, get_request_user(), get_request_role())
+        return jsonify({
+            "message": f"'{stage.name}' quedó habilitada para editar la solicitud.",
+            "stage": stage.to_dict(),
+        }), 200
     return _run(work)
 
 
@@ -208,8 +223,9 @@ def secretaria_expedientes():
 
 
 @stage_bp.route("/docente/mis-tesis", methods=["GET"])
+@stage_bp.route("/jurado/mis-tesis", methods=["GET"])
 @role_required("JURADO")
-def docente_mis_tesis():
+def jurado_mis_tesis():
     teacher = get_teacher_by_user(get_request_user().id)
     if not teacher:
         return jsonify([]), 200
