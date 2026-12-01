@@ -15,6 +15,7 @@ from backend.models.document import Document
 from backend.models.evaluation import Evaluation
 from backend.models.jury import Jury
 from backend.models.thesis_stage import STAGE_REQUIRED_DOCS
+from backend.utils.access_control import is_active_jury
 from backend.utils.constants import PRINCIPAL_JURY_ROLES
 
 STAGE_CODES = {1: 'PROYECTO', 2: 'BORRADOR', 3: 'SUSTENTACION'}
@@ -31,8 +32,10 @@ class StageTransitionError(Exception):
 class StageTransitionService:
     @staticmethod
     def principal_jury_ids(thesis_id):
-        return [j.id for j in Jury.query.filter_by(thesis_id=thesis_id).all()
-                if j.role in PRINCIPAL_JURY_ROLES]
+        return [
+            j.id for j in Jury.query.filter_by(thesis_id=thesis_id).all()
+            if is_active_jury(j) and (j.substituted_role or j.role) in PRINCIPAL_JURY_ROLES
+        ]
 
     @classmethod
     def documentos_faltantes(cls, thesis_id, stage_code):

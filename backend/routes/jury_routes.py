@@ -13,8 +13,9 @@ from backend.services.business_days_service import BusinessDaysService
 from backend.services.thesis_state_machine import ThesisStateMachine
 from backend.services.notification_service import NotificationService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
-from backend.utils.access_control import can_access_thesis, can_manage_jury
+from backend.utils.access_control import can_access_thesis, can_manage_jury, is_active_jury
 from backend.services.teacher_service import TeacherService, category_label
+from backend.services.jury_activation_service import JuryActivationService, JuryActivationError
 from backend.extensions import db
 
 jury_bp = Blueprint('jury_bp', __name__)
@@ -37,20 +38,55 @@ def _can_view_thesis(user, role, thesis_id):
 def get_juries_by_thesis(thesis_id):
     if not _can_view_thesis(get_request_user(), get_request_role(), thesis_id):
         return jsonify({"error": "No tiene permiso para ver los jurados de esta tesis"}), 403
+    thesis = Thesis.query.get(thesis_id)
+    current_stage = (getattr(thesis, 'current_stage', None) or 'PROYECTO') if thesis else 'PROYECTO'
+    now = datetime.utcnow()
     juries = Jury.query.filter_by(thesis_id=thesis_id).all()
+    has_reserve_accesitario = any(
+        (j.role or '').upper() == 'ACCESITARIO' and (j.status or '').upper() == 'EN_RESERVA'
+        for j in juries
+    )
     result = []
     for j in juries:
         teacher = Teacher.query.get(j.teacher_id)
         user = User.query.get(teacher.user_id) if teacher else None
-        evaluation = Evaluation.query.filter_by(jury_id=j.id).first()
+        evaluation = (
+            Evaluation.query.filter_by(jury_id=j.id, eval_stage=current_stage).first()
+            or Evaluation.query.filter_by(jury_id=j.id).first()
+        )
         doc = Document.query.get(j.acceptance_document_id) if getattr(j, 'acceptance_document_id', None) else None
+        active = is_active_jury(j)
+        is_overdue = bool(
+            active and evaluation and evaluation.due_date
+            and evaluation.status in ('PENDIENTE', 'EN_CURSO')
+            and now > evaluation.due_date
+        )
+        eff_role = (getattr(j, 'substituted_role', None) or j.role or '').upper()
+        can_activate = bool(
+            has_reserve_accesitario
+            and active
+            and eff_role in ('PRESIDENTE', 'SECRETARIO', 'VOCAL')
+            and not (evaluation and evaluation.status in ('APROBADO', 'RECHAZADO'))
+        ) or bool(
+            has_reserve_accesitario
+            and (j.status or '').upper() == 'RECHAZADO'
+            and eff_role in ('PRESIDENTE', 'SECRETARIO', 'VOCAL')
+        )
         result.append({
             "id": j.id,
             "thesis_id": j.thesis_id,
             "teacher_id": j.teacher_id,
             "teacher_name": f"{user.first_name} {user.last_name}" if user else "N/A",
             "role": j.role,
+            "effective_role": eff_role,
             "status": j.status,
+            "is_active": active,
+            "is_overdue": is_overdue,
+            "can_activate_accesitario": can_activate,
+            "replaces_jury_id": getattr(j, 'replaces_jury_id', None),
+            "substituted_role": getattr(j, 'substituted_role', None),
+            "activated_at": j.activated_at.strftime("%Y-%m-%d %H:%M") if getattr(j, 'activated_at', None) else None,
+            "activation_reason": getattr(j, 'activation_reason', None),
             "assigned_date": j.assigned_date.strftime("%Y-%m-%d %H:%M") if j.assigned_date else None,
             "acceptance_date": j.acceptance_date.strftime("%Y-%m-%d %H:%M") if getattr(j, 'acceptance_date', None) else None,
             "acceptance_document": {
@@ -58,7 +94,10 @@ def get_juries_by_thesis(thesis_id):
                 "name": doc.name,
                 "file_path": (doc.file_path or '').replace('\\', '/').split('/')[-1]
             } if doc else None,
-            "evaluation_status": evaluation.status if evaluation else "PENDIENTE"
+            "evaluation_status": (
+                evaluation.status if evaluation
+                else ("EN_RESERVA" if (j.status or '').upper() == 'EN_RESERVA' else "PENDIENTE")
+            )
         })
     return jsonify(result), 200
 
@@ -267,6 +306,30 @@ def reassign_jury(jury_id):
         "jury_id": replacement.id,
         "teacher_id": teacher_id,
     }), 201
+
+
+@jury_bp.route('/<int:jury_id>/activate-accesitario', methods=['POST'])
+@role_required('SECRETARIA', 'ADMINISTRADOR')
+def activate_accesitario(jury_id):
+    """Da paso a un jurado accesitario en reserva cuando un titular no cumple.
+
+    Habilita al accesitario en el expediente, le asigna el cargo del titular
+    incumplido, crea su evaluación activa y le permite cargar/ver los archivos.
+    """
+    data = request.get_json(silent=True) or {}
+    accesitario_jury_id = data.get('accesitario_jury_id')
+    reason = data.get('reason')
+    try:
+        res = JuryActivationService.activate_accesitario(
+            titular_jury_id=jury_id,
+            accesitario_jury_id=accesitario_jury_id,
+            reason=reason,
+            actor_user=get_request_user(),
+            actor_role=get_request_role(),
+        )
+        return jsonify(res), 200
+    except JuryActivationError as exc:
+        return jsonify({"error": exc.message}), exc.status
 
 
 @jury_bp.route('/committee-suggestion', methods=['GET'])

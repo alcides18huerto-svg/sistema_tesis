@@ -165,7 +165,8 @@ class StageFlowService:
 
     @staticmethod
     def _juries_payload(thesis):
-        """Terna del expediente (una sola, reutilizada en las 3 etapas)."""
+        """Terna del expediente (titulares + accesitarios con estado de activación)."""
+        from backend.utils.access_control import is_active_jury
         rows = []
         for j in thesis.juries:
             teacher = j.teacher
@@ -173,7 +174,13 @@ class StageFlowService:
             rows.append({
                 "id": j.id,
                 "role": j.role,
+                "effective_role": j.effective_role,
                 "status": j.status,
+                "is_active": is_active_jury(j),
+                "replaces_jury_id": getattr(j, "replaces_jury_id", None),
+                "substituted_role": getattr(j, "substituted_role", None),
+                "activated_at": j.activated_at.strftime("%Y-%m-%d %H:%M") if getattr(j, "activated_at", None) else None,
+                "activation_reason": getattr(j, "activation_reason", None),
                 "teacher_id": j.teacher_id,
                 "name": (f"{user.first_name} {user.last_name}".strip() if user else "—"),
                 "category": teacher.category if teacher else None,

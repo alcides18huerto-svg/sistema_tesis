@@ -188,7 +188,13 @@ CREATE TABLE IF NOT EXISTS juries (
     teacher_id INTEGER NOT NULL REFERENCES teachers(id),
     role VARCHAR(50) NOT NULL,
     assigned_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    status VARCHAR(50) DEFAULT 'ASIGNADO'
+    status VARCHAR(50) DEFAULT 'ASIGNADO',
+    acceptance_date TIMESTAMP NULL,
+    acceptance_document_id INTEGER NULL REFERENCES documents(id) ON DELETE SET NULL,
+    replaces_jury_id INTEGER NULL REFERENCES juries(id) ON DELETE SET NULL,
+    substituted_role VARCHAR(50) NULL,
+    activated_at TIMESTAMP NULL,
+    activation_reason TEXT NULL
 );
 
 -- Evaluations

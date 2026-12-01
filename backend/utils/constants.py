@@ -75,16 +75,19 @@ PROGRAM_TYPES = (
     PROGRAM_TYPE_SEGUNDA_ESPECIALIDAD,
 )
 
-# Conteo normativo de jurados de Posgrado (3 titulares + 1 auxiliar + 1 auditor = 5)
+# Conteo normativo de jurados de Posgrado (3 principales/titulares + 2 accesitarios = 5)
 THESIS_TITULAR_JURIES_COUNT = 3
-THESIS_ACCESITARIOS_COUNT = 1  # No cuenta en la terna evaluadora; se activa por resolución
+THESIS_ACCESITARIOS_COUNT = 2  # En reserva hasta incumplimiento de un titular
 THESIS_TOTAL_JURIES_COUNT = 5
 THESIS_MIN_JURIES = 5
+
+# Estados de jurado que NO habilitan evaluación ni acceso a archivos
+INACTIVE_JURY_STATUSES = ('EN_RESERVA', 'INCUMPLIDO', 'SUSTITUIDO', 'RECHAZADO')
 
 # Roles legados mantenidos exclusivamente para compatibilidad transicional
 JURY_ROLE_ASESOR = 'ASESOR'
 JURY_ROLE_AUDITOR = 'AUDITOR'
-# Los complementos se eligen por categoría docente (1 auxiliar + 1 auditor).
+# Compatibilidad con categorías de docentes en propuestas
 CATEGORY_EXTRA_ROLE = {
     TEACHER_CATEGORY_AUXILIAR: JURY_ROLE_AUXILIAR,
     TEACHER_CATEGORY_AUDITOR: JURY_ROLE_AUDITOR,

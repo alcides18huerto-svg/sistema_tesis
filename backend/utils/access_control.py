@@ -7,6 +7,8 @@ from backend.models.jury import Jury
 from backend.models.document import Document
 from backend.utils.constants import (
     canonical_role_name,
+    INACTIVE_JURY_STATUSES,
+    JURY_ROLE_ACCESITARIO,
     ROLE_ADMIN,
     ROLE_SECRETARIA,
     ROLE_JURADO,
@@ -14,6 +16,23 @@ from backend.utils.constants import (
 )
 
 STAFF_ROLES = (ROLE_ADMIN, ROLE_SECRETARIA)
+
+
+def is_active_jury(jury: Jury | None) -> bool:
+    """True si el jurado tiene paso habilitado (no está en reserva, incumplido ni rechazado).
+
+    Un ACCESITARIO permanece en estado EN_RESERVA sin acceso a la tesis ni
+    archivos hasta que un titular incumpla y se le active formalmente.
+    """
+    if not jury:
+        return False
+    st = (getattr(jury, 'status', None) or '').strip().upper()
+    if st in INACTIVE_JURY_STATUSES:
+        return False
+    role = (getattr(jury, 'role', None) or '').strip().upper()
+    if role == JURY_ROLE_ACCESITARIO:
+        return getattr(jury, 'activated_at', None) is not None or getattr(jury, 'replaces_jury_id', None) is not None
+    return True
 
 
 def get_student_by_user(user_id) -> Student | None:
@@ -41,8 +60,8 @@ def can_access_thesis(user, role: str | None, thesis: Thesis | None) -> bool:
         teacher = get_teacher_by_user(user.id)
         if not teacher:
             return False
-        # Jurado formal de la terna
-        if any(j.teacher_id == teacher.id for j in thesis.juries):
+        # Solo jurados con paso habilitado (excluye accesitarios en reserva o sustituidos).
+        if any(j.teacher_id == teacher.id and is_active_jury(j) for j in thesis.juries):
             return True
         # Asesor designado: comparación estricta por ID.
         # Nunca por nombre: coincidencias de apellido ("Quispe", "Flores")
@@ -85,7 +104,7 @@ def can_access_evaluation(user, role: str | None, evaluation: Evaluation | None)
         return True
     if role == ROLE_JURADO:
         teacher = get_teacher_by_user(user.id)
-        return bool(teacher and jury.teacher_id == teacher.id)
+        return bool(teacher and jury.teacher_id == teacher.id and is_active_jury(jury))
     if role == ROLE_TESISTA:
         thesis = Thesis.query.get(jury.thesis_id)
         return can_access_thesis(user, role, thesis)
@@ -104,7 +123,7 @@ def can_modify_observation(user, role: str | None, observation) -> bool:
             return False
         jury = Jury.query.get(evaluation.jury_id)
         teacher = get_teacher_by_user(user.id)
-        return bool(jury and teacher and jury.teacher_id == teacher.id)
+        return bool(jury and teacher and jury.teacher_id == teacher.id and is_active_jury(jury))
     return False
 
 
@@ -116,7 +135,7 @@ def can_manage_jury(user, role: str | None, jury: Jury | None) -> bool:
         return True
     if role == ROLE_JURADO:
         teacher = get_teacher_by_user(user.id)
-        return bool(teacher and jury.teacher_id == teacher.id)
+        return bool(teacher and jury.teacher_id == teacher.id and is_active_jury(jury))
     return False
 
 

@@ -15,7 +15,8 @@ include '../includes/sidebar.php';
             <!-- Encabezado + herramientas -->
             <div class="page-hero">
                 <div class="min-w-0">
-                    <h1 class="page-title">Todos los expedientes</h1>
+                    <h1 class="page-title">Expedientes</h1>
+                    <p class="page-subtitle">Bandeja operativa de Secretaría: revisa requisitos, asigna jurados, da seguimiento y coordina la sustentación con tesista y jurado.</p>
                 </div>
                 <a href="flujo-etapas.php" class="btn btn-primary shrink-0">
                     <i data-lucide="git-branch" width="16" height="16"></i>

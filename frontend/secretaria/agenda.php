@@ -16,6 +16,7 @@ include '../includes/sidebar.php';
             <div class="page-hero">
                 <div class="min-w-0">
                     <h1 class="page-title">Agenda de Sustentaciones</h1>
+                    <p class="page-subtitle">Programación y cierre de sustentaciones. Aquí Secretaría coordina la fecha, registra el acta y cierra el proceso entre tesista y jurado.</p>
                 </div>
                 <button type="button" id="agendaProgramarBtn" class="btn btn-primary shrink-0">
                     <i data-lucide="calendar-plus" width="16" height="16"></i>

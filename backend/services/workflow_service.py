@@ -152,7 +152,8 @@ class WorkflowService:
 
     @staticmethod
     def _is_jury_member(thesis, user):
-        return any(j.teacher and j.teacher.user_id == user.id for j in thesis.juries)
+        from backend.utils.access_control import is_active_jury
+        return any(j.teacher and j.teacher.user_id == user.id and is_active_jury(j) for j in thesis.juries)
 
     # ── Completar un paso ───────────────────────────────────────────────────
     @staticmethod

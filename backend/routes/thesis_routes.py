@@ -20,6 +20,7 @@ from backend.services.audit_service import AuditService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
 from backend.utils.constants import (
     canonical_role_name,
+    INACTIVE_JURY_STATUSES,
     ROLE_ADMIN,
     ROLE_JURADO,
     CATEGORY_EXTRA_ROLE,
@@ -38,6 +39,7 @@ from backend.utils.access_control import (
     can_access_thesis,
     can_access_thesis_id,
     get_student_by_user,
+    is_active_jury,
     user_is_staff,
 )
 from backend.extensions import db
@@ -99,6 +101,8 @@ def _thesis_traffic_light(thesis):
         return None
     current_stage = getattr(thesis, 'current_stage', 'PROYECTO') or 'PROYECTO'
     for jury in thesis.juries:
+        if not is_active_jury(jury):
+            continue
         stage_eval = next(
             (e for e in jury.evaluations if getattr(e, 'eval_stage', 'PROYECTO') == current_stage),
             None
@@ -119,7 +123,16 @@ def _thesis_traffic_light(thesis):
 @thesis_bp.route('/academic-config', methods=['GET'])
 def get_academic_config():
     """Catálogo oficial de líneas académicas de Posgrado UNHEVAL (M2.1 y M2.2)."""
-    return jsonify(academic_config.get_full_catalog()), 200
+    catalog = academic_config.get_full_catalog()
+    accesitarios_enabled = str(
+        SystemSetting.get('accesitarios_enabled', '1') or '1'
+    ).strip().lower() in ('1', 'true', 'yes', 'on')
+    catalog['jury_settings'] = {
+        'titulares_count': 3,
+        'accesitarios_enabled': accesitarios_enabled,
+        'accesitarios_max': 2 if accesitarios_enabled else 1,
+    }
+    return jsonify(catalog), 200
 
 @thesis_bp.route('/', methods=['GET'])
 @token_required
@@ -136,12 +149,15 @@ def list_theses():
         if not teacher:
             return jsonify([]), 200
 
-        # Solo expedientes donde el usuario participa como jurado formal o asesor
-        # designado; ambos por ID, nunca por nombre.
-        from sqlalchemy import or_
+        # Solo expedientes donde el usuario participa como jurado activo (no EN_RESERVA)
+        # o asesor designado; ambos por ID, nunca por nombre.
+        from sqlalchemy import or_, and_
         query = query.outerjoin(Jury, Jury.thesis_id == Thesis.id).filter(
             or_(
-                Jury.teacher_id == teacher.id,
+                and_(
+                    Jury.teacher_id == teacher.id,
+                    ~Jury.status.in_(INACTIVE_JURY_STATUSES),
+                ),
                 Thesis.advisor_teacher_id == teacher.id,
             )
         ).distinct()
@@ -191,8 +207,8 @@ def list_theses():
         my_jury_status = None
         if role == ROLE_JURADO and teacher:
             for j in t.juries:
-                if j.teacher_id == teacher.id:
-                    my_role = j.role
+                if j.teacher_id == teacher.id and is_active_jury(j):
+                    my_role = j.effective_role
                     my_jury_id = j.id
                     my_jury_status = j.status
                     # Buscar la evaluaci??n de la etapa actual
@@ -264,27 +280,55 @@ def get_thesis(thesis_id):
 
     juries_data = []
     stage_filter = request.args.get('stage', '').strip().upper() or None
+    active_stage = stage_filter if stage_filter in ('PROYECTO', 'BORRADOR', 'SUSTENTACION') else (getattr(t, 'current_stage', None) or 'PROYECTO')
+    now = datetime.utcnow()
+    has_reserve_accesitario = any(
+        (j.role or '').upper() == 'ACCESITARIO' and (j.status or '').upper() == 'EN_RESERVA'
+        for j in t.juries
+    )
     for j in t.juries:
         teacher_name = "N/A"
         teacher = getattr(j, 'teacher', None) or Teacher.query.get(j.teacher_id)
         if teacher and teacher.user:
             teacher_name = f"{teacher.user.first_name} {teacher.user.last_name}"
-        # Si se filtra por etapa, buscar la evaluación de esa etapa
-        if stage_filter and stage_filter in ('PROYECTO', 'BORRADOR', 'SUSTENTACION'):
-            from backend.models.evaluation import Evaluation as EvalModel
-            stage_eval = EvalModel.query.filter_by(jury_id=j.id, eval_stage=stage_filter).first()
-            eval_status = stage_eval.status if stage_eval else "PENDIENTE"
-        else:
-            eval_status = j.evaluations[0].status if j.evaluations else "PENDIENTE"
+        from backend.models.evaluation import Evaluation as EvalModel
+        stage_eval = EvalModel.query.filter_by(jury_id=j.id, eval_stage=active_stage).first()
+        if not stage_eval and not stage_filter and j.evaluations:
+            stage_eval = j.evaluations[0]
+        eval_status = (
+            stage_eval.status if stage_eval
+            else ("EN_RESERVA" if (j.status or '').upper() == 'EN_RESERVA' else "PENDIENTE")
+        )
         category = TeacherService.category_of(teacher) if teacher else 'AUXILIAR'
+        active = is_active_jury(j)
+        eff_role = j.effective_role
+        is_overdue = bool(
+            active and stage_eval and stage_eval.due_date
+            and stage_eval.status in ('PENDIENTE', 'EN_CURSO')
+            and now > stage_eval.due_date
+        )
+        can_activate = bool(
+            has_reserve_accesitario
+            and eff_role in ('PRESIDENTE', 'SECRETARIO', 'VOCAL')
+            and (active or (j.status or '').upper() == 'RECHAZADO')
+            and not (stage_eval and stage_eval.status in ('APROBADO', 'RECHAZADO'))
+        )
         juries_data.append({
             "jury_id": j.id,
             "teacher_id": j.teacher_id,
             "role": j.role,
+            "effective_role": eff_role,
             "teacher_name": teacher_name,
             "category": category,
             "category_label": category_label(category),
             "status": j.status,
+            "is_active": active,
+            "is_overdue": is_overdue,
+            "can_activate_accesitario": can_activate,
+            "replaces_jury_id": getattr(j, 'replaces_jury_id', None),
+            "substituted_role": getattr(j, 'substituted_role', None),
+            "activated_at": j.activated_at.strftime("%Y-%m-%d %H:%M") if getattr(j, 'activated_at', None) else None,
+            "activation_reason": getattr(j, 'activation_reason', None),
             "acceptance_date": j.acceptance_date.strftime("%Y-%m-%d %H:%M") if getattr(j, 'acceptance_date', None) else None,
             "acceptance_document_id": getattr(j, 'acceptance_document_id', None),
             "evaluation_status": eval_status
@@ -325,7 +369,7 @@ def get_thesis(thesis_id):
         teacher = get_teacher_for(user.id)
         if teacher:
             for jd in juries_data:
-                if jd.get('teacher_id') == teacher.id:
+                if jd.get('teacher_id') == teacher.id and jd.get('is_active'):
                     my_jury_data = jd
                     break
 
@@ -381,13 +425,15 @@ def assign_jury(thesis_id):
     juries_list = data.get('juries')
 
     if not juries_list:
-        # Compatibilidad con el formato plano (3 titulares + auxiliar + auditor)
+        # Compatibilidad con el formato plano (3 titulares + 2 accesitarios)
         p = data.get('president_id')
         s = data.get('secretary_id')
         v = data.get('vocal_id')
         aux = data.get('auxiliar_id')
         aud = data.get('auditor_id')
         acc = data.get('accesitario_id')
+        acc1 = data.get('accesitario1_id')
+        acc2 = data.get('accesitario2_id')
         juries_list = []
         if p:
             juries_list.append({"teacher_id": int(p), "role": "PRESIDENTE"})
@@ -399,23 +445,31 @@ def assign_jury(thesis_id):
             juries_list.append({"teacher_id": int(aux), "role": "AUXILIAR"})
         if aud:
             juries_list.append({"teacher_id": int(aud), "role": "AUDITOR"})
-        if acc:
-            juries_list.append({"teacher_id": int(acc), "role": "ACCESITARIO"})
+        for acc_id in (acc, acc1, acc2):
+            if acc_id:
+                juries_list.append({"teacher_id": int(acc_id), "role": "ACCESITARIO"})
 
     if not juries_list or len(juries_list) == 0:
         return jsonify({"error": "Debe asignar al menos un miembro del jurado"}), 400
 
     # ── Reglas de conformación de jurado en Posgrado (SGC UNHEVAL M2.1 y M2.2) ──
-    # 3 titulares obligatorios (PRESIDENTE, SECRETARIO, VOCAL) + 1 AUXILIAR + 1 AUDITOR.
-    # ACCESITARIO se conserva sólo como figura legal de sustitución por resolución.
+    # 3 titulares obligatorios (PRESIDENTE, SECRETARIO, VOCAL) + hasta 2 ACCESITARIO en reserva.
     REQUIRED_ROLES = {"PRESIDENTE", "SECRETARIO", "VOCAL"}
     ALLOWED_POSGRADO_ROLES = {
         "PRESIDENTE", "SECRETARIO", "VOCAL", "AUXILIAR",
-        "AUDITOR", "ACCESITARIO", "ASESOR", "JURADO",  # JURADO: compatibilidad legada
+        "AUDITOR", "ACCESITARIO", "ACCESITARIO_1", "ACCESITARIO_2",
+        "ASESOR", "JURADO",  # compatibilidad legada
     }
     MAX_JURIES = THESIS_MIN_JURIES
 
-    assigned_roles = [(item.get('role') or 'JURADO').upper() for item in juries_list]
+    assigned_roles = []
+    for item in juries_list:
+        raw_role = (item.get('role') or 'JURADO').strip().upper()
+        if raw_role in ('ACCESITARIO_1', 'ACCESITARIO_2'):
+            raw_role = 'ACCESITARIO'
+            item['role'] = 'ACCESITARIO'
+        assigned_roles.append(raw_role)
+
     missing = REQUIRED_ROLES - set(assigned_roles)
     if missing:
         return jsonify({
@@ -426,22 +480,20 @@ def assign_jury(thesis_id):
             )
         }), 400
 
-    # ACCESITARIO no cuenta en la terna evaluadora de 5.
+    # ACCESITARIO queda en reserva hasta reemplazo; no suma en base_count de titulares.
     accesitario_count = assigned_roles.count('ACCESITARIO')
     base_count = len(assigned_roles) - accesitario_count
 
-    # Restricción de accesitarios: habilitado desde Administrador.
-    # Deshabilitado -> 1 accesitario; habilitado -> máximo 2 accesitarios.
+    # Restricción de accesitarios: por defecto 2 en Posgrado ('1'); Admin puede limitarlo a 1 ('0').
     accesitarios_enabled = str(
-        SystemSetting.get('accesitarios_enabled', '0') or '0'
+        SystemSetting.get('accesitarios_enabled', '1') or '1'
     ).strip().lower() in ('1', 'true', 'yes', 'on')
     max_accesitarios = 2 if accesitarios_enabled else 1
 
     if base_count > MAX_JURIES:
         return jsonify({
             "error": (
-                f"El jurado de Posgrado admite como máximo {MAX_JURIES} especialistas "
-                "(3 titulares + 1 auxiliar + 1 auditor)"
+                f"El jurado de Posgrado admite como máximo {MAX_JURIES} integrantes titulares/complementarios"
             )
         }), 400
 
@@ -449,7 +501,7 @@ def assign_jury(thesis_id):
         return jsonify({
             "error": (
                 f"El jurado admite como máximo {max_accesitarios} accesitario(s). "
-                "Habilite la restricción de dos accesitarios desde Administrador."
+                "Habilite dos accesitarios desde Administrador."
                 if not accesitarios_enabled else
                 f"El jurado admite como máximo {max_accesitarios} accesitarios."
             )

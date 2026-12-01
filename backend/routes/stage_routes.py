@@ -229,10 +229,14 @@ def jurado_mis_tesis():
     teacher = get_teacher_by_user(get_request_user().id)
     if not teacher:
         return jsonify([]), 200
-    from sqlalchemy import or_
+    from sqlalchemy import or_, and_
     from backend.models.jury import Jury
+    from backend.utils.constants import INACTIVE_JURY_STATUSES
     theses = (Thesis.query.outerjoin(Jury, Jury.thesis_id == Thesis.id)
-              .filter(or_(Jury.teacher_id == teacher.id, Thesis.advisor_teacher_id == teacher.id))
+              .filter(or_(
+                  and_(Jury.teacher_id == teacher.id, ~Jury.status.in_(INACTIVE_JURY_STATUSES)),
+                  Thesis.advisor_teacher_id == teacher.id,
+              ))
               .distinct().order_by(Thesis.submission_date.desc()).all())
     rows = []
     for t in theses:

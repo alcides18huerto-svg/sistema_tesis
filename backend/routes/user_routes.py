@@ -370,7 +370,7 @@ def delete_user_permanent(user_id):
 @user_bp.route('/settings/accesitarios', methods=['GET'])
 @role_required('ADMINISTRADOR')
 def get_accesitarios_setting():
-    enabled = str(SystemSetting.get('accesitarios_enabled', '0') or '0').strip().lower() in ('1', 'true', 'yes', 'on')
+    enabled = str(SystemSetting.get('accesitarios_enabled', '1') or '1').strip().lower() in ('1', 'true', 'yes', 'on')
     return jsonify({
         "accesitarios_enabled": enabled,
         "accesitarios_max": 2 if enabled else 1,

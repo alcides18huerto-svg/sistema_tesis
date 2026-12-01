@@ -20,6 +20,7 @@ include '../includes/sidebar.php';
                     </div>
                     <div class="min-w-0">
                         <h1 class="page-title" id="verExpTitle">Cargando expediente…</h1>
+                        <p class="page-subtitle">Detalle del expediente: verifica requisitos, revisa jurado asignado y da seguimiento al flujo con tesista y jurado.</p>
                     </div>
                 </div>
                 <a href="expedientes.php" class="btn btn-outline shrink-0">
@@ -89,7 +90,7 @@ include '../includes/sidebar.php';
     </main>
 </div>
 
-<!-- Modal: revisión formal / jurado / sustentación (Secretaría) -->
+<!-- Modal: revisión formal (Secretaría) -->
 <div id="secActionModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="secActionTitle">
     <div class="absolute inset-0" onclick="closeSecActionModal()" aria-hidden="true"></div>
     <div class="relative w-full max-w-lg max-h-[90vh] flex flex-col bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">

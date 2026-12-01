@@ -15,7 +15,8 @@ include '../includes/sidebar.php';
             <!-- Encabezado -->
             <div class="page-hero">
                 <div class="min-w-0">
-                    <h1 class="page-title">Flujo de revisiones</h1>
+                    <h1 class="page-title">Panel de Secretaría</h1>
+                    <p class="page-subtitle">Mesa de partes: recibe expedientes del tesista, verifica requisitos, asigna jurados y da seguimiento hasta la sustentación.</p>
                 </div>
                 <span class="badge badge-primary shrink-0">
                     <span class="status-dot"></span> Mesa de partes activa
@@ -136,6 +137,14 @@ include '../includes/sidebar.php';
                             <span class="row gap-2">
                                 <i data-lucide="git-branch" width="16" height="16"></i>
                                 <span>Control de etapas</span>
+                            </span>
+                            <i data-lucide="chevron-right" width="16" height="16"></i>
+                        </a>
+
+                        <a href="agenda.php" class="btn btn-outline btn-block" style="justify-content:space-between">
+                            <span class="row gap-2">
+                                <i data-lucide="calendar-range" width="16" height="16"></i>
+                                <span>Agenda de sustentaciones</span>
                             </span>
                             <i data-lucide="chevron-right" width="16" height="16"></i>
                         </a>

@@ -5,7 +5,7 @@ from backend.services.evaluation_service import EvaluationService
 from backend.services.audit_service import AuditService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
 from backend.utils.constants import ROLE_JURADO
-from backend.utils.access_control import can_access_evaluation, can_access_thesis_id
+from backend.utils.access_control import can_access_evaluation, can_access_thesis_id, is_active_jury
 from backend.models.jury import Jury
 from backend.models.teacher import Teacher
 from backend.models.thesis import Thesis
@@ -191,9 +191,14 @@ def get_my_evaluation(thesis_id):
     teacher = Teacher.query.filter_by(user_id=int(get_jwt_identity())).first()
     if not teacher:
         return jsonify({"error": "El usuario autenticado no tiene perfil de jurado."}), 403
-    juries = Jury.query.filter_by(thesis_id=thesis_id, teacher_id=teacher.id).all()
-    if not juries:
+    all_juries = Jury.query.filter_by(thesis_id=thesis_id, teacher_id=teacher.id).all()
+    if not all_juries:
         return jsonify({"error": "No está asignado como jurado de este expediente."}), 403
+    juries = [j for j in all_juries if is_active_jury(j)]
+    if not juries:
+        return jsonify({
+            "error": "Aún no se le ha dado paso como evaluador activo en este expediente (jurado en reserva o sustituido)."
+        }), 403
 
     stage = _valid_stage(request.args.get('stage'))
     jury_ids = [j.id for j in juries]
@@ -214,11 +219,15 @@ def get_my_evaluation(thesis_id):
     if not evaluation:
         return jsonify({"error": "No existe una evaluación asignada para este expediente."}), 404
 
+    active_jury = next((j for j in juries if j.id == evaluation.jury_id), juries[0])
+
     return jsonify({
         "id": evaluation.id,
         "jury_id": evaluation.jury_id,
         "eval_stage": evaluation.eval_stage,
-        "role": juries[0].role,
+        "role": active_jury.effective_role,
+        "original_role": active_jury.role,
+        "is_accesitario_activado": (active_jury.role or '').upper() == 'ACCESITARIO',
         "status": evaluation.status,
         "start_date": evaluation.start_date.strftime("%Y-%m-%d %H:%M") if evaluation.start_date else None,
         "due_date": evaluation.due_date.strftime("%Y-%m-%d %H:%M") if evaluation.due_date else None,

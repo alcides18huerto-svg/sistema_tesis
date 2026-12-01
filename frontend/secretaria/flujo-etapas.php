@@ -18,6 +18,7 @@ include '../includes/sidebar.php';
             <div class="page-hero">
                 <div class="min-w-0">
                     <h1 class="page-title">Control de etapas</h1>
+                    <p class="page-subtitle">Vista global del avance por etapas. Secretaría da seguimiento al flujo entre tesista y jurado; el detalle operativo se gestiona en cada expediente.</p>
                 </div>
                 <a href="expedientes.php" class="btn btn-outline shrink-0">
                     <i data-lucide="folder" class="w-4 h-4"></i>

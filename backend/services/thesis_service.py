@@ -6,7 +6,7 @@ from backend.models.teacher import Teacher
 from backend.services.business_days_service import BusinessDaysService
 from backend.services.notification_service import NotificationService
 from backend.services.thesis_state_machine import ThesisStateError, ThesisStateMachine
-from backend.utils.constants import THESIS_STATUS_EN_REVISION
+from backend.utils.constants import JURY_ROLE_ACCESITARIO, THESIS_STATUS_EN_REVISION
 from backend.extensions import db
 
 class ThesisService:
@@ -53,40 +53,48 @@ class ThesisService:
         for item in juries_list:
             if isinstance(item, dict):
                 teacher_id = item.get('teacher_id')
-                role_name = item.get('role', 'JURADO')
+                role_name = (item.get('role') or 'JURADO').strip().upper()
             else:
-                teacher_id, role_name = item[0], item[1]
+                teacher_id, role_name = item[0], (item[1] or 'JURADO').strip().upper()
 
             if not teacher_id:
                 continue
+
+            if role_name in ('ACCESITARIO_1', 'ACCESITARIO_2'):
+                role_name = JURY_ROLE_ACCESITARIO
+
+            is_accesitario = (role_name == JURY_ROLE_ACCESITARIO)
 
             jury = Jury(
                 thesis_id=thesis.id,
                 teacher_id=int(teacher_id),
                 role=role_name or "JURADO",
-                status="ASIGNADO"
+                # Accesitarios quedan EN_RESERVA: no ven archivos ni evalúan hasta ser activados.
+                status="EN_RESERVA" if is_accesitario else "ASIGNADO"
             )
             db.session.add(jury)
             db.session.flush()
 
-            # Crear evaluación asociada para la etapa PROYECTO (15 días hábiles)
-            eval_entry = Evaluation(
-                jury_id=jury.id,
-                eval_stage="PROYECTO",
-                status="PENDIENTE",
-                start_date=assigned_at,
-                due_date=due_datetime
-            )
-            db.session.add(eval_entry)
-            created_juries.append(jury)
-
-            # Notificar al docente
-            teacher = Teacher.query.get(teacher_id)
-            if teacher and teacher.user_id:
-                NotificationService.send(
-                    teacher.user_id,
-                    f"Ha sido designado como {role_name} para evaluar la tesis '{thesis.title}'. Plazo: 15 días hábiles."
+            if not is_accesitario:
+                # Crear evaluación asociada para la etapa PROYECTO (15 días hábiles) solo a titulares activos
+                eval_entry = Evaluation(
+                    jury_id=jury.id,
+                    eval_stage="PROYECTO",
+                    status="PENDIENTE",
+                    start_date=assigned_at,
+                    due_date=due_datetime
                 )
+                db.session.add(eval_entry)
+
+                # Notificar al docente titular
+                teacher = Teacher.query.get(teacher_id)
+                if teacher and teacher.user_id:
+                    NotificationService.send(
+                        teacher.user_id,
+                        f"Ha sido designado como {role_name} para evaluar la tesis '{thesis.title}'. Plazo: 15 días hábiles."
+                    )
+
+            created_juries.append(jury)
 
         ThesisStateMachine.transition(thesis, THESIS_STATUS_EN_REVISION)
         db.session.commit()

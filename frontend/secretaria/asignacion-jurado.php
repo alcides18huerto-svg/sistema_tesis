@@ -20,6 +20,7 @@ include '../includes/sidebar.php';
                     </div>
                     <div class="min-w-0">
                         <h1 class="page-title">Asignar jurados a expediente</h1>
+                        <p class="page-subtitle">Conforma la terna evaluadora del expediente. Esta asignación conecta a Secretaría con el jurado y habilita la evaluación del tesista.</p>
                     </div>
                 </div>
             </div>

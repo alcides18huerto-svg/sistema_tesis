@@ -6,6 +6,7 @@ from backend.models.thesis import Thesis
 from backend.services.notification_service import NotificationService
 from backend.services.business_days_service import BusinessDaysService
 from backend.services.thesis_state_machine import ThesisStateMachine
+from backend.utils.access_control import is_active_jury
 from backend.utils.constants import (
     STAGE_DEADLINE_DAYS,
     THESIS_STATUS_APROBADO,
@@ -37,8 +38,10 @@ class EvaluationService:
         return q.first()
 
     @staticmethod
-    def get_by_thesis(thesis_id: int, stage: str = None):
+    def get_by_thesis(thesis_id: int, stage: str = None, active_only: bool = True):
         juries = Jury.query.filter_by(thesis_id=thesis_id).all()
+        if active_only:
+            juries = [j for j in juries if is_active_jury(j)]
         jury_ids = [j.id for j in juries]
         if not jury_ids:
             return []
@@ -229,12 +232,13 @@ class EvaluationService:
 
     @staticmethod
     def _create_stage_evaluations(thesis, stage: str):
-        """Crea evaluaciones para todos los jurados de la tesis en una nueva etapa."""
+        """Crea evaluaciones únicamente para los jurados activos (titulares/activados) en una nueva etapa."""
         days = STAGE_DEADLINE_DAYS.get(stage, 15)
         due_date = BusinessDaysService.calculate_due_date(date.today(), days)
         due_datetime = datetime.combine(due_date, datetime.max.time())
 
-        for jury in thesis.juries:
+        active_juries = [j for j in thesis.juries if is_active_jury(j)]
+        for jury in active_juries:
             existing = Evaluation.query.filter_by(jury_id=jury.id, eval_stage=stage).first()
             if existing:
                 continue
@@ -247,8 +251,8 @@ class EvaluationService:
             )
             db.session.add(eval_entry)
 
-        # Notificar a los jurados
-        for jury in thesis.juries:
+        # Notificar solo a los jurados activos (los accesitarios en reserva no participan aún)
+        for jury in active_juries:
             from backend.models.teacher import Teacher
             teacher = Teacher.query.get(jury.teacher_id)
             if teacher and teacher.user_id:
@@ -262,10 +266,11 @@ class EvaluationService:
     @staticmethod
     def get_overdue_evaluations():
         now = datetime.utcnow()
-        return Evaluation.query.filter(
+        candidates = Evaluation.query.filter(
             Evaluation.due_date < now,
             Evaluation.status.in_(["PENDIENTE", "EN_CURSO"])
         ).all()
+        return [e for e in candidates if e.jury and is_active_jury(e.jury)]
 
     @staticmethod
     def get_status_summary(thesis_id: int, stage: str = None):
