@@ -2,7 +2,7 @@
 $page_title = "Flujo de Etapas"; $module_name = "Portal Tesista";
 include '../includes/header.php'; include '../includes/sidebar.php';
 ?>
-<div class="lg:pl-64 flex h-screen flex-col pt-16 overflow-hidden">
+<div class="tesista-shell lg:pl-64 flex h-screen flex-col pt-16 overflow-hidden">
 <?php include '../includes/navbar.php'; ?>
 <main class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8">
 <div class="max-w-7xl mx-auto space-y-6 animate-fade-in"><div id="stageFlowRoot"></div></div>

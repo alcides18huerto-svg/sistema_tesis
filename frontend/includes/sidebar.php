@@ -80,9 +80,10 @@ function nav_url($file) {
      Barra inferior — solo móvil. En escritorio el sidebar la sustituye.
      `lg:hidden` es esencial: sin él tapa los botones de las tablas.
      ============================================================ -->
-<nav class="lg:hidden fixed bottom-0 inset-x-0 z-50 h-16
-            bg-white border-t border-slate-200
-            flex items-center justify-start gap-1 overflow-x-auto px-2 shadow-[0_-2px_10px_rgba(15,23,42,0.06)]">
+<nav class="bottom-nav-unheval <?php echo $role === 'TESISTA' ? 'tesista-bottom-nav' : ''; ?> lg:hidden fixed bottom-0 inset-x-0 z-50 h-16
+             bg-white border-t border-slate-200
+            items-center gap-1 overflow-x-auto px-2 shadow-[0_-2px_10px_rgba(15,23,42,0.06)]"
+     style="--nav-count: <?php echo count($items); ?>">
     <?php foreach ($items as [$file, $icon, $label]):
         $_parts = explode('?', $file, 2);
         $_file_key = basename($_parts[0]) . (isset($_parts[1]) ? '?' . $_parts[1] : '');
@@ -104,7 +105,7 @@ function nav_url($file) {
 <!-- ============================================================
      Sidebar — fijo. Nunca se desplaza: el scroll vive en <main>.
      ============================================================ -->
-<aside class="sidebar-unheval hidden lg:flex fixed inset-y-0 left-0 z-50 w-64 flex-col text-white border-r border-[#166534]">
+<aside class="sidebar-unheval <?php echo $role === 'TESISTA' ? 'tesista-sidebar' : ''; ?> hidden lg:flex fixed inset-y-0 left-0 z-50 w-64 flex-col text-white border-r border-[#166534]">
 
     <!-- Marca -->
     <div class="h-16 shrink-0 flex items-center gap-3 px-5 border-b border-[#166534] bg-[#14532d]">

@@ -10,12 +10,12 @@
 (function (window) {
     'use strict';
 
-    const MAX_BYTES = 20 * 1024 * 1024; // 20 MB (igual que MAX_CONTENT_LENGTH del backend)
+    const MAX_BYTES = 150 * 1024 * 1024; // 150 MB (igual que MAX_CONTENT_LENGTH del backend)
 
     const PDF = {
         extensions: ['.pdf'],
         mimes: ['application/pdf'],
-        hint: 'Solo PDF · Máx. 20 MB',
+        hint: 'Solo PDF · Máx. 150 MB',
     };
     const OFIMATICA = {
         extensions: ['.pdf', '.doc', '.docx'],
@@ -24,13 +24,14 @@
             'application/msword',
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         ],
-        hint: 'PDF, DOC o DOCX · Máx. 20 MB',
+        hint: 'PDF, DOC o DOCX · Máx. 150 MB',
     };
 
     // `when: 'observado'` = se exige solo tras una observación del jurado.
     // `optional: true` = se puede subir pero NO bloquea el avance de etapa.
     const STAGES = {
         PROYECTO: [
+            { type: 'FUT', label: 'FUT completado y firmado', ...OFIMATICA, hint: 'Descargue el Word editable, complételo y adjúntelo' },
             { type: 'PROYECTO', label: 'Proyecto de Tesis (PDF o Word)', ...OFIMATICA, hint: 'Planteamiento, marco teórico, hipótesis, metodología, cronograma y presupuesto' },
             { type: 'CARTA_APROBACION', label: 'Carta de aceptación del asesor', ...OFIMATICA },
             { type: 'REPORTE_SIMILITUD', label: 'Reporte de similitud', ...PDF },
@@ -78,7 +79,7 @@
         if (!cfg) return { ok: true, warning: 'Tipo no configurado; se valida en el servidor.' };
 
         if (file.size > MAX_BYTES) {
-            return { ok: false, error: 'El archivo supera el tamaño máximo de 20 MB.' };
+            return { ok: false, error: 'El archivo supera el tamaño máximo de 150 MB.' };
         }
         const name = (file.name || '').toLowerCase();
         const ext = name.lastIndexOf('.') !== -1 ? name.slice(name.lastIndexOf('.')) : '';
@@ -222,8 +223,101 @@
         </tr>`;
     }
 
+    /** Resumen de solo lectura con los datos declarados en el FUT. */
+    function futSummaryHtml(thesis, options) {
+        const inline = !!(options && options.inline);
+        const fut = thesis && thesis.fut;
+        if (!fut) return '';
+
+        const typeLabels = {
+            DOCENTE: 'Docente',
+            ADMINISTRATIVO: 'Administrativo',
+            ALUMNO: 'Alumno',
+            EX_ALUMNO: 'Ex alumno',
+            OTROS: 'Otros',
+        };
+        const applicantType = typeLabels[fut.applicant_type] || fut.applicant_type || '';
+        const applicantDetail = fut.applicant_type === 'OTROS' && fut.applicant_type_other
+            ? `${applicantType} (${fut.applicant_type_other})`
+            : applicantType;
+
+        const rows = [
+            ['Solicita', fut.request],
+            ['Autoridad a quien se dirige', fut.authority],
+            ['Tipo de usuario', applicantDetail],
+            ['DNI', fut.dni],
+            ['Teléfono / celular', fut.phone],
+            ['Domicilio', fut.address],
+            ['Correo electrónico', fut.email],
+            ['Fundamento del pedido', fut.grounds],
+            ['Lugar y fecha', fut.place_date],
+            ['Firma del usuario', fut.signature_name],
+        ].filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== '');
+
+        if (!rows.length) return '';
+
+        const wrapper = inline
+            ? 'mt-3 rounded-lg border border-[#bbf7d0] bg-[#f0fdf4]/70 p-3'
+            : 'mb-5 rounded-xl border border-slate-200 bg-slate-50 p-4';
+        return `<div class="${wrapper}">
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p class="text-[11px] font-bold uppercase tracking-wide text-[#14532d]">Formulario Único de Trámite (FUT)</p>
+                ${fut.declaration ? '<span class="badge badge-success">Declaración jurada aceptada</span>' : ''}
+            </div>
+            <dl class="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+                ${rows.map(([label, value]) => `
+                    <div class="min-w-0 ${label === 'Fundamento del pedido' ? 'sm:col-span-2' : ''}">
+                        <dt class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">${esc(label)}</dt>
+                        <dd class="text-xs text-slate-700 break-words">${esc(value)}</dd>
+                    </div>`).join('')}
+            </dl>
+        </div>`;
+    }
+
+    /** Resumen mínimo de la solicitud cuando aún no hay datos FUT guardados. */
+    function requestBasicsHtml(thesis) {
+        if (!thesis) return '';
+        const members = Array.isArray(thesis.members) ? thesis.members : [];
+        const names = members
+            .map(m => m.name || m.student_code || '')
+            .filter(Boolean)
+            .join(' · ');
+        const rows = [
+            ['Título', thesis.title],
+            ['Modalidad', thesis.modality === 'GRUPAL' ? 'Grupal (2 tesistas)' : 'Individual'],
+            ['Tesista(s)', names],
+            ['N.º de expediente', thesis.expediente_code || thesis.cut_code],
+        ].filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== '');
+
+        if (!rows.length) return '';
+        return `<div class="mb-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <p class="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-700">Datos de la solicitud</p>
+            <dl class="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+                ${rows.map(([label, value]) => `
+                    <div class="min-w-0 ${label === 'Título' ? 'sm:col-span-2' : ''}">
+                        <dt class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">${esc(label)}</dt>
+                        <dd class="text-xs text-slate-700 break-words">${esc(value)}</dd>
+                    </div>`).join('')}
+            </dl>
+        </div>`;
+    }
+
     function requestDetailsHtml(thesis, session, canEdit) {
         if (!thesis) return '';
+        return `<div class="mb-5 rounded-xl border border-green-200 bg-green-50 p-4">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div class="min-w-0">
+                    <p class="text-sm font-bold text-green-900">Formulario Único de Trámite (FUT)</p>
+                    <p class="mt-1 text-xs text-green-800">Descargue el Word editable, complete todos los datos, firme el documento y adjúntelo en “FUT completado y firmado”.</p>
+                </div>
+                <a href="../assets/templates/FUT_UNHEVAL_EDITABLE.docx" download="FUT_UNHEVAL_EDITABLE.docx"
+                   class="btn btn-primary shrink-0">
+                    <i data-lucide="download" class="h-4 w-4"></i>
+                    <span>Descargar FUT en Word</span>
+                </a>
+            </div>
+        </div>${requestBasicsHtml(thesis)}`;
+        const fut = thesis.fut || {};
         const members = Array.isArray(thesis.members) ? thesis.members : [];
         const studentCode = String(session && session.student_code || '').toUpperCase();
         const student = members.find(member =>
@@ -232,61 +326,136 @@
         const coauthor = members.find(member => member !== student) || {};
         const modality = String(thesis.modality || (members.length > 1 ? 'GRUPAL' : 'INDIVIDUAL')).toUpperCase();
         const isGroup = modality === 'GRUPAL';
-
-        return `<div class="stack mb-5" aria-label="Datos de la solicitud">
-            <div class="field">
-                <label for="stageReqTitle" class="label">Título propuesto de la tesis *</label>
-                <input type="text" id="stageReqTitle" class="input" value="${esc(thesis.title || '')}"
-                       maxlength="255" required ${canEdit ? '' : 'readonly'}>
+        const defaultAuthority = 'Dirección de la Escuela de Posgrado – Facultad de Psicología';
+        const placeDate = fut.place_date || new Intl.DateTimeFormat('es-PE', {
+            day: 'numeric', month: 'long', year: 'numeric'
+        }).format(new Date());
+        const locked = canEdit ? '' : 'readonly';
+        const disabled = canEdit ? '' : 'disabled';
+        return `<div class="mb-5 overflow-hidden rounded-xl border border-slate-200" aria-label="Formulario Único de Trámite">
+            <div class="border-b-2 border-[#14532d] bg-slate-50 p-4">
+                <p class="text-sm font-bold uppercase tracking-wide text-[#14532d]">Universidad Nacional Hermilio Valdizán</p>
+                <p class="text-xs font-semibold text-slate-600">Formulario Único de Trámite Virtual (FUT)</p>
             </div>
-            <div class="form-grid">
+            <div class="stack p-4 sm:p-5">
                 <div class="field">
-                    <label for="stageReqStudentCode" class="label">Código universitario *</label>
-                    <input type="text" id="stageReqStudentCode" class="input bg-slate-100 text-slate-500"
-                           value="${esc(student.student_code || studentCode)}" readonly>
+                    <label for="stageReqRequest" class="label">Solicito *</label>
+                    <input type="text" id="stageReqRequest" class="input" required ${locked}
+                           value="${esc(fut.request || 'Inscripción y aprobación del proyecto de tesis')}">
                 </div>
                 <div class="field">
-                    <label for="stageReqSchool" class="label">Escuela profesional</label>
-                    <input type="text" id="stageReqSchool" class="input bg-slate-100 text-slate-500"
-                           value="${esc(student.school || '')}" readonly>
+                    <label for="stageReqAuthority" class="label">Autoridad a quien se dirige *</label>
+                    <input type="text" id="stageReqAuthority" class="input" required ${locked}
+                           value="${esc(fut.authority || defaultAuthority)}"
+                           placeholder="Escriba la autoridad a quien dirige la solicitud">
                 </div>
-            </div>
-            <div class="field">
-                <span class="label">Modalidad de presentación *</span>
-                <div class="grid sm:grid-cols-2 gap-3">
-                    <label class="flex items-start gap-3 p-3 rounded-lg border border-slate-300 ${!isGroup ? 'border-[#15803d] bg-[#f0fdf4]' : ''}">
-                        <input type="radio" name="stageReqModality" value="INDIVIDUAL" class="mt-1"
-                               ${!isGroup ? 'checked' : ''} disabled>
-                        <span class="min-w-0">
-                            <span class="block text-sm font-semibold text-slate-900">Individual</span>
-                            <span class="block text-xs text-slate-500">Un solo tesista</span>
-                        </span>
-                    </label>
-                    <label class="flex items-start gap-3 p-3 rounded-lg border border-slate-300 ${isGroup ? 'border-[#15803d] bg-[#f0fdf4]' : ''}">
-                        <input type="radio" name="stageReqModality" value="GRUPAL" class="mt-1"
-                               ${isGroup ? 'checked' : ''} disabled>
-                        <span class="min-w-0">
-                            <span class="block text-sm font-semibold text-slate-900">Grupal</span>
-                            <span class="block text-xs text-slate-500">Dos tesistas</span>
-                        </span>
-                    </label>
-                </div>
-            </div>
-            ${isGroup ? `<div class="rounded-lg border border-[#bbf7d0] bg-[#f0fdf4]/40 p-4 stack">
-                <p class="text-sm font-semibold text-slate-900">Datos del segundo tesista</p>
                 <div class="form-grid">
                     <div class="field">
-                        <label for="stageReqCoauthorCode" class="label">Código universitario del segundo tesista *</label>
-                        <input type="text" id="stageReqCoauthorCode" class="input"
-                               value="${esc(coauthor.student_code || '')}" readonly>
+                        <label for="stageReqFullName" class="label">Nombres y apellidos *</label>
+                        <input type="text" id="stageReqFullName" class="input bg-slate-100 text-slate-500"
+                               value="${esc(session && session.name || student.name || '')}" readonly>
                     </div>
                     <div class="field">
-                        <label for="stageReqCoauthorName" class="label">Nombre del segundo tesista</label>
-                        <input type="text" id="stageReqCoauthorName" class="input bg-slate-100 text-slate-500"
-                               value="${esc(coauthor.name || '')}" readonly>
+                        <label for="stageReqStudentCode" class="label">Código universitario *</label>
+                        <input type="text" id="stageReqStudentCode" class="input bg-slate-100 text-slate-500"
+                               value="${esc(student.student_code || studentCode)}" readonly>
                     </div>
                 </div>
-            </div>` : ''}
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="stageReqDni" class="label">DNI *</label>
+                        <input type="text" id="stageReqDni" class="input" inputmode="numeric" maxlength="8"
+                               pattern="[0-9]{8}" required value="${esc(fut.dni || '')}" ${locked}>
+                    </div>
+                    <div class="field">
+                        <label for="stageReqPhone" class="label">Teléfono / celular *</label>
+                        <input type="tel" id="stageReqPhone" class="input" maxlength="20" required
+                               value="${esc(fut.phone || '')}" ${locked}>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="stageReqAddress" class="label">Domicilio *</label>
+                    <input type="text" id="stageReqAddress" class="input" required
+                           value="${esc(fut.address || '')}" ${locked}>
+                </div>
+                <div class="field">
+                    <label for="stageReqEmail" class="label">Correo electrónico *</label>
+                    <input type="email" id="stageReqEmail" class="input bg-slate-100 text-slate-500" required readonly
+                           value="${esc(fut.email || (session && session.email) || '')}">
+                </div>
+                <div class="field">
+                    <label for="stageReqGrounds" class="label">Fundamento del pedido *</label>
+                    <textarea id="stageReqGrounds" class="input" rows="3" required ${locked}>${esc(fut.grounds || '')}</textarea>
+                </div>
+                <div class="rounded-lg border border-green-200 bg-green-50/60 p-4 stack">
+                    <p class="text-xs font-bold uppercase tracking-wide text-[#14532d]">Datos del proyecto de tesis</p>
+                    <div class="field">
+                        <label for="stageReqTitle" class="label">Título propuesto de la tesis *</label>
+                        <input type="text" id="stageReqTitle" class="input" value="${esc(thesis.title || '')}"
+                               maxlength="255" required ${locked}>
+                    </div>
+                    <div class="form-grid">
+                        <div class="field">
+                            <span class="label">Modalidad de presentación *</span>
+                            <div class="flex flex-wrap gap-5 pt-2">
+                                <label class="flex items-center gap-2 text-sm"><input type="radio" name="stageReqModality"
+                                    value="INDIVIDUAL" ${!isGroup ? 'checked' : ''} disabled> Individual</label>
+                                <label class="flex items-center gap-2 text-sm"><input type="radio" name="stageReqModality"
+                                    value="GRUPAL" ${isGroup ? 'checked' : ''} disabled> Grupal</label>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="stageReqSchool" class="label">Escuela profesional</label>
+                            <input type="text" id="stageReqSchool" class="input bg-slate-100 text-slate-500"
+                                   value="${esc(student.school || '')}" readonly>
+                        </div>
+                    </div>
+                    ${isGroup ? `<div class="form-grid">
+                        <div class="field">
+                            <label for="stageReqCoauthorCode" class="label">Código del segundo tesista</label>
+                            <input type="text" id="stageReqCoauthorCode" class="input" value="${esc(coauthor.student_code || '')}" readonly>
+                        </div>
+                        <div class="field">
+                            <label for="stageReqCoauthorName" class="label">Nombre del segundo tesista</label>
+                            <input type="text" id="stageReqCoauthorName" class="input" value="${esc(coauthor.name || '')}" readonly>
+                        </div>
+                    </div>` : ''}
+                </div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="stageReqPlaceDate" class="label">Lugar y fecha *</label>
+                        <input type="text" id="stageReqPlaceDate" class="input" required
+                               value="${esc(placeDate)}" ${locked}>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="stageReqSignature" class="label">Firma del usuario *</label>
+                    <input type="text" id="stageReqSignature" class="input" required
+                           value="${esc(fut.signature_name || '')}" placeholder="Nombres y apellidos" ${locked}>
+                    <div class="mt-2 overflow-hidden rounded-lg border border-slate-300 bg-white">
+                        <canvas data-signature-canvas width="900" height="220"
+                                class="block h-36 w-full touch-none ${canEdit ? 'cursor-crosshair' : ''}"
+                                aria-label="Área para dibujar la firma"></canvas>
+                    </div>
+                    <textarea data-signature-value class="hidden">${esc(fut.signature_data || '')}</textarea>
+                    ${canEdit ? `<div class="mt-2 flex flex-wrap gap-2">
+                        <label class="btn btn-outline btn-sm">
+                            <i data-lucide="upload" class="h-4 w-4"></i>
+                            <span>Subir firma PNG/JPG</span>
+                            <input type="file" class="hidden" data-signature-upload accept="image/png,image/jpeg">
+                        </label>
+                        <button type="button" class="btn btn-ghost btn-sm" data-signature-clear>
+                            <i data-lucide="eraser" class="h-4 w-4"></i><span>Limpiar firma</span>
+                        </button>
+                    </div>
+                    <p class="mt-1 text-xs text-slate-500">Dibuje con el mouse o el dedo, o suba una imagen.</p>` : ''}
+                </div>
+                <label class="flex items-start gap-2 text-xs leading-relaxed text-slate-600">
+                    <input type="checkbox" id="stageReqDeclaration" class="mt-0.5"
+                           ${fut.declaration ? 'checked' : ''} ${disabled}>
+                    Declaro bajo juramento que la información consignada es veraz y los documentos adjuntos son auténticos.
+                </label>
+            </div>
         </div>`;
     }
 
@@ -333,7 +502,7 @@
         const requestKey = String(opts.requestKey || stageCode);
         const stageLabel = STAGE_LABELS[stageCode] || stageCode;
         const footerHtml = opts.footerHtml || '';
-        const canWithdraw = stageStatus === 'en_revision' && opts.thesisId && opts.stageId;
+        const canWithdraw = false;
 
         return `<div class="doc-upload-block" data-stage-request-root data-request-key="${esc(requestKey)}">
             <div class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -348,7 +517,7 @@
                 </div>
                 <button type="button" class="btn btn-primary shrink-0" data-open-stage-request>
                     <i data-lucide="folder-open" class="w-4 h-4"></i>
-                    <span>Ver / editar solicitud</span>
+                    <span>Enviar solicitud</span>
                 </button>
             </div>
             <dialog data-stage-request-modal data-request-key="${esc(requestKey)}"
@@ -356,8 +525,8 @@
                 <div class="p-5 sm:p-6">
                     <div class="mb-4 flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
                         <div>
-                            <h2 id="stage-request-title-${esc(requestKey)}" class="text-lg font-bold text-slate-900">Solicitud de documentos</h2>
-                            <p class="mt-1 text-sm text-slate-500">${esc(stageLabel)}</p>
+                            <h2 id="stage-request-title-${esc(requestKey)}" class="text-lg font-bold text-slate-900">Solicitud de ingreso de expediente</h2>
+                            <p class="mt-1 text-sm text-slate-500">${esc(stageLabel)} · Descargue, complete y adjunte el FUT</p>
                         </div>
                         <button type="button" class="btn btn-ghost btn-sm shrink-0" data-close-stage-request aria-label="Cerrar solicitud">
                             <i data-lucide="x" class="w-4 h-4"></i>
@@ -388,9 +557,6 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 ${canWithdraw ? `<button type="button" class="btn btn-outline" data-reopen-stage-request>
                                     <i data-lucide="rotate-ccw" class="w-4 h-4"></i><span>Retirar envío y editar</span>
-                                </button>` : ''}
-                                ${canUpload && opts.thesis && opts.thesisId ? `<button type="button" class="btn btn-outline" data-save-request-details>
-                                    <i data-lucide="save" class="w-4 h-4"></i><span>Guardar cambios</span>
                                 </button>` : ''}
                                 ${canUpload ? `<button type="submit" class="btn btn-outline" data-save-stage-request>
                                     <i data-lucide="save" class="w-4 h-4"></i><span>Guardar archivos</span>
@@ -471,27 +637,61 @@
         const thesisId = form.dataset.thesisId;
         const title = titleInput ? titleInput.value.trim() : '';
         const saveButton = form.querySelector('[data-save-request-details]');
+        const value = (selector) => form.querySelector(selector)?.value.trim() || '';
+        const declaration = !!form.querySelector('#stageReqDeclaration')?.checked;
         if (!thesisId || !title) {
             window.UI.notify('Ingrese el título de la tesis.', 'error');
+            return;
+        }
+        const fut = {
+            request: value('#stageReqRequest'),
+            authority: value('#stageReqAuthority'),
+            applicant_type: 'ALUMNO',
+            applicant_type_other: '',
+            dni: value('#stageReqDni'),
+            phone: value('#stageReqPhone'),
+            address: value('#stageReqAddress'),
+            email: value('#stageReqEmail'),
+            grounds: value('#stageReqGrounds'),
+            place_date: value('#stageReqPlaceDate'),
+            signature_name: value('#stageReqSignature'),
+            signature_data: form.querySelector('[data-signature-value]')?.value || '',
+            declaration,
+        };
+        if (!fut.request || !fut.authority || !fut.dni || !fut.phone
+            || !fut.address || !fut.email || !fut.grounds || !fut.place_date || !fut.signature_name) {
+            window.UI.notify('Complete todos los campos obligatorios del FUT.', 'error');
+            return;
+        }
+        if (!/^\d{8}$/.test(fut.dni)) {
+            window.UI.notify('Ingrese un DNI válido de 8 dígitos.', 'error');
+            return;
+        }
+        if (!declaration) {
+            window.UI.notify('Debe aceptar la declaración jurada.', 'error');
+            return;
+        }
+        if (!fut.signature_data) {
+            window.UI.notify('Dibuje su firma o suba una imagen PNG/JPG.', 'error');
             return;
         }
 
         window.UI.setLoading(saveButton, true, 'Guardando…');
         let saved = false;
         try {
-            const result = await window.api.put(`/theses/${encodeURIComponent(thesisId)}`, { title });
+            const result = await window.api.put(`/theses/${encodeURIComponent(thesisId)}`, { title, fut });
             if (!result || result.error) {
-                window.UI.notify(`No se pudo guardar el título: ${(result && result.error) || 'respuesta inválida'}`, 'error');
+                window.UI.notify(`No se pudo guardar la solicitud: ${(result && result.error) || 'respuesta inválida'}`, 'error');
                 return;
             }
             saved = true;
         } catch (error) {
-            window.UI.notify(error && error.message ? error.message : 'No se pudo guardar el título.', 'error');
+            window.UI.notify(error && error.message ? error.message : 'No se pudo guardar la solicitud.', 'error');
         } finally {
             window.UI.setLoading(saveButton, false);
         }
         if (!saved) return;
-        window.UI.notify('Título de la solicitud actualizado.', 'success');
+        window.UI.notify('Solicitud FUT guardada correctamente.', 'success');
         if (typeof afterSave === 'function') {
             try {
                 await afterSave();
@@ -564,6 +764,85 @@
         });
     }
 
+    function initSignaturePad(dialog) {
+        const canvas = dialog && dialog.querySelector('[data-signature-canvas]');
+        if (!canvas || canvas.dataset.bound === '1') return;
+        canvas.dataset.bound = '1';
+        const form = canvas.closest('[data-stage-request-form]');
+        const stored = form.querySelector('[data-signature-value]');
+        const upload = form.querySelector('[data-signature-upload]');
+        const clear = form.querySelector('[data-signature-clear]');
+        const context = canvas.getContext('2d');
+        const editable = !!upload;
+        let drawing = false;
+
+        const point = (event) => {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: (event.clientX - rect.left) * canvas.width / rect.width,
+                y: (event.clientY - rect.top) * canvas.height / rect.height,
+            };
+        };
+        const reset = () => {
+            context.clearRect(0, 0, canvas.width, canvas.height);
+            if (stored) stored.value = '';
+        };
+        const drawImage = (source) => {
+            if (!source) return;
+            const image = new Image();
+            image.onload = () => {
+                context.clearRect(0, 0, canvas.width, canvas.height);
+                const scale = Math.min(canvas.width / image.width, canvas.height / image.height);
+                const width = image.width * scale;
+                const height = image.height * scale;
+                context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+                if (stored) stored.value = canvas.toDataURL('image/png');
+            };
+            image.src = source;
+        };
+
+        context.lineWidth = 4;
+        context.lineCap = 'round';
+        context.lineJoin = 'round';
+        context.strokeStyle = '#0f172a';
+        drawImage(stored && stored.value);
+
+        if (!editable) return;
+        canvas.addEventListener('pointerdown', (event) => {
+            drawing = true;
+            canvas.setPointerCapture(event.pointerId);
+            const p = point(event);
+            context.beginPath();
+            context.moveTo(p.x, p.y);
+        });
+        canvas.addEventListener('pointermove', (event) => {
+            if (!drawing) return;
+            const p = point(event);
+            context.lineTo(p.x, p.y);
+            context.stroke();
+        });
+        const finish = () => {
+            if (!drawing) return;
+            drawing = false;
+            if (stored) stored.value = canvas.toDataURL('image/png');
+        };
+        canvas.addEventListener('pointerup', finish);
+        canvas.addEventListener('pointercancel', finish);
+        clear?.addEventListener('click', reset);
+        upload?.addEventListener('change', () => {
+            const file = upload.files && upload.files[0];
+            if (!file) return;
+            if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+                window.UI.notify('La firma debe ser PNG o JPG y pesar como máximo 2 MB.', 'error');
+                upload.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => drawImage(reader.result);
+            reader.readAsDataURL(file);
+        });
+    }
+
     document.addEventListener('change', (event) => {
         const input = event.target.closest('[data-request-file]');
         if (!input) return;
@@ -580,6 +859,7 @@
             .find(item => item.dataset.requestKey === String(requestKey));
         if (!dialog) return false;
         if (!dialog.open) dialog.showModal();
+        initSignaturePad(dialog);
         return true;
     }
 
@@ -635,7 +915,7 @@
         deadlineHtml,
         hintFor(docType, stageCode) {
             const f = field(stageCode, docType);
-            return f ? f.hint : 'PDF, DOC o DOCX · Máx. 20 MB';
+            return f ? f.hint : 'PDF, DOC o DOCX · Máx. 150 MB';
         },
     };
 })(window);

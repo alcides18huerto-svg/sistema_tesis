@@ -65,6 +65,21 @@ CREATE TABLE IF NOT EXISTS theses (
     expediente_code VARCHAR(100),
     -- Número de la carta de aceptación del proyecto de tesis.
     letter_number VARCHAR(100),
+    -- Datos declarados en el Formulario Único de Trámite (FUT).
+    fut_request VARCHAR(255),
+    fut_authority VARCHAR(255),
+    fut_applicant_type VARCHAR(30),
+    fut_applicant_type_other VARCHAR(120),
+    fut_dni VARCHAR(15),
+    fut_phone VARCHAR(30),
+    fut_address VARCHAR(255),
+    fut_email VARCHAR(120),
+    fut_grounds TEXT,
+    fut_place_date VARCHAR(150),
+    fut_signature_name VARCHAR(150),
+    fut_signature_data TEXT,
+    fut_declaration BOOLEAN DEFAULT FALSE,
+    fut_signed_at TIMESTAMP,
     student_id INTEGER NOT NULL REFERENCES students(id),
     status VARCHAR(50) DEFAULT 'REGISTRADO'
         CHECK (status IN ('REGISTRADO', 'EN_REVISION', 'OBSERVADO',
@@ -291,6 +306,7 @@ CREATE INDEX idx_users_email ON users(email);
 CREATE INDEX idx_theses_status ON theses(status);
 CREATE INDEX idx_teachers_category ON teachers(category);
 CREATE INDEX idx_theses_advisor_teacher_id ON theses(advisor_teacher_id);
+CREATE INDEX idx_theses_fut_dni ON theses(fut_dni);
 CREATE INDEX idx_evaluations_status ON evaluations(status);
 CREATE INDEX idx_notifications_user ON notifications(user_id, is_read);
 CREATE INDEX idx_audit_timestamp ON audit_logs(timestamp);

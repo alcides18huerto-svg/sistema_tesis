@@ -4,8 +4,9 @@
  */
 $base_url   = (isset($is_root) && $is_root) ? '' : '../';
 $user_email = $_SESSION['userSession']['email'] ?? '';
+$navbar_role = $_SESSION['userSession']['role'] ?? '';
 ?>
-<header class="fixed top-0 right-0 left-0 lg:left-64 z-40 h-16 shrink-0
+<header class="<?php echo $navbar_role === 'TESISTA' ? 'tesista-navbar' : ''; ?> fixed top-0 right-0 left-0 lg:left-64 z-40 h-16 shrink-0
                flex items-center justify-between gap-3 px-4 sm:px-6"
         style="background-color: #14532d; border-bottom: 1.5px solid #166534;">
 

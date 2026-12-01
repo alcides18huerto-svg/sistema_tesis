@@ -6,7 +6,7 @@ include '../includes/header.php';
 include '../includes/sidebar.php';
 ?>
 
-<div class="lg:pl-64 flex h-screen flex-col pt-16 overflow-hidden">
+<div class="tesista-shell lg:pl-64 flex h-screen flex-col pt-16 overflow-hidden">
     <?php include '../includes/navbar.php'; ?>
 
     <main class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8">
@@ -101,6 +101,15 @@ include '../includes/sidebar.php';
                             <p class="text-xs font-bold" id="hdSubmissionStage">—</p>
                             <p class="text-xs mt-0.5" id="hdSubmissionNext">—</p>
                         </div>
+                    </div>
+
+                    <!-- Datos declarados en el FUT -->
+                    <div id="hdFutBox" class="hidden mt-4 rounded-xl border border-[#bbf7d0] bg-[#f0fdf4]/60 p-4">
+                        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <p class="text-xs font-bold uppercase tracking-wide text-[#14532d]">Formulario Único de Trámite (FUT)</p>
+                            <span id="hdFutDeclaration" class="badge badge-success hidden">Declaración jurada aceptada</span>
+                        </div>
+                        <dl id="hdFut" class="grid gap-x-6 gap-y-2 sm:grid-cols-2"></dl>
                     </div>
 
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">

@@ -587,20 +587,91 @@ function isAcceptedRequestDoc(file, field) {
     return byExt || byMime;
 }
 
-function initRequestForm() {
-    const codeInput = document.getElementById('studentCodeInput');
+/** Clave de localStorage donde se recuerdan los datos personales del FUT. */
+function requestProfileKey(email) {
+    return 'unheval.fut.profile.' + (email || 'anon').toLowerCase();
+}
 
-    // El código real se obtiene del backend; el del email es solo respaldo visual.
-    const session = UI.session();
-    if (codeInput && session && session.email) {
+/** Rellena los campos de identificación del FUT con los datos disponibles. */
+function fillRequestIdentity(session) {
+    const codeInput = document.getElementById('studentCodeInput');
+    const nameInput = document.getElementById('reqFullName');
+    const emailInput = document.getElementById('reqEmail');
+
+    if (emailInput && !emailInput.value && session && session.email) {
+        emailInput.value = session.email;
+    }
+    if (nameInput && !nameInput.value && session && session.name) {
+        nameInput.value = session.name;
+    }
+    if (codeInput && !codeInput.value && session && session.email) {
         codeInput.value = session.email.split('@')[0].toUpperCase();
     }
+}
+
+/** Recupera DNI, teléfono y domicilio recordados de envíos anteriores. */
+function restoreRequestProfile(email) {
+    if (!email) return;
+    let saved = null;
+    try {
+        saved = JSON.parse(localStorage.getItem(requestProfileKey(email)) || 'null');
+    } catch (e) {
+        saved = null;
+    }
+    if (!saved) return;
+    const values = { reqDni: saved.dni, reqPhone: saved.phone, reqAddress: saved.address };
+    Object.entries(values).forEach(([id, value]) => {
+        const input = document.getElementById(id);
+        if (input && !input.value && value) input.value = value;
+    });
+}
+
+/** Guarda los datos personales del FUT para el próximo envío. */
+function saveRequestProfile(email, values) {
+    if (!email) return;
+    try {
+        localStorage.setItem(requestProfileKey(email), JSON.stringify(values));
+    } catch (e) {
+        /* Sin almacenamiento disponible: no es un error del formulario. */
+    }
+}
+
+/** Muestra el campo "especifique" cuando el tipo de usuario es OTROS. */
+function setupApplicantTypeSwitch() {
+    const otherInput = document.getElementById('reqApplicantTypeOther');
+    if (!otherInput) return;
+    const sync = () => {
+        const selected = document.querySelector('input[name="reqApplicantType"]:checked');
+        const isOther = selected && selected.value === 'OTROS';
+        otherInput.classList.toggle('hidden', !isOther);
+        otherInput.required = isOther;
+        if (!isOther) otherInput.value = '';
+    };
+    document.querySelectorAll('input[name="reqApplicantType"]').forEach(radio => {
+        radio.addEventListener('change', sync);
+    });
+    sync();
+}
+
+function initRequestForm() {
+    const session = UI.session();
+    fillRequestIdentity(session);
+    restoreRequestProfile(session && session.email);
+
     api.get('/auth/me').then(me => {
-        if (codeInput && me && me.student_code) {
+        if (!me) return;
+        const codeInput = document.getElementById('studentCodeInput');
+        if (codeInput && me.student_code) {
             codeInput.value = me.student_code;
         }
+        const fullName = [me.first_name, me.last_name].filter(Boolean).join(' ').trim();
+        fillRequestIdentity({ email: me.email, name: fullName });
+        const nameInput = document.getElementById('reqFullName');
+        if (nameInput && fullName) nameInput.value = fullName;
+        restoreRequestProfile(me.email);
     }).catch(() => {});
 
+    setupApplicantTypeSwitch();
     setupRequestDropZones();
     setupModalitySwitch();
     setupCoauthorLookup();
@@ -730,7 +801,36 @@ async function submitRequest(event) {
     const modality = document.querySelector('input[name="reqModality"]:checked')?.value || 'INDIVIDUAL';
     const coauthorCode = document.getElementById('coauthorCodeInput')?.value.trim() || '';
 
+    // Datos del FUT
+    const solicito = document.getElementById('reqSolicito')?.value.trim() || '';
+    const authority = document.getElementById('reqAuthority')?.value.trim() || '';
+    const fullName = document.getElementById('reqFullName')?.value.trim() || '';
+    const applicantType = document.querySelector('input[name="reqApplicantType"]:checked')?.value || '';
+    const applicantTypeOther = document.getElementById('reqApplicantTypeOther')?.value.trim() || '';
+    const dni = document.getElementById('reqDni')?.value.trim() || '';
+    const phone = document.getElementById('reqPhone')?.value.trim() || '';
+    const address = document.getElementById('reqAddress')?.value.trim() || '';
+    const email = document.getElementById('reqEmail')?.value.trim() || '';
+    const grounds = document.getElementById('reqNotes')?.value.trim() || '';
+    const placeDate = document.getElementById('reqPlaceDate')?.value.trim() || '';
+    const signatureName = document.getElementById('reqSignatureName')?.value.trim() || '';
+    const declared = !!document.getElementById('reqDeclaration')?.checked;
+
     // ── Validaciones previas al envío ──────────────────────────────────
+    if (!solicito) { UI.notify('Indique el trámite que solicita (casilla 1).', 'error'); return; }
+    if (!authority) { UI.notify('Seleccione la autoridad a quien se dirige (casilla 2).', 'error'); return; }
+    if (!fullName) { UI.notify('Complete sus nombres y apellidos (casilla 3).', 'error'); return; }
+    if (!applicantType) { UI.notify('Seleccione el tipo de usuario (casilla 4).', 'error'); return; }
+    if (applicantType === 'OTROS' && !applicantTypeOther) {
+        UI.notify('Especifique el tipo de usuario (casilla 4).', 'error'); return;
+    }
+    if (!/^\d{8}$/.test(dni)) { UI.notify('Ingrese un DNI válido de 8 dígitos (casilla 5).', 'error'); return; }
+    if (phone.replace(/\D/g, '').length < 6) {
+        UI.notify('Ingrese un teléfono o celular válido (casilla 6).', 'error'); return;
+    }
+    if (!address) { UI.notify('Ingrese su domicilio (casilla 7).', 'error'); return; }
+    if (!email) { UI.notify('No se pudo determinar su correo electrónico (casilla 8).', 'error'); return; }
+    if (!grounds) { UI.notify('Exponga el fundamento de su pedido (casilla 9).', 'error'); return; }
     if (!title) { UI.notify('Ingrese el título de la tesis.', 'error'); return; }
     if (!studentCode) { UI.notify('No se pudo determinar su código universitario.', 'error'); return; }
     if (modality === 'GRUPAL' && !coauthorCode) {
@@ -761,6 +861,14 @@ async function submitRequest(event) {
         attached.push({ file, field });
     }
 
+    if (!placeDate) { UI.notify('Indique el lugar y la fecha (casilla 11).', 'error'); return; }
+    if (!signatureName) { UI.notify('Escriba su nombre como firma del usuario (casilla 12).', 'error'); return; }
+    if (!declared) {
+        UI.notify('Debe aceptar la declaración jurada para enviar la solicitud.', 'error'); return;
+    }
+
+    saveRequestProfile(email, { dni, phone, address });
+
     UI.setLoading(button, true, 'Enviando…');
 
     // 1) Registra la solicitud con la modalidad indicada.
@@ -768,6 +876,20 @@ async function submitRequest(event) {
         title,
         student_code: studentCode,
         coauthor_student_code: modality === 'GRUPAL' ? coauthorCode : '',
+        fut: {
+            request: solicito,
+            authority,
+            applicant_type: applicantType,
+            applicant_type_other: applicantType === 'OTROS' ? applicantTypeOther : '',
+            dni,
+            phone,
+            address,
+            email,
+            grounds,
+            place_date: placeDate,
+            signature_name: signatureName,
+            declaration: declared,
+        },
     });
 
     if (!response || response.error || !response.id) {
@@ -803,7 +925,7 @@ async function submitRequest(event) {
         `Solicitud ${modality === 'GRUPAL' ? 'grupal (2 tesistas)' : 'individual'} y adjuntos administrativos enviados correctamente.`,
         'success'
     );
-    setTimeout(() => { window.location.href = 'dashboard.php'; }, 1400);
+    setTimeout(() => { window.location.href = 'etapa1-proyecto.php'; }, 1400);
 }
 
 /* ===================================================================== */
@@ -1006,12 +1128,65 @@ function renderHistoryDetail(id) {
     if (bar) bar.style.width = `${pct}%`;
 
     renderHistoryMembers(thesis.members || []);
+    renderHistoryFut(thesis.fut);
     renderHistoryDocuments(thesis.documents || []);
     renderHistoryReviews(thesis.reviews || [], summary);
     renderHistoryObservations(thesis.observations || []);
     renderHistoryTimeline(thesis.timeline || []);
 
     UI.refreshIcons();
+}
+
+/** Muestra los datos que el tesista declaró en el FUT al enviar la solicitud. */
+function renderHistoryFut(fut) {
+    const box = document.getElementById('hdFutBox');
+    const list = document.getElementById('hdFut');
+    const badge = document.getElementById('hdFutDeclaration');
+    if (!box || !list) return;
+
+    if (!fut) {
+        box.classList.add('hidden');
+        return;
+    }
+
+    const typeLabels = {
+        DOCENTE: 'Docente',
+        ADMINISTRATIVO: 'Administrativo',
+        ALUMNO: 'Alumno',
+        EX_ALUMNO: 'Ex alumno',
+        OTROS: 'Otros',
+    };
+    const type = typeLabels[fut.applicant_type] || fut.applicant_type || '';
+    const typeDetail = fut.applicant_type === 'OTROS' && fut.applicant_type_other
+        ? `${type} (${fut.applicant_type_other})`
+        : type;
+
+    const rows = [
+        ['Solicita', fut.request],
+        ['Autoridad a quien se dirige', fut.authority],
+        ['Tipo de usuario', typeDetail],
+        ['DNI', fut.dni],
+        ['Teléfono / celular', fut.phone],
+        ['Domicilio', fut.address],
+        ['Correo electrónico', fut.email],
+        ['Fundamento del pedido', fut.grounds],
+        ['Lugar y fecha', fut.place_date],
+        ['Firma del usuario', fut.signature_name],
+    ].filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== '');
+
+    if (!rows.length) {
+        box.classList.add('hidden');
+        return;
+    }
+
+    list.innerHTML = rows.map(([label, value]) => `
+        <div class="min-w-0 ${label === 'Fundamento del pedido' ? 'sm:col-span-2' : ''}">
+            <dt class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">${UI.escapeHTML(label)}</dt>
+            <dd class="text-xs text-slate-700 break-words">${UI.escapeHTML(value)}</dd>
+        </div>`).join('');
+
+    if (badge) badge.classList.toggle('hidden', !fut.declaration);
+    box.classList.remove('hidden');
 }
 
 /** Tesistas del expediente (individual o grupal). */

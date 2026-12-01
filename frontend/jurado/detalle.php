@@ -64,11 +64,6 @@ include '../includes/sidebar.php';
             </div>
 
 
-            <!-- Pestañas de Etapa -->
-            <nav class="stage-tabs" id="stageTabs">
-                <!-- Renderizado dinámico por jurado.js -->
-            </nav>
-
             <!-- Plantilla Word + justificación del dictamen (visible en cada pestaña de etapa) -->
             <section id="justificacionPanel" class="panel">
                 <div class="card-header">

@@ -22,7 +22,7 @@ if (isset($_SESSION['userSession'])) {
         'ADMINISTRADOR' => 'administrador/supervision.php',
         'SECRETARIA'    => 'secretaria/dashboard.php',
         'JURADO'        => 'jurado/listado.php',
-        'TESISTA'       => 'tesista/dashboard.php',
+        'TESISTA'       => 'tesista/etapa1-proyecto.php',
     ];
     $redirect = isset($session['redirect']) ? str_replace('\\', '/', (string) $session['redirect']) : '';
     $redirect = str_replace('frontend/estudiante/', 'frontend/tesista/', $redirect);
@@ -32,7 +32,7 @@ if (isset($_SESSION['userSession'])) {
     $basename = strtolower(basename(parse_url($redirect, PHP_URL_PATH) ?: ''));
     if ($redirect === '' || preg_match('#^https?://#i', $redirect) || strpos($redirect, '..') !== false
         || in_array($basename, ['index.php', 'login.php', 'recuperar.php', 'logout.php'], true)) {
-        $redirect = $default_redirects[$role] ?? 'tesista/dashboard.php';
+        $redirect = $default_redirects[$role] ?? 'tesista/etapa1-proyecto.php';
     }
 
     $session['redirect'] = $redirect;

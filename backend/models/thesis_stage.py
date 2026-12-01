@@ -12,6 +12,7 @@ STAGE_DEFS = [
 STAGE_REQUIRED_DOCS = {
     # Etapa 1 — Proyecto de Tesis
     "PROYECTO": [
+        ("FUT", "FUT completado y firmado", False),
         ("PROYECTO", "Proyecto de Tesis (PDF o Word)", False),
         ("CARTA_APROBACION", "Carta de aceptación del asesor", False),
         ("REPORTE_SIMILITUD", "Reporte de similitud", False),
@@ -37,7 +38,10 @@ STAGE_REQUIRED_DOCS = {
         ("DIAPOSITIVAS", "Diapositivas de exposición (opcional)", True),
     ],
 }
-STAGE_STATUSES = ("pendiente", "en_proceso", "en_revision", "completado", "observado")
+STAGE_STATUSES = (
+    "pendiente", "en_proceso", "en_revision", "completado", "observado",
+    "observado_secretaria",
+)
 
 
 class ThesisStage(db.Model):

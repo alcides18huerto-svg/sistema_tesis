@@ -123,7 +123,7 @@ if ($http_code === 200 && isset($data['token'])) {
         'ADMINISTRADOR' => 'administrador/supervision.php',
         'SECRETARIA'    => 'secretaria/dashboard.php',
         'JURADO'        => 'jurado/listado.php',
-        'TESISTA'       => 'tesista/dashboard.php',
+        'TESISTA'       => 'tesista/etapa1-proyecto.php',
     ];
     $redirect = $redirect_map[$role] ?? 'index.php?error=acceso_denegado';
 

@@ -12,6 +12,24 @@ class Thesis(db.Model):
     expediente_code = db.Column(db.String(100), nullable=True)
     # Número de la carta de aceptación del proyecto de tesis.
     letter_number = db.Column(db.String(100), nullable=True)
+
+    # ── Datos del Formulario Único de Trámite (FUT) ───────────────────────
+    # Se guardan como instantánea de lo que declaró el tesista al enviar su
+    # solicitud, para mostrarlos en "Solicitud de documentos" y en Secretaría.
+    fut_request = db.Column(db.String(255), nullable=True)
+    fut_authority = db.Column(db.String(255), nullable=True)
+    fut_applicant_type = db.Column(db.String(30), nullable=True)
+    fut_applicant_type_other = db.Column(db.String(120), nullable=True)
+    fut_dni = db.Column(db.String(15), nullable=True)
+    fut_phone = db.Column(db.String(30), nullable=True)
+    fut_address = db.Column(db.String(255), nullable=True)
+    fut_email = db.Column(db.String(120), nullable=True)
+    fut_grounds = db.Column(db.Text, nullable=True)
+    fut_place_date = db.Column(db.String(150), nullable=True)
+    fut_signature_name = db.Column(db.String(150), nullable=True)
+    fut_signature_data = db.Column(db.Text, nullable=True)
+    fut_declaration = db.Column(db.Boolean, nullable=False, default=False, server_default='false')
+    fut_signed_at = db.Column(db.DateTime, nullable=True)
     student_id = db.Column(db.Integer, db.ForeignKey('students.id'), nullable=False)
     status = db.Column(db.String(50), default='REGISTRADO') # REGISTRADO, EN_REVISION, OBSERVADO, APROBADO, RECHAZADO, SUSTENTADO
     submission_date = db.Column(db.DateTime, default=datetime.utcnow)
@@ -81,6 +99,31 @@ class Thesis(db.Model):
         """Devuelve la denominación del grado o título a otorgar."""
         from backend.utils import academic_config
         return academic_config.result_label(self.program_type)
+
+    def fut_to_dict(self) -> dict:
+        """Datos del FUT declarados por el tesista (o None si es un expediente antiguo)."""
+        if not any([
+            self.fut_request, self.fut_authority, self.fut_dni, self.fut_phone,
+            self.fut_address, self.fut_email, self.fut_grounds,
+            self.fut_place_date, self.fut_signature_name,
+        ]):
+            return None
+        return {
+            'request': self.fut_request,
+            'authority': self.fut_authority,
+            'applicant_type': self.fut_applicant_type,
+            'applicant_type_other': self.fut_applicant_type_other,
+            'dni': self.fut_dni,
+            'phone': self.fut_phone,
+            'address': self.fut_address,
+            'email': self.fut_email,
+            'grounds': self.fut_grounds,
+            'place_date': self.fut_place_date,
+            'signature_name': self.fut_signature_name,
+            'signature_data': self.fut_signature_data,
+            'declaration': bool(self.fut_declaration),
+            'signed_at': self.fut_signed_at.strftime('%Y-%m-%d %H:%M') if self.fut_signed_at else None,
+        }
 
     def __repr__(self):
         return f"<Thesis {self.title}>"

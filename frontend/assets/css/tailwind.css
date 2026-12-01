@@ -863,8 +863,12 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .jury-eval-grid > .panel:last-child {
+    .jury-eval-grid.has-rubric > .panel:last-child {
         grid-column: 1 / -1;
+    }
+
+    .jury-eval-grid:not(.has-rubric) > .panel:last-child {
+        grid-column: auto;
     }
 }
 
@@ -873,7 +877,8 @@
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .jury-eval-grid > .panel:last-child {
+    .jury-eval-grid.has-rubric > .panel:last-child,
+    .jury-eval-grid:not(.has-rubric) > .panel:last-child {
         grid-column: auto;
     }
 
