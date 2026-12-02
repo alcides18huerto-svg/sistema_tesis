@@ -38,8 +38,8 @@ include '../includes/sidebar.php';
                         </div>
                         <div class="grid grid-2">
                             <div>
-                                <label class="label">Código del Tesista</label>
-                                <input type="text" id="regStudentCode" class="input" placeholder="Ej: 2019050123" required>
+                                <label class="label">ID del Tesista</label>
+                                <input type="number" id="regStudentId" class="input" min="1" step="1" placeholder="Ej: 25" required>
                             </div>
                             <div>
                                 <label class="label">Escuela / Programa</label>

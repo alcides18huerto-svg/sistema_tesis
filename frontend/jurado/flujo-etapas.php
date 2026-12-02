@@ -1,4 +1,7 @@
 <?php
+header('Location: listado.php');
+exit;
+
 $page_title = "Flujo de Etapas — Jurado"; $module_name = "Portal del Jurado";
 include '../includes/header.php'; include '../includes/sidebar.php';
 ?>

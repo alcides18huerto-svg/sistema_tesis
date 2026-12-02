@@ -1,4 +1,4 @@
-"""Mensajería entre Tesista y Secretaría (con archivos adjuntos)."""
+"""Mensajería de tesistas y jurados con Secretaría (con archivos adjuntos)."""
 from backend.extensions import db
 from datetime import datetime
 
@@ -11,7 +11,7 @@ class Message(db.Model):
                           nullable=True, index=True)
     sender_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     recipient_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
-    recipient_role = db.Column(db.String(20), nullable=True)  # SECRETARIA / TESISTA
+    recipient_role = db.Column(db.String(20), nullable=True)  # SECRETARIA / TESISTA / JURADO
     content = db.Column(db.Text, nullable=False)
     attachment_path = db.Column(db.String(255), nullable=True)
     attachment_name = db.Column(db.String(255), nullable=True)

@@ -1,4 +1,4 @@
-"""Mensajería Tesista ↔ Secretaría (bidireccional, con archivos adjuntos)."""
+"""Mensajería de tesistas y jurados con Secretaría, con archivos adjuntos."""
 import os
 import secrets
 from datetime import datetime
@@ -14,7 +14,7 @@ from backend.models.thesis import Thesis
 from backend.models.notification import Notification
 from backend.utils.decorators import token_required, get_request_user, get_request_role
 from backend.utils.access_control import get_student_by_user, user_is_staff, can_access_thesis
-from backend.utils.constants import ROLE_SECRETARIA, ROLE_TESISTA
+from backend.utils.constants import ROLE_JURADO, ROLE_SECRETARIA, ROLE_TESISTA, canonical_role_name
 from backend.services.audit_service import AuditService
 
 message_bp = Blueprint('message_bp', __name__)
@@ -33,6 +33,16 @@ def _my_thesis_ids(user, role):
         if not student:
             return []
         return [t.id for t in Thesis.query.filter_by(student_id=student.id).all()]
+    if role == ROLE_JURADO:
+        from backend.models.jury import Jury
+        from backend.models.teacher import Teacher
+        teacher = Teacher.query.filter_by(user_id=user.id).first()
+        if not teacher:
+            return []
+        return [
+            row[0] for row in db.session.query(Jury.thesis_id)
+            .filter_by(teacher_id=teacher.id).distinct().all()
+        ]
     return []
 
 
@@ -107,7 +117,7 @@ def create_message():
     thesis_raw = (request.form.get('thesis_id') or '').strip()
     thesis = db.session.get(Thesis, int(thesis_raw)) if thesis_raw.isdigit() else None
 
-    if role == ROLE_TESISTA:
+    if role in (ROLE_TESISTA, ROLE_JURADO):
         if not thesis or not can_access_thesis(user, role, thesis):
             return jsonify({'error': 'Seleccione un expediente propio válido.'}), 403
         recipient_role = ROLE_SECRETARIA
@@ -119,15 +129,23 @@ def create_message():
         recipient = db.session.get(User, int(recipient_id_raw))
         if not recipient:
             return jsonify({'error': 'Destinatario no encontrado.'}), 404
-        recipient_role = ROLE_TESISTA
+        from backend.models.role import Role
+        recipient_role_row = db.session.get(Role, recipient.role_id)
+        recipient_role = canonical_role_name(recipient_role_row.name if recipient_role_row else None)
+        if recipient_role not in (ROLE_TESISTA, ROLE_JURADO):
+            return jsonify({'error': 'El destinatario debe ser tesista o jurado.'}), 400
         recipient_id = recipient.id
         if thesis:
             if not can_access_thesis(user, role, thesis):
                 return jsonify({'error': 'Expediente no válido.'}), 403
-            owner = Student.query.get(thesis.student_id)
-            if not owner or owner.user_id != recipient.id:
+            if recipient_role == ROLE_TESISTA:
+                owner = Student.query.get(thesis.student_id)
+                valid_recipient = bool(owner and owner.user_id == recipient.id)
+            else:
+                valid_recipient = can_access_thesis(recipient, ROLE_JURADO, thesis)
+            if not valid_recipient:
                 return jsonify({
-                    'error': 'El destinatario debe ser el tesista titular del expediente seleccionado.'
+                    'error': 'El destinatario no está asignado al expediente seleccionado.'
                 }), 400
     else:
         return jsonify({'error': 'Su rol no puede enviar mensajes.'}), 403

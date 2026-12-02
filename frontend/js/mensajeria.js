@@ -1,9 +1,8 @@
 /**
- * mensajeria.js — Mensajería Tesista ↔ Secretaría, organizada por tesista.
+ * mensajeria.js — Mensajería de tesistas y jurados con Secretaría.
  * ---------------------------------------------------------------------------
- * La Secretaría elige primero al tesista y luego (opcionalmente) el
- * expediente; el destinatario queda determinado por el titular de la tesis.
- * El tesista ve siempre una sola conversación con Secretaría.
+ * Secretaría elige al participante y su expediente. Tesistas y jurados ven
+ * sus conversaciones con Secretaría.
  * Endpoints: GET/POST /api/messages/, PUT /api/messages/{id}/read,
  *            GET /api/messages/{id}/attachment.
  */
@@ -22,8 +21,11 @@
         _opts: null,
         _theses: [],
         _students: [],
+        _teachers: [],
         _studentById: {},
         _studentByUser: {},
+        _contactByKey: {},
+        _contactByUser: {},
         _isStaff: false,
         _myId: null,
         _lastRows: [],
@@ -38,11 +40,11 @@
             this._isStaff = role === 'SECRETARIA' || role === 'ADMINISTRADOR';
             this._myId = session ? session.user_id : null;
 
-            const studentField = this._isStaff ? `
+            const contactField = this._isStaff ? `
                 <div>
-                    <label class="label" for="msgStudent">Tesista</label>
+                    <label class="label" for="msgStudent">Destinatario</label>
                     <select id="msgStudent" class="select">
-                        <option value="">— Seleccione tesista —</option>
+                        <option value="">— Seleccione tesista o jurado —</option>
                     </select>
                 </div>` : `
                 <div>
@@ -55,7 +57,7 @@
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
                     <div class="section-title">
                         <i data-lucide="messages-square" class="w-4 h-4 text-slate-500"></i>
-                        ${this._isStaff ? 'Mensajes por tesista' : 'Mis mensajes con Secretaría'}
+                        ${this._isStaff ? 'Mensajes de tesistas y jurados' : 'Mis mensajes con Secretaría'}
                     </div>
                     <button type="button" class="btn btn-outline btn-sm" onclick="Mensajeria.load()">
                         <i data-lucide="refresh-cw" width="14" height="14"></i><span>Actualizar</span>
@@ -64,12 +66,12 @@
 
                 ${this._isStaff ? `
                 <div class="space-y-2">
-                    <input type="search" id="msgStudentSearch" class="input" placeholder="Buscar tesista por nombre o código…">
+                    <input type="search" id="msgStudentSearch" class="input" placeholder="Buscar tesista o jurado…">
                     <div id="msgThreadList" class="flex flex-wrap gap-2"></div>
                 </div>` : ''}
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    ${studentField}
+                    ${contactField}
                     <div>
                         <label class="label" for="msgThesis">Expediente</label>
                         <select id="msgThesis" class="select">
@@ -85,7 +87,7 @@
                 <div class="border-t border-slate-100 pt-4 space-y-3">
                     <label for="msgContent" class="label">Nuevo mensaje</label>
                     <textarea id="msgContent" class="input" rows="3" maxlength="2000"
-                              placeholder="Escriba su mensaje para ${this._isStaff ? 'el tesista' : 'Secretaría'}…"></textarea>
+                              placeholder="Escriba su mensaje para ${this._isStaff ? 'el destinatario' : 'Secretaría'}…"></textarea>
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <label class="btn btn-outline btn-sm cursor-pointer">
                             <i data-lucide="paperclip" width="14" height="14"></i><span id="msgFileName">Adjuntar archivo</span>
@@ -123,18 +125,37 @@
             this._theses = Array.isArray(theses) ? theses : [];
 
             if (this._isStaff) {
-                const students = await api.get('/users/students');
+                const [students, teachers] = await Promise.all([
+                    api.get('/users/students'),
+                    api.get('/users/teachers')
+                ]);
                 this._students = Array.isArray(students) ? students : [];
+                this._teachers = Array.isArray(teachers) ? teachers : [];
                 this._studentById = {};
                 this._studentByUser = {};
+                this._contactByKey = {};
+                this._contactByUser = {};
                 this._students.forEach(s => {
                     this._studentById[String(s.id)] = s;
                     this._studentByUser[String(s.user_id)] = s;
+                    const contact = { ...s, type: 'TESISTA', key: `TESISTA:${s.id}` };
+                    this._contactByKey[contact.key] = contact;
+                    this._contactByUser[String(s.user_id)] = contact;
+                });
+                this._teachers.forEach(t => {
+                    const contact = { ...t, type: 'JURADO', key: `JURADO:${t.id}` };
+                    this._contactByKey[contact.key] = contact;
+                    this._contactByUser[String(t.user_id)] = contact;
                 });
                 const studentSel = document.getElementById('msgStudent');
                 if (studentSel) {
-                    studentSel.innerHTML = '<option value="">— Seleccione tesista —</option>'
-                        + this._students.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.student_code)})</option>`).join('');
+                    studentSel.innerHTML = '<option value="">— Seleccione tesista o jurado —</option>'
+                        + `<optgroup label="Tesistas">${this._students.map(s =>
+                            `<option value="TESISTA:${s.id}">${esc(s.name)} (${esc(s.student_code)})</option>`
+                        ).join('')}</optgroup>`
+                        + `<optgroup label="Jurados">${this._teachers.map(t =>
+                            `<option value="JURADO:${t.id}">${esc(t.name)} (${esc(t.category_label || t.teacher_code || 'Jurado')})</option>`
+                        ).join('')}</optgroup>`;
                 }
             }
 
@@ -147,18 +168,21 @@
             }
         },
 
-        _selectedStudent() {
+        _selectedContact() {
             if (!this._isStaff) return null;
-            const id = document.getElementById('msgStudent')?.value || '';
-            return this._studentById[String(id)] || null;
+            const key = document.getElementById('msgStudent')?.value || '';
+            return this._contactByKey[key] || null;
         },
 
         _fillThesesForStudent() {
             const sel = document.getElementById('msgThesis');
             if (!sel) return;
-            const student = this._selectedStudent();
-            const list = student
-                ? this._theses.filter(t => String(t.student_id) === String(student.id))
+            const contact = this._selectedContact();
+            const list = contact
+                ? this._theses.filter(t => contact.type === 'TESISTA'
+                    ? String(t.student_id) === String(contact.id)
+                    : (Array.isArray(t.jury_teacher_ids)
+                        && t.jury_teacher_ids.some(id => String(id) === String(contact.id))))
                 : (this._isStaff ? this._theses : this._theses);
             const current = sel.value;
             sel.innerHTML = '<option value="">— General / sin expediente —</option>'
@@ -173,8 +197,11 @@
             const thesis = this._theses.find(t => String(t.id) === String(thesisId));
             const studentSel = document.getElementById('msgStudent');
             if (thesis && studentSel) {
-                const student = this._students.find(s => String(s.id) === String(thesis.student_id));
-                if (student) studentSel.value = String(student.id);
+                const current = this._selectedContact();
+                if (!current) {
+                    const student = this._students.find(s => String(s.id) === String(thesis.student_id));
+                    if (student) studentSel.value = `TESISTA:${student.id}`;
+                }
             }
         },
 
@@ -191,31 +218,33 @@
                     ? String(m.recipient_id || '')
                     : String(m.sender_id);
                 if (!counterpart) return;
-                const s = this._studentByUser[counterpart];
-                if (!s) return;
-                if (!groups[counterpart]) groups[counterpart] = { student: s, count: 0, last: m, unread: 0 };
+                const contact = this._contactByUser[counterpart];
+                if (!contact) return;
+                if (!groups[counterpart]) groups[counterpart] = { contact, count: 0, last: m, unread: 0 };
                 groups[counterpart].count++;
                 if (!m.is_read && String(m.sender_id) !== String(this._myId)) groups[counterpart].unread++;
                 if ((m.created_at || '') > (groups[counterpart].last.created_at || '')) groups[counterpart].last = m;
             });
 
             const items = Object.values(groups)
-                .filter(g => !term || g.student.name.toLowerCase().includes(term)
-                    || String(g.student.student_code).toLowerCase().includes(term))
+                .filter(g => !term || g.contact.name.toLowerCase().includes(term)
+                    || String(g.contact.student_code || g.contact.teacher_code || '').toLowerCase().includes(term)
+                    || g.contact.type.toLowerCase().includes(term))
                 .sort((a, b) => (b.last.created_at || '').localeCompare(a.last.created_at || ''));
 
             root.innerHTML = items.length ? items.map(g => `
-                <button type="button" class="btn btn-outline btn-sm" onclick="Mensajeria.selectStudent('${g.student.id}')">
-                    <span>${esc(g.student.name)}</span>
+                <button type="button" class="btn btn-outline btn-sm" onclick="Mensajeria.selectContact('${g.contact.key}')">
+                    <span>${esc(g.contact.name)}</span>
+                    <span class="badge badge-neutral">${esc(g.contact.type)}</span>
                     ${g.unread ? `<span class="badge badge-warning">${g.unread}</span>` : ''}
                 </button>`).join('')
                 : '<p class="text-xs text-slate-400">Aún no hay conversaciones.</p>';
             if (window.UI && typeof UI.refreshIcons === 'function') UI.refreshIcons();
         },
 
-        async selectStudent(studentId) {
+        async selectContact(contactKey) {
             const studentSel = document.getElementById('msgStudent');
-            if (studentSel) studentSel.value = String(studentId);
+            if (studentSel) studentSel.value = String(contactKey);
             this._fillThesesForStudent();
             await this.load();
         },
@@ -224,15 +253,15 @@
             const list = document.getElementById('msgList');
             if (!list) return;
             const thesisId = document.getElementById('msgThesis')?.value || '';
-            const student = this._selectedStudent();
+            const contact = this._selectedContact();
             let rows = await api.get('/messages/' + (thesisId ? `?thesis_id=${encodeURIComponent(thesisId)}` : ''));
             if (!Array.isArray(rows)) {
                 list.innerHTML = '<p class="text-xs text-slate-500 text-center py-6">No se pudieron cargar los mensajes.</p>';
                 return;
             }
-            if (this._isStaff && !thesisId && student) {
-                rows = rows.filter(m => String(m.sender_id) === String(student.user_id)
-                    || String(m.recipient_id) === String(student.user_id));
+            if (this._isStaff && !thesisId && contact) {
+                rows = rows.filter(m => String(m.sender_id) === String(contact.user_id)
+                    || String(m.recipient_id) === String(contact.user_id));
             }
             this._lastRows = rows;
             if (!rows.length) {
@@ -286,12 +315,12 @@
             fd.append('content', content);
             fd.append('thesis_id', thesisId);
             if (this._isStaff) {
-                const student = this._selectedStudent();
-                if (!student) {
-                    UI.notify('Seleccione el tesista destinatario.', 'warning');
+                const contact = this._selectedContact();
+                if (!contact) {
+                    UI.notify('Seleccione el tesista o jurado destinatario.', 'warning');
                     return;
                 }
-                fd.append('recipient_id', student.user_id);
+                fd.append('recipient_id', contact.user_id);
             }
             const file = document.getElementById('msgFile')?.files?.[0];
             if (file) fd.append('attachment', file);

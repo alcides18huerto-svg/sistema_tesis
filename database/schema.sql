@@ -263,7 +263,7 @@ CREATE TABLE IF NOT EXISTS notifications (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Configuraci��n global del sistema
+-- Configuración global del sistema
 CREATE TABLE IF NOT EXISTS system_settings (
     id SERIAL PRIMARY KEY,
     key VARCHAR(80) UNIQUE NOT NULL,

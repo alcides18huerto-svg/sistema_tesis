@@ -366,7 +366,7 @@ async function submitUserForm(event) {
         payload.school = document.getElementById('uf_school')?.value.trim();
         payload.faculty = document.getElementById('uf_faculty')?.value.trim();
         if (!payload.student_code) {
-            showError('El código de tesista es obligatorio.');
+            showError('El ID del tesista es obligatorio.');
             return;
         }
     } else if (roleId === 3) {

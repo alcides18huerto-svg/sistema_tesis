@@ -244,7 +244,6 @@ async function loadExpedientes(attempt = 0) {
 
 function renderDetailSections(thesis) {
     renderSlaBanner(thesis);
-    renderValidacionRequisitos(thesis);
     renderAsignJurado(thesis);
     renderEstadoFlujo(thesis);
 }
@@ -483,7 +482,7 @@ function renderExpedientes(list) {
 }
 
 /* ===================================================================== */
-/* Detalle: Gestión (Validación de requisitos / Jurados / Estado)         */
+/* Detalle: Seguimiento y jurados asignados                               */
 /* ===================================================================== */
 
 /** Semáforo de 15 días hábiles en la cabecera del expediente (validación). */
@@ -508,76 +507,26 @@ function renderSlaBanner(thesis) {
     UI.refreshIcons();
 }
 
-const REQUISITOS_FORMAL = [
-    { type: 'BOLETA_PAGO', label: 'Recibo de pago', hint: 'Recibo de pago normalizado por Secretaría' },
-    { type: 'REPORTE_SIMILITUD', label: 'Reporte de similitud (Turnitin)', hint: 'Percentaje de similitud y fecha de carga' },
-    { type: 'CONSTANCIA_SIMILITUD', label: 'Constancia de similitud', hint: 'Formulario complementario (por reglamento)' },
-    { type: 'CARTA_APROBACION', label: 'Carta de aceptación del asesor', hint: 'Firma del docente asesor sobre la tesis' }
-];
-
-function requisitoCardHtml(req, thesis) {
-    const docs = Array.isArray(thesis.documents) ? thesis.documents : [];
-    const doc = docs.find(d => String(d.type || '').toUpperCase() === req.type);
-    const present = !!doc;
-    const viewBtn = doc
-        ? `<a href="ver-expediente.php?id=${encodeURIComponent(thesis.id)}" class="btn btn-ghost btn-sm">Ver</a>`
-        : '';
-    return `
-        <article class="requisito-card ${present ? 'is-present' : 'is-missing'}">
-            <span class="requisito-icon"><i data-lucide="${present ? 'check-circle-2' : 'alert-circle'}" class="w-4 h-4"></i></span>
-            <div class="min-w-0">
-                <p class="requisito-name">${UI.escapeHTML(req.label)}</p>
-                <p class="requisito-hint">${UI.escapeHTML(req.hint)}</p>
-            </div>
-            <span class="badge ${present ? 'badge-success' : 'badge-danger'}">${present ? 'Presente' : 'Falta'}</span>
-            ${viewBtn}
-        </article>`;
-}
-
-function renderValidacionRequisitos(thesis) {
-    const root = document.getElementById('expDetTab1');
-    if (!root) return;
-    root.innerHTML = `
-        <section class="requisitos-section">
-            <div class="doc-upload-head">
-                <p class="doc-upload-sub">Pago, similitud y carta del asesor</p>
-            </div>
-            <div class="requisitos-grid">
-                ${REQUISITOS_FORMAL.map(r => requisitoCardHtml(r, thesis)).join('')}
-            </div>
-            <div class="row gap-2 mt-4">
-                <button type="button" class="btn btn-primary"
-                        onclick="openSecAction('formal','${encodeURIComponent(thesis.id)}')">Aprobar requisitos</button>
-                <button type="button" class="btn btn-danger"
-                        onclick="openSecAction('formal','${encodeURIComponent(thesis.id)}')">Devolver al tesista</button>
-            </div>
-        </section>`;
-    UI.refreshIcons();
-}
-
-/* --- Jurado (tab 2): sólo lectura. La gestión se hace en asignacion-jurado.php --- */
+/* --- Jurados asignados: principales y accesitarios. --- */
 
 function renderAsignJurado(thesis) {
     const root = document.getElementById('expDetTab2');
     if (!root) return;
     const juries = Array.isArray(thesis.juries) ? thesis.juries : [];
-    const count = (role) => juries.filter(j => String(j.role || '').toUpperCase() === role).length;
-    const titulares = ['PRESIDENTE', 'SECRETARIO', 'VOCAL'].reduce((n, r) => n + count(r), 0);
+    const principalRoles = ['PRESIDENTE', 'SECRETARIO', 'VOCAL'];
+    const accesitarioRoles = ['ACCESITARIO', 'AUXILIAR', 'AUDITOR'];
+    const titulares = juries.filter(j => principalRoles.includes(String(j.role || '').toUpperCase())).length;
+    const accesitarios = juries.filter(j => accesitarioRoles.includes(String(j.role || '').toUpperCase())).length;
     const summary = `
-        <span class="badge badge-primary">${titulares}/3 titulares</span>
-        <span class="badge badge-neutral">${count('AUXILIAR')}/1 auxiliar</span>
-        <span class="badge badge-neutral">${count('AUDITOR')}/1 auditor</span>`;
+        <span class="badge badge-primary">${titulares}/3 principales</span>
+        <span class="badge badge-neutral">${accesitarios} accesitario${accesitarios === 1 ? '' : 's'}</span>`;
 
     root.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
             <div class="min-w-0">
-                <h3 class="section-title">Terna conformada</h3>
+                <h3 class="section-title">Jurados asignados</h3>
                 <div class="flex flex-wrap items-center gap-1.5 mt-2">${summary}</div>
             </div>
-            <a href="asignacion-jurado.php?id=${encodeURIComponent(thesis.id)}" class="btn btn-primary btn-sm shrink-0">
-                <i data-lucide="scale" class="w-3.5 h-3.5"></i>
-                <span>${juries.length ? 'Gestionar jurado' : 'Asignar jurado'}</span>
-            </a>
         </div>
         <div id="expDetJuriesList" class="mt-3">${buildJuradosAsignadosMarkup(juries)}</div>`;
     UI.refreshIcons();
@@ -606,29 +555,9 @@ function renderEstadoFlujo(thesis) {
                 <strong>${UI.escapeHTML(thesis.submission_date ? UI.formatDateTime(thesis.submission_date) : '—')}</strong>
             </div>
             ${lastEvent ? `<div class="flow-status-row"><span class="flow-label">Último movimiento</span><strong class="text-muted">${UI.escapeHTML(lastEvent.description)}</strong></div>` : ''}
-            <div class="flow-actions">
-                <button type="button" class="btn btn-outline" onclick="openSecAction('formal','${encodeURIComponent(thesis.id)}')"><i data-lucide="clipboard-check" width="14" height="14"></i><span>Revisión formal / devolver</span></button>
-            </div>
         </section>`;
     UI.refreshIcons();
 }
-
-window.expDetTab = function (tabId) {
-    const tab = document.querySelector(`#verExpTabs [data-tab="${tabId}"]`);
-    if (tab && window.UI && typeof UI.activateTab === 'function') {
-        UI.activateTab(tab, { emit: false });
-        return;
-    }
-    document.querySelectorAll('#verExpTabs [data-tab]').forEach(t => {
-        const active = t.dataset.tab === tabId;
-        t.classList.toggle('is-active', active);
-        t.setAttribute('aria-selected', String(active));
-    });
-    ['expDetTab1', 'expDetTab2', 'expDetTab3'].forEach(id => {
-        const panel = document.getElementById(id);
-        if (panel) panel.hidden = id !== tabId;
-    });
-};
 
 /* ===================================================================== */
 /* Ver expediente (detalle completo)                                     */
@@ -730,17 +659,17 @@ function renderVerExpedienteInfo(thesis) {
 }
 
 function buildJuradosAsignadosMarkup(juries) {
-    // Orden del procedimiento y etiquetas de la terna de 5 especialistas.
+    // Primero los tres principales y luego sus accesitarios de reserva.
     const ROLE_ORDER = { PRESIDENTE: 1, SECRETARIO: 2, VOCAL: 3, AUXILIAR: 4, AUDITOR: 5, ACCESITARIO: 6, ASESOR: 7, JURADO: 8 };
     const roleLabels = {
-        'PRESIDENTE': 'Presidente · titular',
-        'SECRETARIO': 'Secretario · titular',
-        'VOCAL': 'Vocal · titular',
-        'AUXILIAR': 'Jurado auxiliar · complemento',
-        'AUDITOR': 'Jurado auditor · complemento',
-        'ACCESITARIO': 'Accesitario · sustitución',
+        'PRESIDENTE': 'Presidente',
+        'SECRETARIO': 'Secretario',
+        'VOCAL': 'Vocal',
+        'AUXILIAR': 'Accesitario auxiliar',
+        'AUDITOR': 'Accesitario auditor',
+        'ACCESITARIO': 'Accesitario de reserva',
         'ASESOR': 'Asesor',
-        'VOCAL_SUPLENTE': 'Vocal suplente',
+        'VOCAL_SUPLENTE': 'Accesitario vocal',
         'JURADO': 'Jurado'
     };
     const sorted = (Array.isArray(juries) ? juries : []).slice().sort((a, b) =>
@@ -762,10 +691,9 @@ function buildJuradosAsignadosMarkup(juries) {
     return `
         <div class="stack-xs" style="width:100%">
             ${sorted.map(j => {
-                const category = String(j.category || '').toUpperCase();
-                const categoryBadge = category
-                    ? `<span class="badge badge-neutral shrink-0" style="font-size:9px">${UI.escapeHTML(category)}</span>`
-                    : '';
+                const role = String(j.role || '').toUpperCase();
+                const isPrincipal = ['PRESIDENTE', 'SECRETARIO', 'VOCAL'].includes(role);
+                const assignmentBadge = `<span class="badge ${isPrincipal ? 'badge-primary' : 'badge-neutral'} shrink-0" style="font-size:9px">${isPrincipal ? 'PRINCIPAL' : 'ACCESITARIO'}</span>`;
                 return `
             <div class="list-item">
                 <div class="row gap-2 min-w-0">
@@ -775,10 +703,10 @@ function buildJuradosAsignadosMarkup(juries) {
                             ${UI.escapeHTML(j.teacher_name || 'Jurado no disponible')}
                         </p>
                         <span class="text-muted" style="font-size:.6875rem">
-                            ${UI.escapeHTML(roleLabels[String(j.role || '').toUpperCase()] || j.role || 'Jurado')}
+                            ${UI.escapeHTML(roleLabels[role] || j.role || 'Jurado')}
                         </span>
                     </div>
-                    ${categoryBadge}
+                    ${assignmentBadge}
                 </div>
                 <div class="row gap-2 shrink-0">
                     ${evalBadge(j.evaluation_status)}

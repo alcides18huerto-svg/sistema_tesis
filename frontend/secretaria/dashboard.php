@@ -133,10 +133,10 @@ include '../includes/sidebar.php';
                             <i data-lucide="chevron-right" width="16" height="16"></i>
                         </a>
 
-                        <a href="flujo-etapas.php" class="btn btn-outline btn-block" style="justify-content:space-between">
+                        <a href="subsanacion.php" class="btn btn-outline btn-block" style="justify-content:space-between">
                             <span class="row gap-2">
-                                <i data-lucide="git-branch" width="16" height="16"></i>
-                                <span>Control de etapas</span>
+                                <i data-lucide="file-warning" width="16" height="16"></i>
+                                <span>Subsanaciones</span>
                             </span>
                             <i data-lucide="chevron-right" width="16" height="16"></i>
                         </a>

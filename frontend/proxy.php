@@ -7,7 +7,7 @@
  */
 require_once __DIR__ . '/includes/app_config.php';
 
-set_time_limit(120);
+set_time_limit(600);
 
 $path = $_GET['path'] ?? '';
 if ($path === '') {

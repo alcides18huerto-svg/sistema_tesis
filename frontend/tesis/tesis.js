@@ -27,19 +27,19 @@ async function handleRegisterSubmit(e) {
     e.preventDefault();
     const resultEl = document.getElementById('regResult');
     const title = document.getElementById('regTitle')?.value.trim();
-    const studentCode = document.getElementById('regStudentCode')?.value.trim();
+    const studentId = document.getElementById('regStudentId')?.value.trim();
     const school = document.getElementById('regSchool')?.value.trim();
     const advisor = document.getElementById('regAdvisor')?.value.trim();
     const expediente = document.getElementById('regExpediente')?.value.trim();
 
-    if (!title || !studentCode) {
-        if (resultEl) { resultEl.style.display = 'block'; resultEl.innerHTML = '<p style="color:var(--color-danger);">⚠️ Ingrese el título y el código real del tesista.</p>'; }
+    if (!title || !studentId || !/^\d+$/.test(studentId) || Number(studentId) < 1) {
+        if (resultEl) { resultEl.style.display = 'block'; resultEl.innerHTML = '<p style="color:var(--color-danger);">⚠️ Ingrese el título y un ID válido del tesista.</p>'; }
         return;
     }
 
     const res = await api.post('/theses/', {
         title: title,
-        student_code: studentCode,
+        student_user_id: Number(studentId),
         advisor_name: advisor || '',
         expediente_code: expediente || '',
         school: school || ''

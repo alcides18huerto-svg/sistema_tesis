@@ -98,7 +98,7 @@ const Posgrado = (() => {
 
         const payload = {
             title: document.getElementById('expTitle').value.trim(),
-            student_code: document.getElementById('expStudentCode').value.trim(),
+            student_user_id: Number(document.getElementById('expStudentId').value),
             program_type: document.getElementById('expProgramType').value,
             research_line: document.getElementById('expResearchLine').value,
             stage: 1

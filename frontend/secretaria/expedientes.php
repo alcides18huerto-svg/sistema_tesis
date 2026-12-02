@@ -18,9 +18,9 @@ include '../includes/sidebar.php';
                     <h1 class="page-title">Expedientes</h1>
                     <p class="page-subtitle">Bandeja operativa de Secretaría: revisa requisitos, asigna jurados, da seguimiento y coordina la sustentación con tesista y jurado.</p>
                 </div>
-                <a href="flujo-etapas.php" class="btn btn-primary shrink-0">
-                    <i data-lucide="git-branch" width="16" height="16"></i>
-                    <span>Ver flujo de etapas</span>
+                <a href="subsanacion.php" class="btn btn-primary shrink-0">
+                    <i data-lucide="file-warning" width="16" height="16"></i>
+                    <span>Ver subsanaciones</span>
                 </a>
             </div>
 
@@ -79,9 +79,6 @@ include '../includes/sidebar.php';
                     <div id="expedientePagination" class="mt-2"></div>
                 </div>
             </section>
-
-            <!-- Mensajería con los tesistas -->
-            <div id="mensajeriaRoot"></div>
 
         </div>
     </main>
@@ -145,9 +142,3 @@ $base = rtrim($base, '/');
 <script src="<?php echo htmlspecialchars($base); ?>/js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: time(); ?>"></script>
 <script src="<?php echo htmlspecialchars($base); ?>/js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: time(); ?>"></script>
 <script src="<?php echo htmlspecialchars($base); ?>/secretaria/secretaria.js?v=<?php echo @filemtime(__DIR__ . '/secretaria.js') ?: time(); ?>"></script>
-<script src="<?php echo htmlspecialchars($base); ?>/js/mensajeria.js?v=<?php echo @filemtime(__DIR__ . '/../js/mensajeria.js') ?: time(); ?>"></script>
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    if (window.Mensajeria) Mensajeria.mount({ containerId: 'mensajeriaRoot' });
-});
-</script>

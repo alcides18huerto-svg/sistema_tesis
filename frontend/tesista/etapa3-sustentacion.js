@@ -290,7 +290,7 @@ const Etapa3Sustentacion = (() => {
         const faltan = window.StageDocuments
             ? window.StageDocuments.missingForStage('SUSTENTACION', docs, { observado }) : [];
         const aviso = faltan.length
-            ? `<p class="text-xs text-amber-700">Faltan documentos: ${esc(faltan.join(', '))}</p>`
+            ? ''
             : `<span class="badge badge-neutral">${status === 'en_revision' ? 'En revisión por el jurado' : 'Documentos completos'}</span>`;
         const docsHtml = window.StageDocuments
             ? window.StageDocuments.uploadFieldsHtml('SUSTENTACION', docs, {
@@ -365,7 +365,7 @@ const Etapa3Sustentacion = (() => {
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Ejemplar listo para defensa</p>
-                    <p class="dropzone-hint">PDF · Máx. 20 MB</p>
+                    <p class="dropzone-hint">PDF · Máx. 150 MB</p>
                     <input type="file" accept=".pdf,application/pdf" data-file-input data-doc-type="TESIS_FINAL">
                 </label>
             </div>
@@ -381,7 +381,7 @@ const Etapa3Sustentacion = (() => {
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-text" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Recibo final de pago</p>
-                    <p class="dropzone-hint">PDF o DOCX · Máx. 20 MB</p>
+                    <p class="dropzone-hint">PDF o DOCX · Máx. 150 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="RECIBO_SUSTENTACION">
                 </label>
             </div>
@@ -397,7 +397,7 @@ const Etapa3Sustentacion = (() => {
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-signature" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Solicitud de sustentación</p>
-                    <p class="dropzone-hint">PDF o DOCX · Máx. 20 MB</p>
+                    <p class="dropzone-hint">PDF o DOCX · Máx. 150 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="SOLICITUD_SUSTENTACION">
                 </label>
             </div>

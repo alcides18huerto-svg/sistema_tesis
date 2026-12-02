@@ -129,8 +129,8 @@ include '../includes/sidebar.php';
                 <div id="uf_student_fields" class="stack-sm" style="border-top:1px solid var(--border-soft);padding-top:.875rem">
                     <div class="form-grid">
                         <div class="field">
-                            <label for="uf_student_code" class="label">Código de tesista *</label>
-                            <input type="text" id="uf_student_code" class="input" placeholder="Ej: 2019110234">
+                            <label for="uf_student_code" class="label">ID del tesista *</label>
+                            <input type="text" id="uf_student_code" class="input" placeholder="Ingrese el ID del tesista">
                         </div>
                         <div class="field">
                             <label for="uf_school" class="label">Escuela profesional</label>

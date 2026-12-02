@@ -5,3 +5,9 @@
 <FilesMatch "(?i)(\.ini|\.log|\.bak|\.old|\.sql)$">
     Require all denied
 </FilesMatch>
+
+# Archivos de tesis: hasta 150 MB por archivo; margen para multipart/form-data.
+php_value upload_max_filesize 150M
+php_value post_max_size 160M
+php_value max_execution_time 600
+php_value max_input_time 600

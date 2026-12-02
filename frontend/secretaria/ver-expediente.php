@@ -20,7 +20,7 @@ include '../includes/sidebar.php';
                     </div>
                     <div class="min-w-0">
                         <h1 class="page-title" id="verExpTitle">Cargando expediente…</h1>
-                        <p class="page-subtitle">Detalle del expediente: verifica requisitos, revisa jurado asignado y da seguimiento al flujo con tesista y jurado.</p>
+                        <p class="page-subtitle">Consulta el seguimiento del expediente y los jurados principales y accesitarios asignados.</p>
                     </div>
                 </div>
                 <a href="expedientes.php" class="btn btn-outline shrink-0">
@@ -32,27 +32,15 @@ include '../includes/sidebar.php';
 
             <div id="verExpSlaBanner" class="ver-exp-sla" hidden></div>
 
-            <!-- Una sola barra de pestañas, en orden de procedimiento. UI.initTabs la cablea. -->
-            <nav id="verExpTabs" class="tabs-nav" data-tabs="auto" role="tablist" aria-label="Pasos del expediente">
-                <button type="button" class="tab-btn" role="tab" data-tab="expDetTab1" aria-controls="expDetTab1" aria-selected="true">
-                    <span class="tab-num w-5 h-5 rounded-full bg-[#f0fdf4] text-[#166534] text-[10px] font-black flex items-center justify-center shrink-0">1</span>
-                    <i data-lucide="list-checks" width="15" height="15"></i><span>Requisitos</span>
-                </button>
-                <button type="button" class="tab-btn" role="tab" data-tab="expDetTab2" aria-controls="expDetTab2" aria-selected="false">
-                    <span class="tab-num w-5 h-5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-black flex items-center justify-center shrink-0">2</span>
-                    <i data-lucide="users" width="15" height="15"></i><span>Jurado</span>
-                </button>
-                <button type="button" class="tab-btn" role="tab" data-tab="expDetTab3" aria-controls="expDetTab3" aria-selected="false">
-                    <span class="tab-num w-5 h-5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-black flex items-center justify-center shrink-0">3</span>
-                    <i data-lucide="activity" width="15" height="15"></i><span>Seguimiento</span>
-                </button>
-            </nav>
-
-            <div id="expDetTab1" class="card card-pad" role="tabpanel" aria-label="Requisitos"></div>
-            <div id="expDetTab2" class="card card-pad" role="tabpanel" aria-label="Jurado" hidden></div>
-            <div id="expDetTab3" role="tabpanel" aria-label="Seguimiento" hidden>
+            <!-- Seguimiento y jurados visibles juntos en una sola pantalla. -->
+            <section id="expDetTab3" class="card card-pad" aria-label="Seguimiento">
+                <div class="section-title mb-3">
+                    <i data-lucide="activity" width="16" height="16"></i>
+                    <span>Seguimiento</span>
+                </div>
                 <div id="expDetFlowStatus"></div>
-            </div>
+            </section>
+            <section id="expDetTab2" class="card card-pad" aria-label="Jurados asignados"></section>
 
             <!-- Resumen del expediente -->
             <section class="panel">
@@ -88,23 +76,6 @@ include '../includes/sidebar.php';
 
         </div>
     </main>
-</div>
-
-<!-- Modal: revisión formal (Secretaría) -->
-<div id="secActionModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="secActionTitle">
-    <div class="absolute inset-0" onclick="closeSecActionModal()" aria-hidden="true"></div>
-    <div class="relative w-full max-w-lg max-h-[90vh] flex flex-col bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
-        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
-            <div class="section-title min-w-0">
-                <i data-lucide="clipboard-check" width="17" height="17" style="color:var(--c-slate-500)"></i>
-                <span id="secActionTitle">Acción de Secretaría</span>
-            </div>
-            <button type="button" class="btn btn-outline btn-icon btn-sm shrink-0" onclick="closeSecActionModal()" aria-label="Cerrar">
-                <i data-lucide="x" width="16" height="16"></i>
-            </button>
-        </div>
-        <div id="secActionBody" class="p-5 overflow-y-auto space-y-4"></div>
-    </div>
 </div>
 
 <?php include '../includes/footer.php'; ?>

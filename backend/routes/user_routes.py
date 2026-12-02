@@ -163,7 +163,7 @@ def create_user():
     if role_name not in ROLES_LIST:
         return jsonify({"error": f"Rol no permitido: {role.name}"}), 400
     if role_name == ROLE_TESISTA and not data.get('student_code'):
-        return jsonify({"error": "El código de tesista es obligatorio."}), 400
+        return jsonify({"error": "El ID del tesista es obligatorio."}), 400
     user = User(
         email=data['email'].strip().lower(),
         first_name=data['first_name'].strip(),
@@ -252,7 +252,7 @@ def deactivate_user(user_id):
 
 
 def _delete_jury(jury):
-    """Elimina una asignaci��n de jurado con sus evaluaciones y observaciones."""
+    """Elimina una asignación de jurado con sus evaluaciones y observaciones."""
     eval_ids = [e.id for e in Evaluation.query.filter_by(jury_id=jury.id).all()]
     if eval_ids:
         Observation.query.filter(Observation.evaluation_id.in_(eval_ids)).delete(synchronize_session=False)
@@ -360,7 +360,7 @@ def delete_user_permanent(user_id):
         return jsonify({"error": "No se pudo eliminar el usuario. Verifique dependencias."}), 400
 
     AuditService.log(
-        f"Eliminaci��n permanente de usuario ID {user_id}",
+        f"Eliminación permanente de usuario ID {user_id}",
         user_id=get_request_user().id if get_request_user() else None,
         entity_type="USER", entity_id=user_id,
     )
@@ -385,12 +385,12 @@ def set_accesitarios_setting():
     SystemSetting.set('accesitarios_enabled', '1' if enabled else '0')
     db.session.commit()
     AuditService.log(
-        f"Configuraci��n accesitarios {'habilitada' if enabled else 'deshabilitada'}",
+        f"Configuración accesitarios {'habilitada' if enabled else 'deshabilitada'}",
         user_id=get_request_user().id if get_request_user() else None,
         entity_type="SETTINGS", entity_id=None,
     )
     return jsonify({
-        "message": "Configuraci��n actualizada",
+        "message": "Configuración actualizada",
         "accesitarios_enabled": enabled,
         "accesitarios_max": 2 if enabled else 1,
     }), 200

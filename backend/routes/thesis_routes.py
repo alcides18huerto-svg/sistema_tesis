@@ -246,6 +246,7 @@ def list_theses():
             "author": author_name,
             "student_id": t.student_id,
             "student_code": (t.author.student_code if t.author else None),
+            "jury_teacher_ids": [j.teacher_id for j in t.juries if is_active_jury(j)],
             "advisor_name": t.advisor_name,
             "advisor_teacher_id": getattr(t, 'advisor_teacher_id', None),
             "formal_review_status": getattr(t, 'formal_review_status', 'PENDIENTE') or 'PENDIENTE',
@@ -631,6 +632,7 @@ def create_thesis():
     data = request.get_json() or {}
     title = data.get('title')
     student_code = data.get('student_code')
+    student_user_id = data.get('student_user_id')
     advisor_name = sanitize_string(data.get('advisor_name', ''))
     expediente_code = sanitize_string(data.get('expediente_code', ''))
     letter_number = sanitize_string(data.get('letter_number', ''))
@@ -638,13 +640,23 @@ def create_thesis():
     if advisor_error:
         return advisor_error
 
-    if not title or not student_code:
-        return jsonify({"error": "Faltan datos obligatorios (título, código de tesista)"}), 400
+    if not title or (not student_code and not student_user_id):
+        return jsonify({"error": "Faltan datos obligatorios (título, ID del tesista)"}), 400
 
     if request_user_is_secretaria_or_admin():
-        student = Student.query.filter_by(student_code=student_code).first()
+        if student_user_id is not None:
+            try:
+                student_user_id = int(student_user_id)
+            except (TypeError, ValueError):
+                return jsonify({"error": "El ID del tesista debe ser un número entero válido"}), 400
+            if student_user_id < 1:
+                return jsonify({"error": "El ID del tesista debe ser mayor que cero"}), 400
+            student = Student.query.filter_by(user_id=student_user_id).first()
+        else:
+            # Compatibilidad con clientes antiguos que todavía envían código.
+            student = Student.query.filter_by(student_code=student_code).first()
         if not student:
-            return jsonify({"error": "Tesista no encontrado en la base de datos"}), 404
+            return jsonify({"error": "No existe un tesista con ese ID"}), 404
     else:
         student = Student.query.filter_by(user_id=get_jwt_identity()).first()
         if not student:

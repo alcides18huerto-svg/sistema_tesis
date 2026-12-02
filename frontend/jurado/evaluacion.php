@@ -95,41 +95,6 @@ include '../includes/sidebar.php';
                     </div>
                 </section>
 
-                <!-- Panel izquierdo: Rúbrica de Sustentación (solo SUSTENTACION) -->
-                <section id="rubricPanel" class="panel hidden" style="min-height:34rem">
-                    <div class="card-header">
-                        <div>
-                            <div class="section-title">
-                                <i data-lucide="clipboard-check" width="17" height="17" style="color:var(--c-primary)"></i>
-                                Rúbrica de Evaluación
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="card-body stack">
-                        <div class="field">
-                            <label class="label" for="rubric_dominio">Dominio del tema</label>
-                            <input type="number" id="rubric_dominio" class="input rubric-input"
-                                   min="0" max="20" step="1" placeholder="0 - 20">
-                        </div>
-                        <div class="field">
-                            <label class="label" for="rubric_metodologia">Metodología</label>
-                            <input type="number" id="rubric_metodologia" class="input rubric-input"
-                                   min="0" max="20" step="1" placeholder="0 - 20">
-                        </div>
-                        <div class="field">
-                            <label class="label" for="rubric_defensa">Defensa y respuestas</label>
-                            <input type="number" id="rubric_defensa" class="input rubric-input"
-                                   min="0" max="20" step="1" placeholder="0 - 20">
-                        </div>
-
-                        <div class="row-between" style="padding:.75rem;background:var(--c-slate-50);border-radius:.5rem;margin-top:.5rem">
-                            <span class="font-semibold" style="font-size:.8125rem">Promedio</span>
-                            <span class="page-title" style="font-size:1.25rem" id="rubric_total">—</span>
-                        </div>
-                    </div>
-                </section>
-
                 <!-- Dictamen -->
                 <section class="panel" style="min-height:34rem">
                     <div class="card-header">
@@ -167,27 +132,6 @@ include '../includes/sidebar.php';
                             <label class="label" for="comments">Comentarios generales <span class="text-muted" style="font-weight:400">(opcional)</span></label>
                             <textarea id="comments" class="textarea" rows="4"
                                 placeholder="Escriba sus comentarios y recomendaciones generales para el tesista…"></textarea>
-                        </div>
-
-                        <!-- Observaciones puntuales del jurado -->
-                        <div class="field" style="margin-top:1rem">
-                            <label class="label" for="obsInput">
-                                Observaciones por sección
-                                <span class="badge badge-neutral" id="obsCount">0</span>
-                            </label>
-                            <div class="row gap-2 row-wrap">
-                                <input type="text" id="obsInput" class="input flex-1"
-                                       placeholder="Ej: Ampliar el marco teórico, capítulo II…">
-                                <input type="number" id="obsPage" class="input" style="width:5.5rem"
-                                       min="1" placeholder="Pág.">
-                                <button type="button" id="addObsBtn" class="btn btn-outline btn-sm">
-                                    <i data-lucide="plus" width="14" height="14"></i><span>Agregar</span>
-                                </button>
-                            </div>
-                            <div id="obsEmptyState" class="text-muted" style="font-size:.75rem;padding:.75rem 0">
-                                Sin observaciones registradas.
-                            </div>
-                            <ul id="obsList" class="stack-sm" style="margin-top:.25rem"></ul>
                         </div>
 
                         <button type="button" id="btnSubmitEval" class="btn btn-primary btn-block" style="margin-top:auto">

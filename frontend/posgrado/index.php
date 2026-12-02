@@ -100,8 +100,8 @@ include '../includes/sidebar.php';
                             </div>
 
                             <div class="field">
-                                <label class="label text-xs" id="lblStudentCode">Código de Tesista *</label>
-                                <input type="text" id="expStudentCode" class="input text-xs" required placeholder="Ej: EST2026">
+                                <label class="label text-xs" id="lblStudentId">ID del Tesista *</label>
+                                <input type="number" id="expStudentId" class="input text-xs" min="1" step="1" required placeholder="Ej: 25">
                             </div>
 
                             <div class="field">

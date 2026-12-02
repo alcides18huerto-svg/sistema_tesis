@@ -34,14 +34,15 @@ $menus = [
     'JURADO' => [
         ['jurado/listado.php',      'inbox',           '1. Tesis Asignadas'],
         ['jurado/evaluacion.php',   'clipboard-check', '2. Revisión y Dictamen'],
-        ['jurado/flujo-etapas.php', 'calendar-clock',  '3. Sustentaciones'],
+        ['jurado/mensajes.php',     'message-square',   '3. Mensajes'],
     ],
     'SECRETARIA' => [
         ['secretaria/dashboard.php',         'layout-grid',    'Panel de Control'],
         ['secretaria/expedientes.php',       'folder',         '1. Expedientes'],
         ['secretaria/asignacion-jurado.php', 'scale',          '2. Asignar Jurados'],
-        ['secretaria/flujo-etapas.php',      'git-branch',     '3. Flujo y Visto Bueno'],
+        ['secretaria/subsanacion.php',       'file-warning',   '3. Subsanación'],
         ['secretaria/agenda.php',            'calendar-range', '4. Sustentaciones'],
+        ['secretaria/mensajes.php',          'message-square', '5. Mensajes'],
     ],
 ];
 $items = $menus[$role] ?? [['dashboard/dashboard.php', 'layout-dashboard', 'Dashboard']];
@@ -54,10 +55,11 @@ $mobile_labels = [
     '1. Proyecto' => 'Proyecto',         '2. Borrador' => 'Borrador',
     '3. Sustentación' => 'Sustent.',     'Mensajes' => 'Mensajes',
     '1. Tesis Asignadas' => 'Tesis',     '2. Revisión y Dictamen' => 'Dictamen',
-    '3. Sustentaciones' => 'Sustent.',
+    '3. Sustentaciones' => 'Sustent.',       '3. Mensajes' => 'Mensajes',
     'Panel de Control' => 'Panel',       '1. Expedientes' => 'Exped.',
-    '2. Asignar Jurados' => 'Jurados',   '3. Flujo y Visto Bueno' => 'Flujo',
-    '4. Sustentaciones' => 'Agenda',     'Dashboard' => 'Inicio',
+    '2. Asignar Jurados' => 'Jurados',   '3. Subsanación' => 'Subsanar',
+    '4. Sustentaciones' => 'Agenda',     '5. Mensajes' => 'Mensajes',
+    'Dashboard' => 'Inicio',
     'Reportes' => 'Reportes',
 ];
 

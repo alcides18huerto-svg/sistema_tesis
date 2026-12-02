@@ -43,7 +43,7 @@ window.onAcademicLineChange = function () {
     const line = document.getElementById('expAcademicLine')?.value || 'M2.1';
     const select = document.getElementById('expProgramType');
     const lblTitle = document.getElementById('lblExpTitle');
-    const lblStudent = document.getElementById('lblStudentCode');
+    const lblStudent = document.getElementById('lblStudentId');
 
     const programs = (academicCatalog && academicCatalog[line]?.programs?.map(p => p.name))
         || PROGRAMS_BY_LINE[line]
@@ -60,7 +60,7 @@ window.onAcademicLineChange = function () {
     }
 
     if (lblStudent) {
-        lblStudent.textContent = 'Código de Tesista *';
+        lblStudent.textContent = 'ID del Tesista *';
     }
 };
 
@@ -69,11 +69,11 @@ window.handleCreateExpediente = async function (event) {
     const btn = document.getElementById('btnSubmitExpediente');
     const line = document.getElementById('expAcademicLine')?.value || 'M2.1';
     const title = (document.getElementById('expTitle')?.value || '').trim();
-    const studentCode = (document.getElementById('expStudentCode')?.value || '').trim();
+    const studentId = (document.getElementById('expStudentId')?.value || '').trim();
     const programType = (document.getElementById('expProgramType')?.value || '').trim();
     const researchLine = (document.getElementById('expResearchLine')?.value || '').trim();
 
-    if (!title || !studentCode) {
+    if (!title || !studentId || !/^\d+$/.test(studentId) || Number(studentId) < 1) {
         UI.notify('Por favor complete todos los campos obligatorios.', 'error');
         return;
     }
@@ -83,7 +83,7 @@ window.handleCreateExpediente = async function (event) {
     try {
         const payload = {
             title,
-            student_code: studentCode,
+            student_user_id: Number(studentId),
             academic_line: line,
             program_type: programType,
             research_line: researchLine,

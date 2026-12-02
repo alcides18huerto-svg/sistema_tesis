@@ -572,19 +572,10 @@ async function initEvaluationView() {
     UI.refreshIcons();
 }
 
-/** Adapta la interfaz según la etapa: rúbrica para SUSTENTACION e informe firmado en todas las etapas. */
+/** Mantiene la evaluación en dos paneles: informe firmado y dictamen. */
 function adaptEvaluationUI(stage, thesis) {
-    const rubricPanel = document.getElementById('rubricPanel');
     const grid = document.querySelector('.jury-eval-grid');
-    const stageCfg = STAGES[stage] || STAGES.PROYECTO;
-
-    if (stageCfg.mode === 'rubric') {
-        if (rubricPanel) rubricPanel.classList.remove('hidden');
-        grid?.classList.add('has-rubric');
-    } else {
-        if (rubricPanel) rubricPanel.classList.add('hidden');
-        grid?.classList.remove('has-rubric');
-    }
+    grid?.classList.remove('has-rubric');
 
     // Modo lectura si la etapa ya fue superada
     const currentStage = thesis?.current_stage || 'PROYECTO';

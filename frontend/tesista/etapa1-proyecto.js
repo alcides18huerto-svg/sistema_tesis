@@ -272,7 +272,7 @@ const Etapa1Proyecto = (() => {
                    <i data-lucide="send" class="w-4 h-4"></i><span>Enviar a revisión</span>
                </button>`
             : faltan.length
-                ? `<p class="text-xs text-amber-700">Faltan documentos: ${esc(faltan.join(', '))}</p>`
+                ? ''
                 : `<span class="badge badge-neutral">${status === 'en_revision' ? 'En revisión por el jurado' : 'Esperando habilitación'}</span>`;
         const docsHtml = status !== 'observado' && window.StageDocuments
             ? window.StageDocuments.uploadFieldsHtml('PROYECTO', docs, {
@@ -421,7 +421,7 @@ const Etapa1Proyecto = (() => {
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Carta de aceptación del asesor</p>
-                    <p class="dropzone-hint">PDF, DOC o DOCX · Máx. 20 MB</p>
+                    <p class="dropzone-hint">PDF, DOC o DOCX · Máx. 150 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="CARTA_APROBACION">
                 </label>
             </div>
@@ -491,7 +491,7 @@ const Etapa1Proyecto = (() => {
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Reporte de similitud</p>
-                    <p class="dropzone-hint">PDF · Máx. 20 MB</p>
+                    <p class="dropzone-hint">PDF · Máx. 150 MB</p>
                     <input type="file" accept=".pdf,application/pdf" data-file-input data-doc-type="REPORTE_SIMILITUD">
                 </label>
             </div>
@@ -507,7 +507,7 @@ const Etapa1Proyecto = (() => {
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-text" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Proyecto de tesis digital</p>
-                    <p class="dropzone-hint">PDF o Word · Máx. 20 MB</p>
+                    <p class="dropzone-hint">PDF o Word · Máx. 150 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="PROYECTO">
                 </label>
             </div>
@@ -608,7 +608,7 @@ const Etapa1Proyecto = (() => {
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="refresh-cw" class="w-5 h-5 text-amber-600"></i></div>
                     <p class="dropzone-title">Proyecto corregido</p>
-                    <p class="dropzone-hint">PDF o DOCX · Máx. 20 MB</p>
+                    <p class="dropzone-hint">PDF o DOCX · Máx. 150 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="PROYECTO_CORREGIDO">
                 </label>
             </div>

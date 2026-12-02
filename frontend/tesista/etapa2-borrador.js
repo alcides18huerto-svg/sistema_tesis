@@ -294,7 +294,7 @@ const Etapa2Borrador = (() => {
                    <i data-lucide="send" class="w-4 h-4"></i><span>Enviar a revisión</span>
                </button>`
             : faltan.length
-                ? `<p class="text-xs text-amber-700">Faltan documentos: ${esc(faltan.join(', '))}</p>`
+                ? ''
                 : `<span class="badge badge-neutral">${status === 'en_revision' ? 'En revisión por el jurado' : 'Esperando habilitación'}</span>`;
         const docsHtml = status !== 'observado' && window.StageDocuments
             ? window.StageDocuments.uploadFieldsHtml('BORRADOR', docs, {
@@ -403,7 +403,7 @@ const Etapa2Borrador = (() => {
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Informe de conformidad del asesor</p>
-                    <p class="dropzone-hint">PDF, DOC o DOCX · Máx. 20 MB</p>
+                    <p class="dropzone-hint">PDF, DOC o DOCX · Máx. 150 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="CONFORMIDAD_ASESOR">
                 </label>
             </div>
@@ -419,7 +419,7 @@ const Etapa2Borrador = (() => {
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-text" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Borrador de tesis digital</p>
-                    <p class="dropzone-hint">PDF o Word · Máx. 20 MB</p>
+                    <p class="dropzone-hint">PDF o Word · Máx. 150 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="BORRADOR">
                 </label>
             </div>
@@ -435,7 +435,7 @@ const Etapa2Borrador = (() => {
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="receipt" class="w-5 h-5 text-[#14532d]"></i></div>
                     <p class="dropzone-title">Comprobante de pago</p>
-                    <p class="dropzone-hint">PDF o Word · Máx. 20 MB</p>
+                    <p class="dropzone-hint">PDF o Word · Máx. 150 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="BOLETA_PAGO">
                 </label>
             </div>
@@ -547,7 +547,7 @@ const Etapa2Borrador = (() => {
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="refresh-cw" class="w-5 h-5 text-amber-600"></i></div>
                     <p class="dropzone-title">Borrador corregido</p>
-                    <p class="dropzone-hint">PDF o DOCX · Máx. 20 MB</p>
+                    <p class="dropzone-hint">PDF o DOCX · Máx. 150 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="BORRADOR_CORREGIDO">
                 </label>
             </div>

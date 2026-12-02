@@ -547,8 +547,8 @@ function timelineDot(state) {
 /* Mesa de partes                                                        */
 /* ===================================================================== */
 
-/** Máximo permitido por documento (igual que el backend: 20 MB). */
-const REQUEST_DOC_MAX_MB = 20;
+/** Máximo permitido por documento (igual que el backend: 150 MB). */
+const REQUEST_DOC_MAX_MB = 150;
 
 /** Extensiones aceptadas para los adjuntos de la solicitud. */
 const REQUEST_DOC_EXTENSIONS = ['.pdf', '.doc', '.docx'];
@@ -763,7 +763,7 @@ function setupRequestDropZones() {
     }
 }
 
-/** Valida y muestra un adjunto (PDF/DOC/DOCX, máximo 20 MB). */
+/** Valida y muestra un adjunto (PDF/DOC/DOCX, máximo 150 MB). */
 function applyRequestFile(file, fileInput, field) {
     const dropZone = document.getElementById(field.dropzone);
     const nameDisplay = document.getElementById(field.label);
