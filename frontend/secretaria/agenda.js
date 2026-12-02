@@ -40,6 +40,8 @@ function initAgenda() {
         renderAgenda();
     });
 
+    document.getElementById('agendaActaResult')?.addEventListener('change', updateActaScoreRequirement);
+
     // Cargar posible tesis preseleccionada por ?id=en el URL
     const urlParams = new URLSearchParams(window.location.search);
     const preselectedId = urlParams.get('id');
@@ -262,6 +264,12 @@ function verSustentacion(id) {
     const footer = document.getElementById('agendaActaFooter');
     if (!body) return;
 
+    const resultField = document.getElementById('agendaActaResult');
+    const scoreField = document.getElementById('agendaActaScore');
+    if (resultField) resultField.value = thes.defense_result || '';
+    if (scoreField) scoreField.value = thes.defense_score ?? '';
+    updateActaScoreRequirement();
+
     body.innerHTML = `
         <div class="agenda-acta">
             <p><strong>Expediente:</strong> ${UI.escapeHTML(thes.expediente_code || UI.expedientCode(thes.id))}</p>
@@ -285,11 +293,38 @@ function verSustentacion(id) {
 }
 
 async function registrarActa(id) {
-    const res = await api.post(`/theses/${encodeURIComponent(id)}/defense-act`, {});
+    const result = document.getElementById('agendaActaResult')?.value;
+    const scoreInput = document.getElementById('agendaActaScore');
+    const score = scoreInput?.value;
+    if (!result) {
+        UI.notify('Seleccione el resultado de la sustentación.', 'error');
+        return;
+    }
+    if (result !== 'DESAPROBADO' && (score === '' || score === undefined)) {
+        UI.notify('Registre la nota para un resultado aprobatorio.', 'error');
+        return;
+    }
+    const res = await api.post(`/theses/${encodeURIComponent(id)}/defense-act`, {
+        result,
+        score: score === '' || score === undefined ? null : Number(score),
+    });
     if (res && res.error) { UI.notify(res.error, 'error'); return; }
     UI.notify(res.message || 'Acta de sustentación registrada y firmada', 'success');
     loadAgenda();
     closeAgendaActa();
+}
+
+function updateActaScoreRequirement() {
+    const result = document.getElementById('agendaActaResult')?.value;
+    const score = document.getElementById('agendaActaScore');
+    const field = document.getElementById('agendaActaScoreField');
+    if (!score || !field) return;
+    const required = result !== 'DESAPROBADO';
+    score.required = required;
+    score.disabled = result === '';
+    field.classList.toggle('opacity-50', result === '');
+    const label = field.querySelector('label');
+    if (label) label.textContent = required ? 'Nota (0–20) *' : 'Nota (opcional, 0–20)';
 }
 
 function closeAgendaActa() {

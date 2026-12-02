@@ -41,7 +41,31 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.getElementById('thesisTitle')) loadThesisDetail();
     if (document.getElementById('evalStageTitle')) initEvaluationView();
     if (document.getElementById('aiReviewBtn')) initAiReview();
+    document.getElementById('juriesList')?.addEventListener('click', handleJuryAssignmentResponse);
 });
+
+async function handleJuryAssignmentResponse(event) {
+    const button = event.target.closest('[data-jury-response]');
+    if (!button) return;
+    const action = button.dataset.juryResponse;
+    const juryId = Number(button.dataset.juryId);
+    if (!juryId || !['accept', 'reject'].includes(action)) return;
+    if (action === 'reject' && !window.confirm('¿Confirma que desea rechazar esta asignación? Secretaría recibirá una notificación.')) return;
+
+    button.disabled = true;
+    try {
+        const response = await api.post(`/juries/${juryId}/${action}`, {});
+        if (response?.error) throw new Error(response.error);
+        UI.notify(response?.message || 'Respuesta registrada.', 'success');
+        const thesisId = button.dataset.thesisId;
+        const thesis = await api.get(`/theses/${thesisId}`);
+        if (thesis?.error || !Array.isArray(thesis?.juries)) throw new Error(thesis?.error || 'No se pudo actualizar la lista de jurados.');
+        renderJuries(thesis.juries, thesis.my_jury, thesisId);
+    } catch (error) {
+        UI.notify(error.message || 'No se pudo registrar la respuesta.', 'error');
+        button.disabled = false;
+    }
+}
 
 /* ===================================================================== */
 /* Bandeja de entrada                                                    */
@@ -303,7 +327,7 @@ async function loadThesisDetail() {
     renderThesisHeader(thesis);
     renderThesisMeta(thesis);
     renderStageTabs(thesis, activeStage);
-    renderJuries(thesis.juries || [], thesis.my_jury);
+    renderJuries(thesis.juries || [], thesis.my_jury, id);
 
     // Plantilla Word + justificación del dictamen, dentro de la pestaña activa.
     const evalLink = document.getElementById('justificacionEvalLink');
@@ -383,7 +407,7 @@ function renderThesisMeta(t) {
     if (stageInfo) stageInfo.innerHTML = renderStageBadge(t.current_stage || 'PROYECTO');
 }
 
-function renderJuries(juries, myJury) {
+function renderJuries(juries, myJury, thesisId) {
     const list = document.getElementById('juriesList');
     if (!list) return;
     const myJuryId = Number(myJury?.jury_id || myJury?.id || 0);
@@ -433,6 +457,13 @@ function renderJuries(juries, myJury) {
                 ? '<span class="badge badge-danger shrink-0">Rechazado</span>'
                 : '<span class="badge badge-warning shrink-0" title="Pendiente de confirmar participación">Asignado</span>');
 
+        const isMyAssignment = Number(j.jury_id || j.id) === myJuryId;
+        const responseActions = isMyAssignment && j.status === 'ASIGNADO'
+            ? `<div class="row gap-2 mt-2">
+                <button type="button" class="btn btn-primary btn-sm" data-jury-response="accept" data-jury-id="${Number(j.jury_id || j.id)}" data-thesis-id="${Number(thesisId || j.thesis_id || '')}">Aceptar asignación</button>
+                <button type="button" class="btn btn-outline btn-sm" data-jury-response="reject" data-jury-id="${Number(j.jury_id || j.id)}" data-thesis-id="${Number(thesisId || j.thesis_id || '')}">Rechazar</button>
+              </div>` : '';
+
         return `
         <li class="list-item">
             <div class="row gap-2 min-w-0">
@@ -449,6 +480,7 @@ function renderJuries(juries, myJury) {
                 ${juryStatusBadge}
                 <span class="badge ${tone}">${UI.escapeHTML(status)}</span>
             </div>
+            ${responseActions}
         </li>`;
     }).join('');
 

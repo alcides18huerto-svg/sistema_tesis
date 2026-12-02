@@ -115,12 +115,27 @@ include '../includes/sidebar.php';
 <!-- Modal: detalle de una sustentación (acta final) -->
 <div id="agendaActaModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
      role="dialog" aria-modal="true" aria-labelledby="agendaActaTitle">
-    <div class="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+    <div class="relative w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
         <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
             <div class="section-title"><i data-lucide="file-signature" width="17" height="17" style="color:var(--c-primary)"></i>Acta de sustentación</div>
             <button type="button" class="btn btn-outline btn-icon btn-sm" onclick="closeAgendaActa()" aria-label="Cerrar"><i data-lucide="x" width="16" height="16"></i></button>
         </div>
         <div id="agendaActaBody" class="card-body stack-sm" style="padding:1.25rem"></div>
+        <div id="agendaActaFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3 px-5 pb-4">
+            <div class="field">
+                <label for="agendaActaResult" class="label">Resultado *</label>
+                <select id="agendaActaResult" class="select" required>
+                    <option value="">Seleccionar resultado</option>
+                    <option value="UNANIMIDAD">Aprobado por unanimidad</option>
+                    <option value="MAYORIA">Aprobado por mayoría</option>
+                    <option value="DESAPROBADO">Desaprobado</option>
+                </select>
+            </div>
+            <div class="field" id="agendaActaScoreField">
+                <label for="agendaActaScore" class="label">Nota (0–20) *</label>
+                <input type="number" id="agendaActaScore" class="input" min="0" max="20" step="0.1" inputmode="decimal" required>
+            </div>
+        </div>
         <div id="agendaActaFooter" class="px-5 py-4 border-t border-slate-200 bg-slate-50 flex gap-2 row-wrap"></div>
     </div>
 </div>
