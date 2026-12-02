@@ -183,7 +183,7 @@ class TestMessagesBoundToStudent(unittest.TestCase):
     def test_message_to_wrong_student_rejected(self):
         resp = self._post(self.other_id)
         self.assertEqual(resp.status_code, 400)
-        self.assertIn('tesista titular', resp.get_json()['error'])
+        self.assertIn('destinatario no está asignado', resp.get_json()['error'])
 
     def test_message_to_thesis_owner_accepted(self):
         resp = self._post(self.owner_id)

@@ -371,24 +371,11 @@ include '../includes/sidebar.php';
                             <p class="text-xs text-slate-400 text-center py-4">Sin observaciones registradas.</p>
                         </div>
 
-                        <!-- Emisión de Dictamen / Informe de Aptitud -->
+                        <!-- Dictamen del jurado -->
                         <div class="border-t border-slate-200 pt-4 space-y-3">
-                            <p class="text-xs font-bold text-slate-800">Emisión de Dictamen del Proyecto:</p>
-                            <div class="grid grid-cols-3 gap-1.5">
-                                <button type="button" onclick="submitVerdict('APROBADO')" class="btn btn-sm bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">
-                                    ✓ Aprobar
-                                </button>
-                                <button type="button" onclick="submitVerdict('OBSERVADO')" class="btn btn-sm bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold">
-                                    ⚠ Observar
-                                </button>
-                                <button type="button" onclick="submitVerdict('RECHAZADO')" class="btn btn-sm bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold">
-                                    ✗ Rechazar
-                                </button>
-                            </div>
-                            <button type="button" onclick="generateAptitudeReport()" class="btn btn-outline btn-block text-xs py-2">
-                                <i data-lucide="file-check" class="w-3.5 h-3.5 text-emerald-600"></i>
-                                <span>Generar Informe de Aptitud</span>
-                            </button>
+                            <p class="text-xs font-bold text-slate-800">Dictamen del jurado</p>
+                            <p class="text-xs text-slate-600">Cada miembro del jurado registra su evaluación y adjunta su informe firmado desde el portal del Jurado. Secretaría puede consultar aquí las observaciones y dar seguimiento; la etapa avanza cuando se completa la evaluación requerida.</p>
+                            <p class="text-xs text-slate-500">Estado del expediente: <strong id="revThesisStatus">Seleccione un expediente</strong></p>
                         </div>
                     </section>
 

@@ -208,6 +208,29 @@ def test_defense_and_act(app, client):
     assert res_act.get_json()["score"] == 18.5
 
 
+def test_schedule_defense_requires_approved_thesis(app, client):
+    token = _get_token(app, "sec@unheval.edu.pe")
+    with app.app_context():
+        student = Student.query.first()
+        thesis = Thesis(title="Tesis aún en revisión", student_id=student.id,
+                        status="EN_REVISION", stage=1)
+        db.session.add(thesis)
+        db.session.commit()
+        thesis_id = thesis.id
+
+    response = client.post(
+        f'/api/theses/{thesis_id}/schedule-defense',
+        json={"defense_date": "2026-12-15 11:00"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 409
+    assert response.get_json()["status"] == "EN_REVISION"
+    with app.app_context():
+        thesis = db.session.get(Thesis, thesis_id)
+        assert thesis.stage == 1
+        assert thesis.defense_date is None
+
+
 def _approved_thesis(app, title="Tesis para Acta"):
     with app.app_context():
         student = Student.query.first()

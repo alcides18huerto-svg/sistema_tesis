@@ -246,6 +246,8 @@ const Posgrado = (() => {
             if (t.error) return;
             document.getElementById('revDocName').textContent = t.title || 'Expediente';
             document.getElementById('revDocMeta').textContent = `${t.expediente_code || '—'} · ${t.author || '—'}`;
+            const status = document.getElementById('revThesisStatus');
+            if (status) status.textContent = t.status || 'Sin estado';
             const link = document.getElementById('revDocDownloadLink');
             const doc = (t.documents && t.documents[0]) || null;
             if (doc) {
@@ -268,23 +270,6 @@ const Posgrado = (() => {
             if (res.error) { UI.notify(res.error, 'error'); }
             else { UI.notify('Observación registrada', 'success'); document.getElementById('addObservationForm')?.reset(); }
         } catch (e) { UI.notify(e.message || 'Error', 'error'); }
-    };
-
-    window.submitVerdict = async function (decision) {
-        const thesisId = document.getElementById('revThesisSelect')?.value;
-        if (!thesisId) { UI.notify('Seleccione un expediente', 'error'); return; }
-        if (!window.confirm(`¿Registrar dictamen como "${decision}"?`)) return;
-        try {
-            const res = await api.post(`/stages/thesis/${thesisId}/stages/1/review`, {
-                decision, observacion: '', category: 'general'
-            });
-            if (res.error) { UI.notify(res.error, 'error'); }
-            else { UI.notify(`Dictamen "${decision}" registrado`, 'success'); await loadAllData(); }
-        } catch (e) { UI.notify(e.message || 'Error', 'error'); }
-    };
-
-    window.generateAptitudeReport = function () {
-        UI.notify('Informe de aptitud generado (plantilla disponible en la resolución decanal)', 'info');
     };
 
     /* ------------------------------------------------------------------ */

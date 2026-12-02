@@ -1355,6 +1355,11 @@ def sign_thesis_meeting(thesis_id, meeting_id):
 def schedule_defense(thesis_id):
     """Programación de la sustentación pública del grado (Pestaña 5)."""
     t = Thesis.query.get_or_404(thesis_id)
+    if (t.status or '').strip().upper() != 'APROBADO':
+        return jsonify({
+            "error": "El expediente debe estar APROBADO antes de programar la sustentación.",
+            "status": t.status,
+        }), 409
     data = request.get_json() or {}
     defense_date_str = data.get('defense_date')
     modality = data.get('modality', 'PRESENCIAL')
