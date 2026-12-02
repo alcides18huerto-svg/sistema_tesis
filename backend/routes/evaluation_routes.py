@@ -19,6 +19,11 @@ def _assigned_teacher_can_edit(evaluation_id):
     teacher = Teacher.query.get(jury.teacher_id) if jury else None
     if not teacher or str(teacher.user_id) != str(get_jwt_identity()):
         return False, "La evaluación no está asignada a este jurado."
+    if not is_active_jury(jury):
+        return False, (
+            "Aún no tiene permiso activo para evaluar este expediente. "
+            "Los accesitarios en reserva deben ser activados por Secretaría."
+        )
     return True, None
 
 evaluation_bp = Blueprint('evaluation_bp', __name__)

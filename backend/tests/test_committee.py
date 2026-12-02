@@ -1,7 +1,8 @@
-"""Regla de conformación de ternas por categoría docente (UNHEVAL).
+"""Sugerencias de jurados para Secretaría.
 
-- Los 3 primeros docentes PRINCIPAL integran la terna titular.
-- Un AUXILIAR y un AUDITOR se eligen al azar.
+La sugerencia propone cinco docentes activos sin imponer cargos por categoría.
+Secretaría define manualmente Presidente, Secretario, Vocal, Accesitario 1 y
+Accesitario 2 al confirmar la terna.
 """
 import os
 import sys
@@ -17,12 +18,10 @@ from backend.models.teacher import Teacher  # noqa: E402
 from backend.models.user import User  # noqa: E402
 from backend.services.teacher_service import TeacherService, normalize_category  # noqa: E402
 from backend.utils.constants import (  # noqa: E402
-    JURY_ROLE_AUDITOR,
-    JURY_ROLE_AUXILIAR,
+    JURY_ROLE_ACCESITARIO_1,
     JURY_ROLE_PRESIDENTE,
     JURY_ROLE_SECRETARIO,
     JURY_ROLE_VOCAL,
-    THESIS_PRINCIPALS_COUNT,
     THESIS_TOTAL_JURIES_COUNT,
 )
 
@@ -87,48 +86,70 @@ class TestCommitteeRule(unittest.TestCase):
         self.assertEqual(normalize_category('principal'), 'PRINCIPAL')
         self.assertEqual(normalize_category('otra'), 'AUXILIAR')
 
-    def test_three_principals_are_titulares(self):
+    def test_suggestion_returns_five_distinct_active_teachers(self):
         suggestion = TeacherService.propose_committee(seed=1)
-        principal_ids = {m['teacher_id'] for m in suggestion['main']}
-        expected = {t.id for t in sorted(self.principals, key=lambda t: t.id)[:THESIS_PRINCIPALS_COUNT]}
-        self.assertEqual(principal_ids, expected)
+        members = suggestion['members']
+        self.assertEqual(len(members), THESIS_TOTAL_JURIES_COUNT)
+        self.assertEqual(
+            len({member['teacher_id'] for member in members}),
+            THESIS_TOTAL_JURIES_COUNT,
+        )
         self.assertEqual(suggestion['missing'], {})
 
-    def test_required_roles_are_assigned(self):
+    def test_suggestion_never_assigns_roles(self):
         suggestion = TeacherService.propose_committee(seed=1)
-        roles = [m['role'] for m in suggestion['main']]
-        self.assertEqual(roles[:3], [JURY_ROLE_PRESIDENTE, JURY_ROLE_SECRETARIO, JURY_ROLE_VOCAL])
-
-    def test_one_auxiliar_and_one_auditor_at_random(self):
-        suggestion = TeacherService.propose_committee(seed=7)
-        extras = suggestion['extras']
-        self.assertEqual(len(extras), 2)
-        by_role = {m['role']: m for m in extras}
-        self.assertIn(JURY_ROLE_AUXILIAR, by_role)
-        self.assertIn(JURY_ROLE_AUDITOR, by_role)
-        self.assertIn(by_role[JURY_ROLE_AUXILIAR]['teacher_id'], {t.id for t in self.auxiliaries})
-        self.assertIn(by_role[JURY_ROLE_AUDITOR]['teacher_id'], {t.id for t in self.auditors})
+        self.assertEqual(suggestion['main'], suggestion['members'][:3])
+        self.assertEqual(suggestion['extras'], suggestion['members'][3:])
+        self.assertTrue(
+            all('role' not in member for member in suggestion['members'])
+        )
 
     def test_random_seed_is_reproducible(self):
         first = TeacherService.propose_committee(seed=42)
         second = TeacherService.propose_committee(seed=42)
         self.assertEqual(
-            [m['teacher_id'] for m in first['extras']],
-            [m['teacher_id'] for m in second['extras']],
+            [member['teacher_id'] for member in first['members']],
+            [member['teacher_id'] for member in second['members']],
         )
 
-    def test_no_teacher_is_repeated(self):
-        suggestion = TeacherService.propose_committee(seed=3)
-        ids = [m['teacher_id'] for m in suggestion['main'] + suggestion['extras']]
-        self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(len(ids), THESIS_TOTAL_JURIES_COUNT)
+    def test_categories_do_not_restrict_manual_positions(self):
+        auxiliary = self.auxiliaries[0]
+        for role in (
+            JURY_ROLE_PRESIDENTE,
+            JURY_ROLE_SECRETARIO,
+            JURY_ROLE_VOCAL,
+            JURY_ROLE_ACCESITARIO_1,
+        ):
+            self.assertTrue(TeacherService.eligible_for_role(auxiliary, role))
 
-    def test_missing_categories_are_reported(self):
-        Teacher.query.filter(Teacher.category == 'AUDITOR').delete()
+    def test_inactive_teachers_are_excluded(self):
+        selected = {
+            self.principals[0].id,
+            self.principals[1].id,
+            self.auxiliaries[0].id,
+            self.auxiliaries[1].id,
+            self.auditors[0].id,
+        }
+        for teacher in Teacher.query.all():
+            teacher.user.is_active = teacher.id in selected
         db.session.commit()
+
         suggestion = TeacherService.propose_committee(seed=5)
-        self.assertEqual(suggestion['missing'].get('AUDITOR'), 1)
-        self.assertTrue(any('auditor' in w.lower() for w in suggestion['warnings']))
+        self.assertEqual(
+            {member['teacher_id'] for member in suggestion['members']},
+            selected,
+        )
+
+    def test_fewer_than_five_active_teachers_are_reported(self):
+        selected = {teacher.id for teacher in self.principals[:4]}
+        for teacher in Teacher.query.all():
+            teacher.user.is_active = teacher.id in selected
+        db.session.commit()
+
+        suggestion = TeacherService.propose_committee(seed=5)
+        self.assertEqual(len(suggestion['members']), 4)
+        self.assertEqual(suggestion['missing'].get('JURADOS'), 1)
+        self.assertTrue(any('5 jurados activos' in warning for warning in suggestion['warnings']))
 
     def test_counts_by_category(self):
         counts = TeacherService.count_by_category()

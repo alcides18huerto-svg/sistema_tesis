@@ -40,7 +40,7 @@ function initSecretariaModule() {
     if (document.getElementById('verExpedienteWrap')) initVerExpedienteView();
 
     // Vista: asignación de jurados
-    if (document.getElementById('thesisSelect') && document.getElementById('presidentSelect')) {
+    if (document.getElementById('thesisSelect') && document.getElementById('juryMember1')) {
         initAssignView();
     }
 }
@@ -502,12 +502,19 @@ function renderAsignJurado(thesis) {
     if (!root) return;
     const juries = Array.isArray(thesis.juries) ? thesis.juries : [];
     const principalRoles = ['PRESIDENTE', 'SECRETARIO', 'VOCAL'];
-    const accesitarioRoles = ['ACCESITARIO', 'AUXILIAR', 'AUDITOR'];
-    const titulares = juries.filter(j => principalRoles.includes(String(j.role || '').toUpperCase())).length;
-    const accesitarios = juries.filter(j => accesitarioRoles.includes(String(j.role || '').toUpperCase())).length;
+    const titulares = juries.filter(j =>
+        j.is_active
+        && principalRoles.includes(String(j.effective_role || j.substituted_role || j.role || '').toUpperCase())
+    ).length;
+    const accesitarios = juries.filter(j => String(j.role || '').toUpperCase() === 'ACCESITARIO').length;
+    const accesitariosEnReserva = juries.filter(j =>
+        String(j.role || '').toUpperCase() === 'ACCESITARIO'
+        && String(j.status || '').toUpperCase() === 'EN_RESERVA'
+    ).length;
     const summary = `
-        <span class="badge badge-primary">${titulares}/3 principales</span>
-        <span class="badge badge-neutral">${accesitarios} accesitario${accesitarios === 1 ? '' : 's'}</span>`;
+        <span class="badge badge-primary">${titulares}/3 titulares operativos</span>
+        <span class="badge badge-neutral">${accesitarios}/2 accesitarios</span>
+        <span class="badge badge-warning">${accesitariosEnReserva} en reserva</span>`;
 
     root.innerHTML = `
         <div class="flex flex-wrap items-center gap-3">
@@ -687,20 +694,24 @@ function renderVerExpedienteInfo(thesis) {
 
 function buildJuradosAsignadosMarkup(juries, thesisId) {
     // Primero los tres principales y luego sus accesitarios de reserva.
-    const ROLE_ORDER = { PRESIDENTE: 1, SECRETARIO: 2, VOCAL: 3, AUXILIAR: 4, AUDITOR: 5, ACCESITARIO: 6, ASESOR: 7, JURADO: 8 };
+    const ROLE_ORDER = { PRESIDENTE: 1, SECRETARIO: 2, VOCAL: 3, ACCESITARIO: 4, AUXILIAR: 5, AUDITOR: 6, ASESOR: 7, JURADO: 8 };
     const roleLabels = {
         'PRESIDENTE': 'Presidente',
         'SECRETARIO': 'Secretario',
         'VOCAL': 'Vocal',
-        'AUXILIAR': 'Accesitario auxiliar',
-        'AUDITOR': 'Accesitario auditor',
-        'ACCESITARIO': 'Accesitario de reserva',
+        'AUXILIAR': 'Rol legado: auxiliar',
+        'AUDITOR': 'Rol legado: auditor',
         'ASESOR': 'Asesor',
         'VOCAL_SUPLENTE': 'Accesitario vocal',
         'JURADO': 'Jurado'
     };
-    const sorted = (Array.isArray(juries) ? juries : []).slice().sort((a, b) =>
-        (ROLE_ORDER[String(a.role || '').toUpperCase()] || 99) - (ROLE_ORDER[String(b.role || '').toUpperCase()] || 99));
+    const sorted = (Array.isArray(juries) ? juries : []).slice().sort((a, b) => {
+        const roleA = String(a.role || '').toUpperCase();
+        const roleB = String(b.role || '').toUpperCase();
+        const orderA = (ROLE_ORDER[roleA] || 99) * 10 + (roleA === 'ACCESITARIO' ? Number(a.reserve_slot || 9) : 0);
+        const orderB = (ROLE_ORDER[roleB] || 99) * 10 + (roleB === 'ACCESITARIO' ? Number(b.reserve_slot || 9) : 0);
+        return orderA - orderB;
+    });
     const evalBadge = (status) => {
         const map = {
             'PENDIENTE': 'badge-warning',
@@ -723,7 +734,16 @@ function buildJuradosAsignadosMarkup(juries, thesisId) {
             ${sorted.map(j => {
                 const role = String(j.role || '').toUpperCase();
                 const isPrincipal = ['PRESIDENTE', 'SECRETARIO', 'VOCAL'].includes(role);
-                const assignmentBadge = `<span class="badge ${isPrincipal ? 'badge-primary' : 'badge-neutral'} shrink-0" style="font-size:9px">${isPrincipal ? 'PRINCIPAL' : 'ACCESITARIO'}</span>`;
+                const isReserve = role === 'ACCESITARIO';
+                const reserveLabel = isReserve
+                    ? `Accesitario ${Number(j.reserve_slot) || 'sin posición'}`
+                    : (roleLabels[role] || j.role || 'Jurado');
+                const roleLabel = isReserve && j.substituted_role
+                    ? `${reserveLabel} · activo como ${String(j.substituted_role).toLowerCase()}`
+                    : reserveLabel;
+                const assignmentBadge = `<span class="badge ${isPrincipal ? 'badge-primary' : 'badge-neutral'} shrink-0" style="font-size:9px">${
+                    isPrincipal ? 'TITULAR' : (j.is_active ? 'ACCESITARIO ACTIVO' : 'EN RESERVA')
+                }</span>`;
                 return `
             <div class="list-item">
                 <div class="row gap-2 min-w-0">
@@ -733,7 +753,7 @@ function buildJuradosAsignadosMarkup(juries, thesisId) {
                             ${UI.escapeHTML(j.teacher_name || 'Jurado no disponible')}
                         </p>
                         <span class="text-muted" style="font-size:.6875rem">
-                            ${UI.escapeHTML(roleLabels[role] || j.role || 'Jurado')}
+                            ${UI.escapeHTML(roleLabel)}
                         </span>
                     </div>
                     ${assignmentBadge}
@@ -746,11 +766,11 @@ function buildJuradosAsignadosMarkup(juries, thesisId) {
             <div class="row gap-1.5 row-wrap" style="padding:0 .75rem .75rem">
                 <select class="select" style="width:auto;max-width:14rem;font-size:.6875rem"
                         data-reserve-for="${j.jury_id || j.id}">
-                    ${reserves.map(r => `<option value="${r.jury_id || r.id}">${UI.escapeHTML(r.teacher_name || 'Accesitario')}</option>`).join('')}
+                    ${reserves.map(r => `<option value="${r.jury_id || r.id}">Accesitario ${Number(r.reserve_slot) || '?'} · ${UI.escapeHTML(r.teacher_name || 'Sin nombre')}</option>`).join('')}
                 </select>
                 <button type="button" class="btn btn-outline btn-sm"
                         data-activate-accesitario="${j.jury_id || j.id}" data-thesis="${thesisId || ''}">
-                    <i data-lucide="user-check" width="13" height="13"></i><span>Activar suplente</span>
+                    <i data-lucide="user-check" width="13" height="13"></i><span>Dar permiso al accesitario</span>
                 </button>
             </div>` : ''}
             ${String(j.status || '').toUpperCase() === 'RECHAZADO' ? `
@@ -871,33 +891,64 @@ function renderVerExpedienteDocumentos(thesis) {
 /* Asignación de jurados                                                 */
 /* ===================================================================== */
 
-// Regla SGC (5 especialistas): 3 titulares + 1 auxiliar + 1 auditor.
-const JURY_SELECT_IDS = [
-    'presidentSelect', 'secretarySelect', 'vocalSelect',
-    'auxiliarSelect', 'auditorSelect'
+// La Secretaría selecciona de forma manual los cinco cargos. Las categorías
+// docentes solo se muestran como referencia, nunca asignan un rol por sí solas.
+const JURY_MEMBER_SELECT_IDS = [
+    'juryMember1', 'juryMember2', 'juryMember3', 'juryMember4', 'juryMember5'
 ];
-const JURY_REQUIREMENTS = { PRINCIPAL: 3, AUXILIAR: 1, AUDITOR: 1 };
+const JURY_ROLE_SELECT_IDS = [
+    'juryRole1', 'juryRole2', 'juryRole3', 'juryRole4', 'juryRole5'
+];
+const REQUIRED_JURY_ROLES = [
+    'PRESIDENTE', 'SECRETARIO', 'VOCAL', 'ACCESITARIO_1', 'ACCESITARIO_2'
+];
 
-/** Contador compacto de jurados disponibles por categoría. */
+/** Resumen del directorio disponible, sin imponer cargos por categoría. */
 function renderSpecialistCounts(teachers) {
     const root = document.getElementById('specialistCounts');
     if (!root) return;
 
-    const have = { PRINCIPAL: 0, AUXILIAR: 0, AUDITOR: 0 };
-    (Array.isArray(teachers) ? teachers : []).forEach((t) => {
-        const category = String(t.category || 'AUXILIAR').toUpperCase();
-        if (category in have) have[category] += 1;
+    const rows = Array.isArray(teachers) ? teachers : [];
+    const categories = { PRINCIPAL: 0, AUXILIAR: 0, AUDITOR: 0 };
+    rows.forEach((teacher) => {
+        const category = String(teacher.category || 'AUXILIAR').toUpperCase();
+        if (category in categories) categories[category] += 1;
     });
 
-    root.innerHTML = Object.keys(JURY_REQUIREMENTS).map((category) => {
-        const ok = have[category] >= JURY_REQUIREMENTS[category];
-        return `<span class="badge ${ok ? 'badge-success' : 'badge-danger'}"
-                      title="${category}: ${have[category]} disponibles / ${JURY_REQUIREMENTS[category]} requeridos">
-                    <i data-lucide="${ok ? 'check-circle-2' : 'alert-circle'}" class="w-3 h-3"></i>
-                    ${category} ${have[category]}/${JURY_REQUIREMENTS[category]}
-                </span>`;
-    }).join('');
+    root.innerHTML = `
+        <span class="badge ${rows.length >= 5 ? 'badge-success' : 'badge-danger'}"
+              title="Se requieren cinco personas distintas para la terna">
+            <i data-lucide="${rows.length >= 5 ? 'check-circle-2' : 'alert-circle'}" class="w-3 h-3"></i>
+            ${rows.length} jurados activos
+        </span>
+        <span class="badge badge-neutral" title="Categorías informativas del directorio">
+            P ${categories.PRINCIPAL} · A ${categories.AUXILIAR} · Au ${categories.AUDITOR}
+        </span>`;
     if (window.UI && typeof UI.refreshIcons === 'function') UI.refreshIcons();
+}
+
+/** Evita duplicar cargos, pero deja el cargo actual disponible para su fila. */
+function syncJuryRoleOptions() {
+    const selected = JURY_ROLE_SELECT_IDS
+        .map((id) => document.getElementById(id))
+        .filter(Boolean)
+        .map((select) => select.value)
+        .filter(Boolean);
+
+    JURY_ROLE_SELECT_IDS.forEach((id) => {
+        const select = document.getElementById(id);
+        if (!select) return;
+        const mine = select.value;
+        Array.from(select.options).forEach((option) => {
+            if (!option.value) return;
+            option.disabled = option.value !== mine && selected.includes(option.value);
+        });
+    });
+}
+
+function syncJuryAssignmentOptions() {
+    syncTeacherOptions(JURY_MEMBER_SELECT_IDS);
+    syncJuryRoleOptions();
 }
 
 function initAssignView() {
@@ -912,12 +963,16 @@ function initAssignView() {
 
     document.getElementById('suggestCommitteeBtn')?.addEventListener('click', suggestCommittee);
 
-    // Evita que la misma persona integre el jurado dos veces (5 especialistas).
-    const allSelectIds = JURY_SELECT_IDS;
-    allSelectIds.forEach((id) => {
+    // Evita duplicar personas o cargos dentro de la misma terna.
+    JURY_MEMBER_SELECT_IDS.forEach((id) => {
         const select = document.getElementById(id);
         if (!select) return;
-        select.addEventListener('change', () => syncTeacherOptions(allSelectIds));
+        select.addEventListener('change', syncJuryAssignmentOptions);
+    });
+    JURY_ROLE_SELECT_IDS.forEach((id) => {
+        const select = document.getElementById(id);
+        if (!select) return;
+        select.addEventListener('change', syncJuryRoleOptions);
     });
 }
 
@@ -929,7 +984,7 @@ async function loadAsignacionJurado() {
 
     if (!Array.isArray(theses) || !Array.isArray(teachers)) {
         const message = 'No se pudieron cargar los datos requeridos.';
-        ['thesisSelect', ...JURY_SELECT_IDS].forEach((id) => {
+        ['thesisSelect', ...JURY_MEMBER_SELECT_IDS].forEach((id) => {
             const select = document.getElementById(id);
             if (select) select.innerHTML = `<option value="">${message}</option>`;
         });
@@ -952,11 +1007,10 @@ async function loadAsignacionJurado() {
         thesisSelect.innerHTML = '<option value="">No hay expedientes pendientes de asignación</option>';
     }
 
-    // Regla SGC Posgrado UNHEVAL: 3 titulares + 1 auxiliar + 1 auditor.
-    const optionFor = (t) => `<option value="${t.id}">${UI.escapeHTML(t.name)} · ${UI.escapeHTML(t.category || 'AUXILIAR')}</option>`;
+    const optionFor = (t) => `<option value="${t.id}">${UI.escapeHTML(t.name)} · ${UI.escapeHTML(t.teacher_code || t.category || 'JURADO')}</option>`;
     const teacherOptions = '<option value="">— Seleccione jurado —</option>' + teachers.map(optionFor).join('');
 
-    JURY_SELECT_IDS.forEach((id) => {
+    JURY_MEMBER_SELECT_IDS.forEach((id) => {
         const select = document.getElementById(id);
         if (select) select.innerHTML = teacherOptions;
     });
@@ -994,9 +1048,8 @@ function syncTeacherOptions(selectIds) {
 }
 
 /**
- * Propone la terna aplicando la regla de categorías (GET /juries/committee-suggestion).
- * Los PRINCIPAL siempre entran; un AUXILIAR y un AUDITOR se eligen al azar.
- * La propuesta solo rellena los selects: Secretaría puede cambiarla antes de confirmar.
+ * Sugiere cinco docentes (GET /juries/committee-suggestion). Nunca asigna
+ * cargos: Secretaría debe seleccionar manualmente los cinco roles.
  */
 async function suggestCommittee() {
     const button = document.getElementById('suggestCommitteeBtn');
@@ -1011,35 +1064,28 @@ async function suggestCommittee() {
         return;
     }
 
-    const main = suggestion.main || [];
-    const extras = suggestion.extras || [];
-
-    // Los 3 principales ocupan los roles obligatorios (PRESIDENTE, SECRETARIO, VOCAL).
-    ['presidentSelect', 'secretarySelect', 'vocalSelect'].forEach((selectId, index) => {
+    const candidates = Array.isArray(suggestion.members)
+        ? suggestion.members
+        : [...(suggestion.main || []), ...(suggestion.extras || [])];
+    JURY_MEMBER_SELECT_IDS.forEach((selectId, index) => {
         const select = document.getElementById(selectId);
-        if (select && main[index]) select.value = String(main[index].teacher_id);
+        if (select) select.value = candidates[index] ? String(candidates[index].teacher_id) : '';
     });
 
-    extras.forEach((member) => {
-        const select = document.getElementById(
-            member.category === 'AUDITOR' ? 'auditorSelect' : 'auxiliarSelect'
-        );
-        if (select) select.value = String(member.teacher_id);
-    });
-
-    syncTeacherOptions(['presidentSelect', 'secretarySelect', 'vocalSelect', 'auxiliarSelect', 'auditorSelect']);
+    syncJuryAssignmentOptions();
 
     if (info) {
         const warnings = Array.isArray(suggestion.warnings) ? suggestion.warnings : [];
-        const members = [...main, ...extras]
-            .map(m => `<span class="badge badge-neutral">${UI.escapeHTML(m.role)} · ${UI.escapeHTML(m.name)}</span>`)
+        const members = candidates
+            .map(m => `<span class="badge badge-neutral">${UI.escapeHTML(m.name)} · ${UI.escapeHTML(m.category_label || m.category || 'Jurado')}</span>`)
             .join('');
         info.className = warnings.length ? 'alert alert-warning' : 'alert alert-info';
         info.innerHTML = `
             <i data-lucide="dices" width="16" height="16"></i>
             <div style="width:100%">
-                <p class="font-bold">Propuesta: ${main.length} titulares + ${extras.length} complementos</p>
+                <p class="font-bold">Docentes sugeridos: ${candidates.length}</p>
                 <div class="flex flex-wrap gap-1 my-1">${members}</div>
+                <p style="font-size:.78rem">Asigne manualmente Presidente, Secretario, Vocal, Accesitario 1 y Accesitario 2 antes de confirmar.</p>
                 ${warnings.map(w => `<p style="font-size:.78rem">⚠️ ${UI.escapeHTML(w)}</p>`).join('')}
             </div>`;
         info.classList.remove('hidden');
@@ -1050,7 +1096,7 @@ async function suggestCommittee() {
     UI.notify(
         warnings.length
             ? 'Terna propuesta con observaciones: revise los avisos antes de confirmar.'
-            : 'Terna propuesta según la regla de categorías.',
+            : 'Docentes sugeridos. Falta asignar manualmente los cargos.',
         warnings.length ? 'warning' : 'success'
     );
 }
@@ -1083,7 +1129,7 @@ async function showThesisDetails(id) {
     currentAdvisorId = thesis.advisor_teacher_id
         || (cachedThesesForAssign.find(t => String(t.id) === String(id)) || {}).advisor_teacher_id
         || null;
-    syncTeacherOptions(['presidentSelect', 'secretarySelect', 'vocalSelect', 'auxiliarSelect', 'auditorSelect']);
+    syncJuryAssignmentOptions();
 
     info.className = 'alert alert-info';
     info.innerHTML = `
@@ -1105,50 +1151,36 @@ async function showThesisDetails(id) {
 async function assignJury() {
     const button = document.getElementById('assignJuryBtn');
     const thesisId = document.getElementById('thesisSelect')?.value;
-    const president = document.getElementById('presidentSelect')?.value;
-    const secretary = document.getElementById('secretarySelect')?.value;
-    const vocal = document.getElementById('vocalSelect')?.value;
-    const auxiliar = document.getElementById('auxiliarSelect')?.value;
-    const auditor = document.getElementById('auditorSelect')?.value;
+    const juries = JURY_MEMBER_SELECT_IDS.map((memberId, index) => ({
+        teacher_id: Number(document.getElementById(memberId)?.value || 0),
+        role: document.getElementById(JURY_ROLE_SELECT_IDS[index])?.value || ''
+    }));
 
-    if (!thesisId || !president || !secretary || !vocal || !auxiliar || !auditor) {
-        UI.notify('Seleccione el expediente y los 5 especialistas (3 titulares, 1 auxiliar y 1 auditor).', 'error');
+    if (!thesisId || juries.some((jury) => !jury.teacher_id || !jury.role)) {
+        UI.notify('Seleccione el expediente, los cinco jurados y el cargo manual de cada uno.', 'error');
         return;
     }
 
-    // Los 5 especialistas deben ser personas distintas.
-    const required = [president, secretary, vocal, auxiliar, auditor];
-    if (new Set(required).size !== 5) {
+    const teacherIds = juries.map((jury) => jury.teacher_id);
+    if (new Set(teacherIds).size !== juries.length) {
         UI.notify('Los 5 especialistas deben ser personas diferentes.', 'error');
         return;
     }
 
-    // Construir la lista de jurados: 3 titulares + 1 auxiliar + 1 auditor.
-    const juries = [
-        { teacher_id: parseInt(president, 10), role: 'PRESIDENTE' },
-        { teacher_id: parseInt(secretary, 10), role: 'SECRETARIO' },
-        { teacher_id: parseInt(vocal, 10), role: 'VOCAL' },
-        { teacher_id: parseInt(auxiliar, 10), role: 'AUXILIAR' },
-        { teacher_id: parseInt(auditor, 10), role: 'AUDITOR' }
-    ];
-
-    // Ningún jurado puede repetirse en la conformación
-    const allIds = juries.map(j => j.teacher_id);
-    if (new Set(allIds).size !== allIds.length) {
-        UI.notify('Ningún jurado puede ocupar dos roles en la terna.', 'error');
+    const roles = juries.map((jury) => jury.role);
+    if (
+        new Set(roles).size !== REQUIRED_JURY_ROLES.length
+        || REQUIRED_JURY_ROLES.some((role) => !roles.includes(role))
+    ) {
+        UI.notify('Asigne una vez cada cargo: Presidente, Secretario, Vocal, Accesitario 1 y Accesitario 2.', 'error');
         return;
     }
 
     // El asesor designado no puede ser jurado de su propia tesis.
     const advisorId = currentAdvisorId
         || (cachedThesesForAssign.find(t => String(t.id) === String(thesisId)) || {}).advisor_teacher_id;
-    if (advisorId && allIds.some(id => String(id) === String(advisorId))) {
+    if (advisorId && teacherIds.some(id => String(id) === String(advisorId))) {
         UI.notify('El asesor del expediente no puede integrar el jurado evaluador.', 'error');
-        return;
-    }
-
-    if (juries.length > 5) {
-        UI.notify('El jurado de Posgrado admite como máximo 5 especialistas (3 titulares + 1 auxiliar + 1 auditor).', 'error');
         return;
     }
 
@@ -1166,7 +1198,7 @@ async function assignJury() {
     const total = (response && response.count) || juries.length;
     const warnings = (response && Array.isArray(response.warnings)) ? response.warnings.join(' ') : '';
     UI.notify(
-        `Terna asignada con ${total} jurado(s). Los 15 días hábiles han comenzado a contar.`
+        `Terna asignada con ${total} jurados: 3 titulares activos y 2 accesitarios en reserva.`
         + (warnings ? ` Nota: ${warnings}` : ''),
         'success'
     );
@@ -1317,11 +1349,19 @@ document.addEventListener('click', async (event) => {
             UI.notify('Seleccione el accesitario que debe activarse.', 'error');
             return;
         }
+        const reason = window.prompt(
+            'Indique el motivo formal para dar permiso de revisión al accesitario:'
+        );
+        if (reason === null) return;
+        if (!reason.trim()) {
+            UI.notify('Debe registrar el motivo de la activación del accesitario.', 'error');
+            return;
+        }
         UI.setLoading(activate, true, 'Activando…');
         try {
             const res = await api.post(`/juries/${juryId}/activate-accesitario`, {
                 accesitario_jury_id: Number(reserve),
-                reason: 'Incumplimiento del jurado titular'
+                reason: reason.trim()
             });
             UI.notify(res?.message || 'Accesitario activado', 'success');
             await refreshJuryViews(thesisId);

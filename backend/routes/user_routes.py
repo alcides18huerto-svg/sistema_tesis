@@ -17,12 +17,12 @@ from backend.models.ai_prediction import AIPrediction
 from backend.models.thesis_stage import ThesisStage, StageObservation, StageEvent
 from backend.models.stage_step import StageStep
 from backend.models.message import Message
-from backend.models.system_setting import SystemSetting
 from backend.services.audit_service import AuditService
 from backend.services import login_guard
 from backend.services.teacher_service import normalize_category
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
 from backend.utils.constants import (
+    INSTITUTIONAL_JURY_ROLE_NAMES,
     ROLE_JURADO,
     ROLE_TESISTA,
     ROLES_LIST,
@@ -115,7 +115,8 @@ def _sync_profile(user, data, role_name):
         teacher.teacher_code = (data.get('teacher_code') or teacher.teacher_code or f"DOC-{user.id:04d}").strip()
         teacher.department = (data.get('department') or teacher.department or 'Ingeniería de Sistemas').strip()
         teacher.academic_degree = (data.get('academic_degree') or teacher.academic_degree or None)
-        # Categoría del jurado (PRINCIPAL / AUXILIAR / AUDITOR): define su rol en la terna.
+        # La categoría docente es referencial; Secretaría asigna el cargo
+        # concreto de la terna de manera manual.
         if 'category' in data:
             teacher.category = normalize_category(data.get('category'))
 
@@ -370,30 +371,25 @@ def delete_user_permanent(user_id):
 @user_bp.route('/settings/accesitarios', methods=['GET'])
 @role_required('ADMINISTRADOR')
 def get_accesitarios_setting():
-    enabled = str(SystemSetting.get('accesitarios_enabled', '1') or '1').strip().lower() in ('1', 'true', 'yes', 'on')
     return jsonify({
-        "accesitarios_enabled": enabled,
-        "accesitarios_max": 2 if enabled else 1,
+        "accesitarios_enabled": True,
+        "accesitarios_required": 2,
+        "accesitarios_max": 2,
+        "editable": False,
     }), 200
 
 
 @user_bp.route('/settings/accesitarios', methods=['PUT'])
 @role_required('ADMINISTRADOR')
 def set_accesitarios_setting():
-    data = request.get_json() or {}
-    enabled = bool(data.get('accesitarios_enabled'))
-    SystemSetting.set('accesitarios_enabled', '1' if enabled else '0')
-    db.session.commit()
-    AuditService.log(
-        f"Configuración accesitarios {'habilitada' if enabled else 'deshabilitada'}",
-        user_id=get_request_user().id if get_request_user() else None,
-        entity_type="SETTINGS", entity_id=None,
-    )
     return jsonify({
-        "message": "Configuración actualizada",
-        "accesitarios_enabled": enabled,
-        "accesitarios_max": 2 if enabled else 1,
-    }), 200
+        "error": (
+            "La conformación institucional exige Accesitario 1 y Accesitario 2; "
+            "esta cantidad ya no puede reducirse."
+        ),
+        "accesitarios_required": 2,
+        "accesitarios_max": 2,
+    }), 409
 
 
 @user_bp.route('/<int:user_id>/unlock', methods=['POST'])
@@ -460,7 +456,16 @@ def list_teachers():
     # ni el estado de bloqueo de las cuentas.
     from backend.services.teacher_service import TeacherService, category_label
 
-    teachers = Teacher.query.order_by(Teacher.category, Teacher.teacher_code).all()
+    teachers = (
+        Teacher.query.join(User, Teacher.user_id == User.id)
+        .join(Role, User.role_id == Role.id)
+        .filter(
+            User.is_active.is_(True),
+            Role.name.in_(INSTITUTIONAL_JURY_ROLE_NAMES),
+        )
+        .order_by(Teacher.category, Teacher.teacher_code)
+        .all()
+    )
     result = []
     for t in teachers:
         user = User.query.get(t.user_id)

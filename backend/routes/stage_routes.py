@@ -238,12 +238,29 @@ def jurado_mis_tesis():
         return jsonify([]), 200
     from sqlalchemy import or_, and_
     from backend.models.jury import Jury
-    from backend.utils.constants import INACTIVE_JURY_STATUSES
+    from backend.utils.constants import (
+        ACTIVE_JURY_STATUSES,
+        JURY_ROLE_ACCESITARIO,
+        TITULAR_JURY_ROLES,
+    )
+    active_jury_membership = and_(
+        Jury.teacher_id == teacher.id,
+        Jury.status.in_(ACTIVE_JURY_STATUSES),
+        or_(
+            Jury.role.in_(TITULAR_JURY_ROLES),
+            and_(
+                Jury.role == JURY_ROLE_ACCESITARIO,
+                Jury.activated_at.isnot(None),
+                Jury.replaces_jury_id.isnot(None),
+                Jury.substituted_role.in_(TITULAR_JURY_ROLES),
+            ),
+        ),
+    )
     theses = (Thesis.query.outerjoin(Jury, Jury.thesis_id == Thesis.id)
-              .filter(or_(
-                  and_(Jury.teacher_id == teacher.id, ~Jury.status.in_(INACTIVE_JURY_STATUSES)),
-                  Thesis.advisor_teacher_id == teacher.id,
-              ))
+               .filter(or_(
+                   active_jury_membership,
+                   Thesis.advisor_teacher_id == teacher.id,
+               ))
               .distinct().order_by(Thesis.submission_date.desc()).all())
     rows = []
     for t in theses:

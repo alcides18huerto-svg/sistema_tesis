@@ -7,13 +7,15 @@ Se usa desde los puntos que pueden avanzar un expediente:
 Reglas:
   1. No se puede saltar etapas: solo se admite `destino = origen + 1`.
   2. La etapa de origen debe tener todos sus documentos obligatorios.
-  3. Los 3 jurados PRINCIPALES (PRESIDENTE/SECRETARIO/VOCAL) deben haber
-     emitido dictamen APROBADO para esa etapa. Auxiliar/auditor no votan.
+   3. Los 3 jurados titulares (PRESIDENTE/SECRETARIO/VOCAL) deben haber
+      emitido dictamen APROBADO para esa etapa. Un accesitario activado ocupa
+      el cargo del titular sustituido.
 """
 from backend.extensions import db
 from backend.models.document import Document
 from backend.models.evaluation import Evaluation
 from backend.models.jury import Jury
+from backend.models.thesis import Thesis
 from backend.models.thesis_stage import STAGE_REQUIRED_DOCS
 from backend.utils.access_control import is_active_jury
 from backend.utils.constants import PRINCIPAL_JURY_ROLES
@@ -32,10 +34,15 @@ class StageTransitionError(Exception):
 class StageTransitionService:
     @staticmethod
     def principal_jury_ids(thesis_id):
-        return [
-            j.id for j in Jury.query.filter_by(thesis_id=thesis_id).all()
-            if is_active_jury(j) and (j.substituted_role or j.role) in PRINCIPAL_JURY_ROLES
-        ]
+        # Un accesitario activado conserva el rol ACCESITARIO, pero opera con
+        # el cargo titular registrado en ``substituted_role``. Se toma un único
+        # evaluador activo por cargo para impedir votos duplicados.
+        by_role = {}
+        for jury in Jury.query.filter_by(thesis_id=thesis_id).order_by(Jury.id.desc()).all():
+            effective_role = (jury.substituted_role or jury.role or '').upper()
+            if is_active_jury(jury) and effective_role in PRINCIPAL_JURY_ROLES:
+                by_role.setdefault(effective_role, jury.id)
+        return [by_role[role] for role in PRINCIPAL_JURY_ROLES if role in by_role]
 
     @classmethod
     def documentos_faltantes(cls, thesis_id, stage_code):
@@ -47,11 +54,19 @@ class StageTransitionService:
 
     @classmethod
     def conformidad_jurados(cls, thesis_id, stage_code):
-        """Devuelve (ok, detalle) sobre los 3 jurados principales."""
+        """Devuelve (ok, detalle) sobre la terna operativa de tres titulares."""
+        # La ruta legacy de transición también debe respetar la conformación
+        # vigente; no basta con encontrar tres evaluaciones aprobadas.
+        from backend.services.workflow_service import WorkflowService
+        thesis = db.session.get(Thesis, thesis_id)
+        committee_error = WorkflowService._committee_error(thesis) if thesis else "Expediente no encontrado."
+        if committee_error:
+            return False, committee_error
+
         jury_ids = cls.principal_jury_ids(thesis_id)
         if len(jury_ids) != REQUIRED_JURORS:
-            return False, (f"Se requieren {REQUIRED_JURORS} jurados principales "
-                           f"asignados; hay {len(jury_ids)}.")
+            return False, (f"Se requieren {REQUIRED_JURORS} jurados titulares "
+                            f"asignados; hay {len(jury_ids)}.")
         aprobados = 0
         if jury_ids:
             aprobados = Evaluation.query.filter(
@@ -61,8 +76,8 @@ class StageTransitionService:
             ).count()
         if aprobados != REQUIRED_JURORS:
             return False, (f"Se requiere la conformidad de los {REQUIRED_JURORS} "
-                           f"jurados principales en '{stage_code}'; "
-                           f"aprueban {aprobados}/{REQUIRED_JURORS}.")
+                            f"jurados titulares en '{stage_code}'; "
+                            f"aprueban {aprobados}/{REQUIRED_JURORS}.")
         return True, None
 
     @classmethod

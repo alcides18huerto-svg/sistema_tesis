@@ -1,28 +1,23 @@
-"""Categorias de jurados y conformacion automatica de ternas (regla UNHEVAL).
+"""Directorio de jurados y sugerencias de integrantes para Secretaría.
 
-Regla de negocio:
-    * Jurados PRINCIPALES   -> siempre revisan. Aportan la terna obligatoria
-      (Presidente, Secretario y Vocal).
-    * Jurados AUXILIARES    -> se elige 1 al azar.
-    * Jurados AUDITORES     -> se elige 1 al azar.
-
-La propuesta automatica es solo una sugerencia: Secretaria puede cambiar los
-nombres antes de confirmar. El backend valida la regla al asignar.
+La categoría docente es informativa. La terna se compone manualmente: Secretaría
+elige los cinco docentes y asigna Presidente, Secretario, Vocal, Accesitario 1
+y Accesitario 2. Una sugerencia nunca fija cargos.
 """
 import random
 
 from backend.models.teacher import Teacher
 from backend.models.user import User
+from backend.models.role import Role
 from backend.utils.constants import (
-    CATEGORY_EXTRA_ROLE,
-    PRINCIPAL_JURY_ROLES,
+    ALL_POSGRADO_JURY_ROLES,
+    canonical_role_name,
+    ROLE_JURADO,
     TEACHER_CATEGORIES,
-    TEACHER_CATEGORY_AUDITOR,
     TEACHER_CATEGORY_AUXILIAR,
     TEACHER_CATEGORY_LABELS,
     TEACHER_CATEGORY_PRINCIPAL,
-    THESIS_PRINCIPALS_COUNT,
-    THESIS_RANDOM_COMPLEMENTS,
+    THESIS_TOTAL_JURIES_COUNT,
 )
 
 
@@ -33,14 +28,7 @@ def normalize_category(value) -> str:
 
 
 def category_label(value) -> str:
-    return TEACHER_CATEGORY_LABELS.get(normalize_category(value), 'Jurado auxiliar')
-
-
-def principal_role(index: int) -> str:
-    """Rol del n-esimo jurado principal: PRESIDENTE, SECRETARIO, VOCAL, VOCAL..."""
-    if index < len(PRINCIPAL_JURY_ROLES):
-        return PRINCIPAL_JURY_ROLES[index]
-    return PRINCIPAL_JURY_ROLES[-1]
+    return TEACHER_CATEGORY_LABELS.get(normalize_category(value), 'Docente auxiliar')
 
 
 class TeacherService:
@@ -65,121 +53,83 @@ class TeacherService:
     @staticmethod
     def _is_active(teacher) -> bool:
         user = User.query.get(teacher.user_id) if teacher else None
-        return bool(user and user.is_active)
+        role = Role.query.get(user.role_id) if user else None
+        return bool(
+            user
+            and user.is_active
+            and canonical_role_name(role.name if role else None) == ROLE_JURADO
+        )
 
     @staticmethod
     def count_by_category() -> dict:
         counters = {c: 0 for c in TEACHER_CATEGORIES}
         for teacher in Teacher.query.all():
-            counters[TeacherService.category_of(teacher)] += 1
+            if TeacherService._is_active(teacher):
+                counters[TeacherService.category_of(teacher)] += 1
         return counters
 
     @staticmethod
     def eligible_for_role(teacher, role: str) -> bool:
-        """True si el jurado puede ocupar ese rol de terna segun su categoria."""
+        """True si un jurado activo puede asumir el cargo elegido manualmente."""
         role = (role or '').upper()
         if not TeacherService._is_active(teacher):
             return False
-        # Cualquier jurado puede ocupar un rol obligatorio; solo los roles
-        # extra (ASESOR / AUDITOR) exigen la categoria correspondiente.
-        if role in PRINCIPAL_JURY_ROLES:
-            return True
-        if role == CATEGORY_EXTRA_ROLE[TEACHER_CATEGORY_AUXILIAR]:
-            return TeacherService.category_of(teacher) == TEACHER_CATEGORY_AUXILIAR
-        if role == CATEGORY_EXTRA_ROLE[TEACHER_CATEGORY_AUDITOR]:
-            return TeacherService.category_of(teacher) == TEACHER_CATEGORY_AUDITOR
-        return True
+        return role in ALL_POSGRADO_JURY_ROLES
 
     @staticmethod
     def propose_committee(seed=None) -> dict:
-        """Sugiere la terna completa aplicando la regla de categorias.
+        """Sugiere cinco jurados activos sin asignar cargos.
 
-        Devuelve {'main': [...], 'extras': [...], 'warnings': [...], 'missing': {...}}
-        donde cada miembro es {'teacher_id', 'name', 'category', 'role'}.
-        No modifica la base de datos.
+        ``main`` y ``extras`` se conservan para clientes previos, pero ninguno
+        de sus elementos incluye un rol; el cliente debe pedir los cinco cargos
+        manualmente antes de enviar la terna.
         """
         rng = random.Random(seed)
-
-        candidates = [t for t in Teacher.query.all() if TeacherService._is_active(t)]
-        principals = [t for t in candidates if TeacherService.is_principal(t)]
-        auxiliaries = [
-            t for t in candidates
-            if TeacherService.category_of(t) == TEACHER_CATEGORY_AUXILIAR
-        ]
-        auditors = [
-            t for t in candidates
-            if TeacherService.category_of(t) == TEACHER_CATEGORY_AUDITOR
-        ]
-
+        candidates = sorted(
+            (teacher for teacher in Teacher.query.all() if TeacherService._is_active(teacher)),
+            key=lambda teacher: teacher.id,
+        )
+        selected = rng.sample(
+            candidates,
+            k=min(THESIS_TOTAL_JURIES_COUNT, len(candidates)),
+        )
         warnings = []
         missing = {}
-
-        # 1) Se proponen exactamente 3 PRINCIPALES (Presidente, Secretario y Vocal).
-        #    El inventario completo se reporta en `counts` para la vista de Secretaría.
-        main_teachers = sorted(principals, key=lambda t: t.id)[:THESIS_PRINCIPALS_COUNT]
-        if len(principals) < THESIS_PRINCIPALS_COUNT:
-            missing[TEACHER_CATEGORY_PRINCIPAL] = THESIS_PRINCIPALS_COUNT - len(principals)
+        if len(selected) < THESIS_TOTAL_JURIES_COUNT:
+            missing['JURADOS'] = THESIS_TOTAL_JURIES_COUNT - len(selected)
             warnings.append(
-                f"Se requieren {THESIS_PRINCIPALS_COUNT} jurados PRINCIPAL y hay {len(principals)}."
+                f"Se requieren {THESIS_TOTAL_JURIES_COUNT} jurados activos distintos y "
+                f"solo hay {len(selected)} disponibles."
             )
 
-        # 2) AUXILIAR y AUDITOR: uno de cada uno, al azar.
-        extras = []
-        for pool, category in (
-            (auxiliaries, TEACHER_CATEGORY_AUXILIAR),
-            (auditors, TEACHER_CATEGORY_AUDITOR),
-        ):
-            if pool:
-                extras.append(rng.choice(pool))
-            else:
-                missing[category] = 1
-                warnings.append(
-                    f"No hay {category_label(category).lower()} activos: "
-                    "el complemento aleatorio no se pudo completar."
-                )
-
-        taken = {t.id for t in main_teachers} | {t.id for t in extras}
-        if len(taken) != len(main_teachers) + len(extras):
-            warnings.append("Se detectaron jurados repetidos; revise la terna antes de confirmar.")
-
-        main = [
-            TeacherService._member(t, principal_role(i))
-            for i, t in enumerate(main_teachers)
-        ]
-        extra_members = [
-            TeacherService._member(t, CATEGORY_EXTRA_ROLE[TeacherService.category_of(t)])
-            for t in extras
-        ]
-
-        total = len(main) + len(extra_members)
-        expected = THESIS_PRINCIPALS_COUNT + THESIS_RANDOM_COMPLEMENTS
-        if total < expected:
-            warnings.append(
-                f"La terna propuesta tiene {total} especialistas; la regla exige "
-                f"{expected} (3 titulares + 1 auxiliar + 1 auditor)."
-            )
+        members = [TeacherService._member(teacher) for teacher in selected]
 
         return {
-            "main": main,
-            "extras": extra_members,
+            "members": members,
+            # Compatibilidad con la forma anterior de la respuesta. No indican
+            # cargos ni categorías obligatorias.
+            "main": members[:3],
+            "extras": members[3:],
             "warnings": warnings,
             "missing": missing,
             "random_seed": seed,
         }
 
     @staticmethod
-    def _member(teacher, role_name):
+    def _member(teacher, role_name=None):
         user = User.query.get(teacher.user_id) if teacher else None
         category = TeacherService.category_of(teacher)
-        return {
+        result = {
             "teacher_id": teacher.id,
             "name": (
                 f"{user.first_name} {user.last_name}".strip() if user else "N/A"
             ),
             "category": category,
             "category_label": category_label(category),
-            "role": role_name,
             "teacher_code": teacher.teacher_code,
             "department": teacher.department,
             "academic_degree": teacher.academic_degree,
         }
+        if role_name:
+            result["role"] = role_name
+        return result

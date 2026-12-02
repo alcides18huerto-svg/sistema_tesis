@@ -229,6 +229,7 @@ class StageFlowService:
                 "is_active": is_active_jury(j),
                 "replaces_jury_id": getattr(j, "replaces_jury_id", None),
                 "substituted_role": getattr(j, "substituted_role", None),
+                "reserve_slot": getattr(j, "reserve_slot", None),
                 "activated_at": j.activated_at.strftime("%Y-%m-%d %H:%M") if getattr(j, "activated_at", None) else None,
                 "activation_reason": getattr(j, "activation_reason", None),
                 "teacher_id": j.teacher_id,

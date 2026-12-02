@@ -218,7 +218,7 @@ const Posgrado = (() => {
             document.getElementById('resPaperAdvisor').textContent = res.advisor_name || 'Por designar';
             const list = document.getElementById('resPaperJuryList');
             if (list && Array.isArray(res.juries)) {
-                list.innerHTML = res.juries.map(j => `<li>${UI.escapeHTML(j.role || 'Jurado')}: ${UI.escapeHTML(j.name)}</li>`).join('');
+                list.innerHTML = res.juries.map(j => `<li>${UI.escapeHTML(j.role_label || j.role || 'Jurado')}: ${UI.escapeHTML(j.name)}</li>`).join('');
             }
         } catch (e) { console.error(e); }
     };

@@ -1,8 +1,8 @@
 """Servicio de activación trazable de jurados accesitarios.
 
 Regla de negocio:
-  - El jurado se conforma inicialmente por 3 titulares (PRESIDENTE, SECRETARIO,
-    VOCAL) y hasta 2 accesitarios en estado EN_RESERVA.
+   - El jurado se conforma inicialmente por 3 titulares (PRESIDENTE, SECRETARIO,
+     VOCAL) y 2 accesitarios en estado EN_RESERVA.
   - Mientras un accesitario está EN_RESERVA, no evalúa ni accede a los
     archivos del expediente.
   - Si uno de los 3 titulares incumple (vencimiento de plazo sin dictamen,
@@ -29,6 +29,7 @@ from backend.services.notification_service import NotificationService
 from backend.services.thesis_state_machine import ThesisStateMachine
 from backend.utils.access_control import is_active_jury
 from backend.utils.constants import (
+    JURY_ACCESITARIO_SLOTS,
     JURY_ROLE_ACCESITARIO,
     STAGE_DEADLINE_DAYS,
     TITULAR_JURY_ROLES,
@@ -40,12 +41,6 @@ class JuryActivationError(Exception):
         super().__init__(message)
         self.message = message
         self.status = status
-
-
-def _is_overdue_eval(evaluation: Evaluation, now: datetime) -> bool:
-    if not evaluation or not evaluation.due_date:
-        return False
-    return evaluation.status in ('PENDIENTE', 'EN_CURSO') and now > evaluation.due_date
 
 
 class JuryActivationService:
@@ -93,31 +88,33 @@ class JuryActivationService:
                 409,
             )
 
-        overdue = _is_overdue_eval(titular_eval, now)
         clean_reason = (reason or '').strip()
-        if titular_st != 'RECHAZADO' and not overdue and not clean_reason:
+        if len(clean_reason) > 1000:
             raise JuryActivationError(
-                'Indique el motivo de incumplimiento o espere al vencimiento del plazo para dar paso al accesitario.',
+                'El motivo de activación no puede superar los 1000 caracteres.',
                 400,
             )
-
         if not clean_reason:
-            if titular_st == 'RECHAZADO':
-                clean_reason = 'Rechazo de designación por el jurado titular'
-            elif overdue:
-                clean_reason = f'Vencimiento del plazo de revisión en etapa {current_stage} sin dictamen'
-            else:
-                clean_reason = 'Incumplimiento registrado por Secretaría'
+            raise JuryActivationError(
+                'Debe registrar el motivo formal para activar al accesitario.',
+                400,
+            )
 
         # Buscar accesitario disponible EN_RESERVA en el mismo expediente
         q = Jury.query.filter_by(
             thesis_id=thesis.id,
             role=JURY_ROLE_ACCESITARIO,
             status='EN_RESERVA',
-        ).order_by(Jury.id.asc())
+        ).filter(
+            Jury.reserve_slot.in_(JURY_ACCESITARIO_SLOTS)
+        ).order_by(Jury.reserve_slot.asc(), Jury.id.asc())
 
         if accesitario_jury_id is not None:
-            accesitario = q.filter(Jury.id == int(accesitario_jury_id)).first()
+            try:
+                accesitario_id = int(accesitario_jury_id)
+            except (TypeError, ValueError):
+                raise JuryActivationError('El accesitario seleccionado no es válido.', 400)
+            accesitario = q.filter(Jury.id == accesitario_id).first()
             if not accesitario:
                 raise JuryActivationError(
                     'El accesitario seleccionado no está disponible en reserva para este expediente.',
@@ -242,6 +239,7 @@ class JuryActivationService:
                 "teacher_id": accesitario.teacher_id,
                 "teacher_name": acc_name,
                 "role": accesitario.role,
+                "reserve_slot": getattr(accesitario, 'reserve_slot', None),
                 "substituted_role": accesitario.substituted_role,
                 "status": accesitario.status,
                 "activated_at": accesitario.activated_at.strftime("%Y-%m-%d %H:%M"),

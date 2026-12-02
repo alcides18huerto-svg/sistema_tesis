@@ -18,12 +18,20 @@ THESIS_STATUS_APROBADO = 'APROBADO'
 THESIS_STATUS_RECHAZADO = 'RECHAZADO'
 THESIS_STATUS_SUSTENTADO = 'SUSTENTADO'
 
-# Roles de Jurado en Posgrado (SGC UNHEVAL M2.1.5 y M2.2.5: 3 titulares + 1 auxiliar + 1 auditor)
+# Roles de Jurado en Posgrado: 3 titulares + 2 accesitarios de reserva.
 JURY_ROLE_PRESIDENTE = 'PRESIDENTE'
 JURY_ROLE_SECRETARIO = 'SECRETARIO'
 JURY_ROLE_VOCAL = 'VOCAL'
-JURY_ROLE_ACCESITARIO = 'ACCESITARIO'  # Figura legal heredada: sustitución por resolución
+JURY_ROLE_ACCESITARIO = 'ACCESITARIO'
+# Alias de entrada/UI. En base de datos se conserva el rol ACCESITARIO y se
+# diferencia cada suplente mediante ``juries.reserve_slot``.
+JURY_ROLE_ACCESITARIO_1 = 'ACCESITARIO_1'
+JURY_ROLE_ACCESITARIO_2 = 'ACCESITARIO_2'
+JURY_ACCESITARIO_SLOTS = (1, 2)
+# Nombres de roles de jurado heredados. No se asignan en nuevas ternas y se
+# tratan como reservas sin permiso hasta que se migren/activen formalmente.
 JURY_ROLE_AUXILIAR = 'AUXILIAR'
+JURY_ROLE_AUDITOR = 'AUDITOR'
 
 # Roles titulares obligatorios que evalúan y emiten dictamen
 TITULAR_JURY_ROLES = (
@@ -38,9 +46,19 @@ ALL_POSGRADO_JURY_ROLES = (
     JURY_ROLE_PRESIDENTE,
     JURY_ROLE_SECRETARIO,
     JURY_ROLE_VOCAL,
-    JURY_ROLE_AUXILIAR,
-    'AUDITOR',
     JURY_ROLE_ACCESITARIO,
+    JURY_ROLE_ACCESITARIO_1,
+    JURY_ROLE_ACCESITARIO_2,
+)
+LEGACY_RESERVE_JURY_ROLES = (
+    JURY_ROLE_AUXILIAR,
+    JURY_ROLE_AUDITOR,
+)
+RESERVE_JURY_ROLE_ALIASES = (
+    JURY_ROLE_ACCESITARIO,
+    JURY_ROLE_ACCESITARIO_1,
+    JURY_ROLE_ACCESITARIO_2,
+    *LEGACY_RESERVE_JURY_ROLES,
 )
 
 # Categorias docentes (escalafón universitario)
@@ -55,9 +73,9 @@ TEACHER_CATEGORIES = (
 )
 
 TEACHER_CATEGORY_LABELS = {
-    TEACHER_CATEGORY_PRINCIPAL: 'Jurado principal',
-    TEACHER_CATEGORY_AUXILIAR: 'Jurado auxiliar',
-    TEACHER_CATEGORY_AUDITOR: 'Jurado auditor',
+    TEACHER_CATEGORY_PRINCIPAL: 'Docente principal',
+    TEACHER_CATEGORY_AUXILIAR: 'Docente auxiliar',
+    TEACHER_CATEGORY_AUDITOR: 'Docente auditor',
 }
 
 # Líneas Académicas Oficiales SGC - Unidad de Posgrado UNHEVAL
@@ -83,11 +101,14 @@ THESIS_MIN_JURIES = 5
 
 # Estados de jurado que NO habilitan evaluación ni acceso a archivos
 INACTIVE_JURY_STATUSES = ('EN_RESERVA', 'INCUMPLIDO', 'SUSTITUIDO', 'RECHAZADO')
+# Solo estos estados representan una designación vigente. Cualquier estado
+# desconocido se trata de forma segura como no autorizado.
+ACTIVE_JURY_STATUSES = ('ASIGNADO', 'ACEPTADO')
 
 # Roles legados mantenidos exclusivamente para compatibilidad transicional
 JURY_ROLE_ASESOR = 'ASESOR'
-JURY_ROLE_AUDITOR = 'AUDITOR'
-# Compatibilidad con categorías de docentes en propuestas
+# Compatibilidad para registros que aún guardan la antigua relación entre
+# categoría docente y cargo. Las nuevas ternas no usan estos cargos.
 CATEGORY_EXTRA_ROLE = {
     TEACHER_CATEGORY_AUXILIAR: JURY_ROLE_AUXILIAR,
     TEACHER_CATEGORY_AUDITOR: JURY_ROLE_AUDITOR,
@@ -115,10 +136,9 @@ STAGE_DEADLINE_DAYS = {
 }
 
 # Reglas de Negocio UNHEVAL - Unidad de Posgrado (SGC M2.1 y M2.2)
-# Conformación de terna: 3 titulares + 1 auxiliar + 1 auditor = 5 especialistas.
-# (Eliminada regla obsoleta de pregrado de 7 principales + 2 aleatorios)
+# Conformación: 3 titulares + 2 accesitarios en reserva = 5 integrantes.
 THESIS_PRINCIPALS_COUNT = 3
-THESIS_RANDOM_COMPLEMENTS = 2
+THESIS_RANDOM_COMPLEMENTS = 2  # Compatibilidad con propuestas de docentes.
 THESIS_MIN_JURIES = 5
 
 # PENDIENTE DE VALIDACIÓN INSTITUCIONAL (Fase 0):
@@ -138,6 +158,15 @@ ROLE_ALIASES = {
     'TEACHER': ROLE_JURADO,
     'ADMIN': ROLE_ADMIN,
 }
+# Roles almacenados que equivalen al perfil institucional JURADO. Se usan al
+# consultar directorios de docentes mientras existan bases heredadas.
+INSTITUTIONAL_JURY_ROLE_NAMES = (ROLE_JURADO, 'DOCENTE', 'TEACHER')
+
+
+def is_accesitario_role(role_name) -> bool:
+    """Indica si un rol representa una reserva, incluso en datos legados."""
+    return str(role_name or '').strip().upper() in RESERVE_JURY_ROLE_ALIASES
+
 
 def canonical_role_name(role_name):
     if role_name is None:

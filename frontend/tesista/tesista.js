@@ -1020,6 +1020,7 @@ const REVIEW_STATUS_LABELS = {
     APROBADO: 'Aprobado',
     OBSERVADO: 'Observado',
     RECHAZADO: 'Rechazado',
+    EN_RESERVA: 'En reserva',
     SIN_EVALUACION: 'Sin evaluación'
 };
 const REVIEW_STATUS_BADGES = {
@@ -1028,15 +1029,34 @@ const REVIEW_STATUS_BADGES = {
     APROBADO: 'badge-success',
     OBSERVADO: 'badge-warning',
     RECHAZADO: 'badge-danger',
+    EN_RESERVA: 'badge-neutral',
     SIN_EVALUACION: 'badge-neutral'
 };
 const JURY_ROLE_LABELS = {
     PRESIDENTE: 'Presidente',
     SECRETARIO: 'Secretario',
     VOCAL: 'Vocal',
-    ASESOR: 'Asesor (auxiliar)',
-    AUDITOR: 'Auditor'
+    ACCESITARIO: 'Accesitario',
+    ACCESITARIO_1: 'Accesitario 1',
+    ACCESITARIO_2: 'Accesitario 2',
+    ASESOR: 'Asesor',
+    AUXILIAR: 'Rol legado: auxiliar',
+    AUDITOR: 'Rol legado: auditor'
 };
+
+function historyJuryRoleLabel(review) {
+    const role = String(review?.role || '').toUpperCase();
+    if (role !== 'ACCESITARIO') {
+        return JURY_ROLE_LABELS[role] || role || 'Jurado';
+    }
+    const slot = Number(review?.reserve_slot);
+    const label = `Accesitario ${slot === 2 ? '2' : '1'}`;
+    const effective = String(review?.effective_role || '').toUpperCase();
+    if (['PRESIDENTE', 'SECRETARIO', 'VOCAL'].includes(effective)) {
+        return `${label} · activo como ${effective.toLowerCase()}`;
+    }
+    return label;
+}
 
 function initHistoryView() {
     document.getElementById('historyRefreshBtn')?.addEventListener('click', () => loadStudentHistory());
@@ -1337,7 +1357,7 @@ function renderHistoryReviews(reviews, summary) {
                     <div class="min-w-0">
                         <p class="truncate text-xs font-bold text-slate-800">${UI.escapeHTML(r.teacher_name)}</p>
                         <span class="text-[10px] font-medium text-slate-400">
-                            ${UI.escapeHTML(JURY_ROLE_LABELS[r.role] || r.role || 'Jurado')}
+                            ${UI.escapeHTML(historyJuryRoleLabel(r))}
                             · ${UI.escapeHTML(r.category || '')}
                         </span>
                     </div>

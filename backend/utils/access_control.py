@@ -6,9 +6,10 @@ from backend.models.evaluation import Evaluation
 from backend.models.jury import Jury
 from backend.models.document import Document
 from backend.utils.constants import (
+    ACTIVE_JURY_STATUSES,
     canonical_role_name,
-    INACTIVE_JURY_STATUSES,
-    JURY_ROLE_ACCESITARIO,
+    TITULAR_JURY_ROLES,
+    is_accesitario_role,
     ROLE_ADMIN,
     ROLE_SECRETARIA,
     ROLE_JURADO,
@@ -27,12 +28,21 @@ def is_active_jury(jury: Jury | None) -> bool:
     if not jury:
         return False
     st = (getattr(jury, 'status', None) or '').strip().upper()
-    if st in INACTIVE_JURY_STATUSES:
+    if st not in ACTIVE_JURY_STATUSES:
         return False
     role = (getattr(jury, 'role', None) or '').strip().upper()
-    if role == JURY_ROLE_ACCESITARIO:
-        return getattr(jury, 'activated_at', None) is not None or getattr(jury, 'replaces_jury_id', None) is not None
-    return True
+    if is_accesitario_role(role):
+        # La activación debe dejar ambas evidencias de trazabilidad. No basta
+        # cambiar el estado del registro para dar acceso al expediente.
+        return (
+            getattr(jury, 'activated_at', None) is not None
+            and getattr(jury, 'replaces_jury_id', None) is not None
+            and (getattr(jury, 'substituted_role', None) or '').strip().upper()
+            in TITULAR_JURY_ROLES
+        )
+    # Solo Presidente, Secretario y Vocal son miembros evaluadores vigentes.
+    # Los nombres históricos AUXILIAR/AUDITOR se bloquean arriba como reservas.
+    return role in TITULAR_JURY_ROLES
 
 
 def get_student_by_user(user_id) -> Student | None:

@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS teachers (
     teacher_code VARCHAR(20) UNIQUE NOT NULL,
     department VARCHAR(100) NOT NULL,
     academic_degree VARCHAR(50),
-    -- PRINCIPAL: siempre revisa | AUXILIAR / AUDITOR: se eligen al azar
+    -- Categoría docente referencial; no define el cargo dentro de la terna.
     category VARCHAR(20) NOT NULL DEFAULT 'AUXILIAR'
         CHECK (category IN ('PRINCIPAL', 'AUXILIAR', 'AUDITOR')),
     research_line VARCHAR(150) DEFAULT 'Psicología Clínica y de la Salud',
@@ -142,7 +142,6 @@ CREATE TABLE IF NOT EXISTS thesis_stages (
 );
 CREATE INDEX IF NOT EXISTS idx_thesis_stages_thesis ON thesis_stages(thesis_id);
 CREATE INDEX IF NOT EXISTS idx_thesis_stages_status ON thesis_stages(status);
-CREATE INDEX IF NOT EXISTS idx_documents_stage ON documents(thesis_stage_id);
 
 CREATE TABLE IF NOT EXISTS stage_observations (
     id SERIAL PRIMARY KEY,
@@ -195,6 +194,7 @@ CREATE TABLE IF NOT EXISTS documents (
     mime_type VARCHAR(120),
     uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+CREATE INDEX IF NOT EXISTS idx_documents_stage ON documents(thesis_stage_id);
 
 -- Juries
 CREATE TABLE IF NOT EXISTS juries (
@@ -206,11 +206,16 @@ CREATE TABLE IF NOT EXISTS juries (
     status VARCHAR(50) DEFAULT 'ASIGNADO',
     acceptance_date TIMESTAMP NULL,
     acceptance_document_id INTEGER NULL REFERENCES documents(id) ON DELETE SET NULL,
+    reserve_slot SMALLINT NULL CONSTRAINT ck_juries_reserve_slot
+        CHECK (reserve_slot IS NULL OR reserve_slot IN (1, 2)),
     replaces_jury_id INTEGER NULL REFERENCES juries(id) ON DELETE SET NULL,
     substituted_role VARCHAR(50) NULL,
     activated_at TIMESTAMP NULL,
     activation_reason TEXT NULL
 );
+CREATE UNIQUE INDEX IF NOT EXISTS uq_juries_thesis_reserve_slot
+    ON juries (thesis_id, reserve_slot)
+    WHERE UPPER(role) = 'ACCESITARIO' AND reserve_slot IS NOT NULL;
 
 -- Evaluations
 CREATE TABLE IF NOT EXISTS evaluations (

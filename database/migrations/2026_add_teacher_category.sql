@@ -1,9 +1,10 @@
 -- =============================================================
--- MIGRACION: categoria docente (PRINCIPAL / AUXILIAR / AUDITOR)
+-- MIGRACION: categoría docente referencial (PRINCIPAL / AUXILIAR / AUDITOR)
 -- =============================================================
 -- Regla de negocio:
---   * Los docentes PRINCIPALES siempre revisan (integran la terna obligatoria).
---   * Los AUXILIARES y AUDITORES se eligen al azar (1 de cada uno por terna).
+--   * La categoría describe el escalafón docente.
+--   * Secretaría designa manualmente los cargos de la terna; la categoría no
+--     asigna ni restringe Presidente, Secretario, Vocal o accesitarios.
 --
 -- Los docentes existentes quedan como AUXILIAR para no romper nada; el
 -- administrador los reclasifica desde "Gestion de Usuarios".

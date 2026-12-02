@@ -163,17 +163,17 @@ include '../includes/sidebar.php';
                                    placeholder="Ej: Doctor en Ciencias de la Computación">
                         </div>
                         <div class="field">
-                            <label for="uf_category" class="label">Categoría del jurado *</label>
+                            <label for="uf_category" class="label">Categoría docente del jurado *</label>
                             <select id="uf_category" class="select">
-                                <option value="AUXILIAR">Jurado auxiliar (se elige al azar)</option>
-                                <option value="AUDITOR">Jurado auditor (se elige al azar)</option>
-                                <option value="PRINCIPAL">Jurado principal (siempre revisa)</option>
+                                <option value="AUXILIAR">Docente auxiliar</option>
+                                <option value="AUDITOR">Docente auditor</option>
+                                <option value="PRINCIPAL">Docente principal</option>
                             </select>
                         </div>
                     </div>
                     <p class="text-muted" style="font-size:.75rem">
-                        Los jurados <strong>principales</strong> integran siempre la terna (Presidente, Secretario y Vocal).
-                        Se elige un jurado <strong>auxiliar</strong> y un <strong>auditor</strong> al azar.
+                        La categoría es informativa. En cada expediente, Secretaría selecciona
+                        manualmente a los cinco docentes y les asigna los cargos correspondientes.
                     </p>
                 </div>
 

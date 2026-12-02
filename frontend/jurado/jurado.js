@@ -406,21 +406,38 @@ function renderJuries(juries, myJury, thesisId) {
     const myJuryId = Number(myJury?.jury_id || myJury?.id || 0);
 
     // Orden del procedimiento, no el orden de llegada de la API.
-    const ORDER = { PRESIDENTE: 1, SECRETARIO: 2, VOCAL: 3, AUXILIAR: 4, AUDITOR: 5, ACCESITARIO: 6, ASESOR: 7 };
+    const ORDER = { PRESIDENTE: 1, SECRETARIO: 2, VOCAL: 3, ACCESITARIO: 4, AUXILIAR: 5, AUDITOR: 6, ASESOR: 7 };
     const roleOf = (j) => String((j && j.role) || '').toUpperCase();
+    const effectiveRoleOf = (j) => String((j && (j.effective_role || j.role)) || '').toUpperCase();
+    const sortKey = (jury) => {
+        const role = roleOf(jury);
+        const base = ORDER[role] || 99;
+        return base * 10 + (role === 'ACCESITARIO' ? Number(jury.reserve_slot || 9) : 0);
+    };
+    const juryRoleLabel = (jury) => {
+        if (window.TernaLabels && typeof TernaLabels.labelOf === 'function') {
+            return TernaLabels.labelOf(jury);
+        }
+        const role = roleOf(jury);
+        if (role === 'ACCESITARIO') return `Accesitario ${Number(jury.reserve_slot) || ''}`.trim();
+        return role || 'Jurado';
+    };
     const sorted = (Array.isArray(juries) ? juries : []).slice()
-        .sort((a, b) => (ORDER[roleOf(a)] || 99) - (ORDER[roleOf(b)] || 99));
+        .sort((a, b) => sortKey(a) - sortKey(b));
 
-    // Resumen compacto: 3 titulares + 1 auxiliar + 1 auditor + quorum.
+    // Resumen compacto: tres titulares operativos y dos accesitarios numerados.
     const summary = document.getElementById('jurySummary');
     if (summary) {
-        const count = (role) => sorted.filter(j => roleOf(j) === role).length;
-        const titulares = sorted.filter(j => ['PRESIDENTE', 'SECRETARIO', 'VOCAL'].includes(roleOf(j)));
+        const titulares = sorted.filter(j =>
+            j.is_active && ['PRESIDENTE', 'SECRETARIO', 'VOCAL'].includes(effectiveRoleOf(j))
+        );
+        const accesitarios = sorted.filter(j => roleOf(j) === 'ACCESITARIO');
+        const enReserva = accesitarios.filter(j => String(j.status || '').toUpperCase() === 'EN_RESERVA');
         const aprobados = titulares.filter(j => String(j.evaluation_status || '').toUpperCase() === 'APROBADO').length;
         summary.innerHTML = `
-            <span class="badge badge-primary">${count('PRESIDENTE') + count('SECRETARIO') + count('VOCAL')}/3 titulares</span>
-            <span class="badge badge-neutral">${count('AUXILIAR')}/1 auxiliar</span>
-            <span class="badge badge-neutral">${count('AUDITOR')}/1 auditor</span>
+            <span class="badge badge-primary">${titulares.length}/3 titulares activos</span>
+            <span class="badge badge-neutral">${accesitarios.length}/2 accesitarios</span>
+            <span class="badge badge-warning">${enReserva.length} en reserva</span>
             <span class="badge ${aprobados === 3 ? 'badge-success' : 'badge-warning'}">Dictamen ${aprobados}/3</span>`;
     }
 
@@ -438,20 +455,27 @@ function renderJuries(juries, myJury, thesisId) {
             OBSERVADO: 'badge-warning'
         }[status] || 'badge-neutral';
         const role = roleOf(j);
-        const roleLabel = (window.TernaLabels && TernaLabels.LABELS[role] && TernaLabels.LABELS[role].label) || role || 'Jurado';
+        const roleLabel = juryRoleLabel(j);
         const category = String(j.category || '').toUpperCase();
         const categoryBadge = category
             ? `<span class="badge badge-neutral shrink-0" style="font-size:9px">${UI.escapeHTML(category)}</span>`
             : '';
 
-        const juryStatusBadge = j.status === 'ACEPTADO'
+        const juryStatus = String(j.status || '').toUpperCase();
+        const juryStatusBadge = juryStatus === 'EN_RESERVA'
+            ? '<span class="badge badge-neutral shrink-0" title="No tiene acceso ni evaluación hasta activación formal">En reserva</span>'
+            : juryStatus === 'INCUMPLIDO'
+                ? '<span class="badge badge-danger shrink-0">Sustituido</span>'
+                : juryStatus === 'ACEPTADO'
             ? '<span class="badge badge-success shrink-0" title="Aceptación de participación registrada"><i data-lucide="check" width="10" height="10"></i> Aceptado</span>'
-            : (j.status === 'RECHAZADO'
+            : (juryStatus === 'RECHAZADO'
                 ? '<span class="badge badge-danger shrink-0">Rechazado</span>'
-                : '<span class="badge badge-warning shrink-0" title="Pendiente de confirmar participación">Asignado</span>');
+                : (role === 'ACCESITARIO' && j.is_active
+                    ? '<span class="badge badge-primary shrink-0">Accesitario activado</span>'
+                    : '<span class="badge badge-warning shrink-0" title="Pendiente de confirmar participación">Asignado</span>'));
 
         const isMyAssignment = Number(j.jury_id || j.id) === myJuryId;
-        const responseActions = isMyAssignment && j.status === 'ASIGNADO'
+        const responseActions = isMyAssignment && juryStatus === 'ASIGNADO'
             ? `<div class="row gap-2 mt-2">
                 <button type="button" class="btn btn-primary btn-sm" data-jury-response="accept" data-jury-id="${Number(j.jury_id || j.id)}" data-thesis-id="${Number(thesisId || j.thesis_id || '')}">Aceptar asignación</button>
                 <button type="button" class="btn btn-outline btn-sm" data-jury-response="reject" data-jury-id="${Number(j.jury_id || j.id)}" data-thesis-id="${Number(thesisId || j.thesis_id || '')}">Rechazar</button>

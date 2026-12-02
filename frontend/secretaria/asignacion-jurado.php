@@ -63,72 +63,115 @@ include '../includes/sidebar.php';
                     </div>
 
                     <div class="card-body stack">
-                        <!-- Propuesta + inventario de especialistas (sin párrafos) -->
+                        <!-- La propuesta solo sugiere docentes; los cargos se definen manualmente. -->
                         <div class="flex flex-wrap items-center gap-2">
                             <button type="button" id="suggestCommitteeBtn" class="btn btn-outline">
                                 <i data-lucide="dices" width="16" height="16"></i>
-                                <span>Proponer jurado</span>
+                                <span>Sugerir docentes</span>
                             </button>
                             <div id="specialistCounts" class="flex flex-wrap items-center gap-1.5"
-                                 aria-label="Especialistas disponibles por categoría">
-                                <span class="badge badge-neutral">Cargando especialistas…</span>
+                                 aria-label="Jurados disponibles">
+                                <span class="badge badge-neutral">Cargando jurados…</span>
                             </div>
                         </div>
                         <div id="committeeSuggestionInfo" class="hidden"></div>
-                        <div class="field">
-                            <label for="presidentSelect" class="label">
-                                Presidente (Titular) <span class="text-danger">*</span>
-                                <span class="badge badge-primary">Titular</span>
-                            </label>
-                            <select id="presidentSelect" class="select">
-                                <option value="">Cargando jurados…</option>
-                            </select>
+                        <div class="alert alert-info">
+                            <i data-lucide="pen-line" width="16" height="16"></i>
+                            <p>Seleccione cada docente y asigne su cargo manualmente. El orden de la lista no asigna roles.</p>
                         </div>
 
-                        <div class="field">
-                            <label for="secretarySelect" class="label">
-                                Secretario (Titular) <span class="text-danger">*</span>
-                                <span class="badge badge-primary">Titular</span>
-                            </label>
-                            <select id="secretarySelect" class="select">
-                                <option value="">Cargando jurados…</option>
-                            </select>
-                        </div>
-
-                        <div class="field">
-                            <label for="vocalSelect" class="label">
-                                Vocal (Titular) <span class="text-danger">*</span>
-                                <span class="badge badge-primary">Titular</span>
-                            </label>
-                            <select id="vocalSelect" class="select">
-                                <option value="">Cargando jurados…</option>
-                            </select>
-                        </div>
-
-                        <div class="field">
-                            <label for="auxiliarSelect" class="label">
-                                Jurado suplente 1 <span class="text-danger">*</span>
-                                <span class="badge badge-neutral">Complemento</span>
-                            </label>
-                            <select id="auxiliarSelect" class="select">
-                                <option value="">Cargando jurados…</option>
-                            </select>
-                        </div>
-
-                        <div class="field">
-                            <label for="auditorSelect" class="label">
-                                Jurado suplente 2 <span class="text-danger">*</span>
-                                <span class="badge badge-neutral">Complemento</span>
-                            </label>
-                            <select id="auditorSelect" class="select">
-                                <option value="">Cargando jurados…</option>
-                            </select>
+                        <div id="juryAssignmentRows" class="stack">
+                            <div class="grid sm:grid-cols-2 gap-3">
+                                <div class="field">
+                                    <label for="juryMember1" class="label">Integrante 1 <span class="text-danger">*</span></label>
+                                    <select id="juryMember1" class="select" data-jury-teacher><option value="">Cargando jurados…</option></select>
+                                </div>
+                                <div class="field">
+                                    <label for="juryRole1" class="label">Cargo manual <span class="text-danger">*</span></label>
+                                    <select id="juryRole1" class="select" data-jury-role>
+                                        <option value="">— Seleccione cargo —</option>
+                                        <option value="PRESIDENTE">Presidente</option>
+                                        <option value="SECRETARIO">Secretario</option>
+                                        <option value="VOCAL">Vocal</option>
+                                        <option value="ACCESITARIO_1">Accesitario 1 (en reserva)</option>
+                                        <option value="ACCESITARIO_2">Accesitario 2 (en reserva)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="grid sm:grid-cols-2 gap-3">
+                                <div class="field">
+                                    <label for="juryMember2" class="label">Integrante 2 <span class="text-danger">*</span></label>
+                                    <select id="juryMember2" class="select" data-jury-teacher><option value="">Cargando jurados…</option></select>
+                                </div>
+                                <div class="field">
+                                    <label for="juryRole2" class="label">Cargo manual <span class="text-danger">*</span></label>
+                                    <select id="juryRole2" class="select" data-jury-role>
+                                        <option value="">— Seleccione cargo —</option>
+                                        <option value="PRESIDENTE">Presidente</option>
+                                        <option value="SECRETARIO">Secretario</option>
+                                        <option value="VOCAL">Vocal</option>
+                                        <option value="ACCESITARIO_1">Accesitario 1 (en reserva)</option>
+                                        <option value="ACCESITARIO_2">Accesitario 2 (en reserva)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="grid sm:grid-cols-2 gap-3">
+                                <div class="field">
+                                    <label for="juryMember3" class="label">Integrante 3 <span class="text-danger">*</span></label>
+                                    <select id="juryMember3" class="select" data-jury-teacher><option value="">Cargando jurados…</option></select>
+                                </div>
+                                <div class="field">
+                                    <label for="juryRole3" class="label">Cargo manual <span class="text-danger">*</span></label>
+                                    <select id="juryRole3" class="select" data-jury-role>
+                                        <option value="">— Seleccione cargo —</option>
+                                        <option value="PRESIDENTE">Presidente</option>
+                                        <option value="SECRETARIO">Secretario</option>
+                                        <option value="VOCAL">Vocal</option>
+                                        <option value="ACCESITARIO_1">Accesitario 1 (en reserva)</option>
+                                        <option value="ACCESITARIO_2">Accesitario 2 (en reserva)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="grid sm:grid-cols-2 gap-3">
+                                <div class="field">
+                                    <label for="juryMember4" class="label">Integrante 4 <span class="text-danger">*</span></label>
+                                    <select id="juryMember4" class="select" data-jury-teacher><option value="">Cargando jurados…</option></select>
+                                </div>
+                                <div class="field">
+                                    <label for="juryRole4" class="label">Cargo manual <span class="text-danger">*</span></label>
+                                    <select id="juryRole4" class="select" data-jury-role>
+                                        <option value="">— Seleccione cargo —</option>
+                                        <option value="PRESIDENTE">Presidente</option>
+                                        <option value="SECRETARIO">Secretario</option>
+                                        <option value="VOCAL">Vocal</option>
+                                        <option value="ACCESITARIO_1">Accesitario 1 (en reserva)</option>
+                                        <option value="ACCESITARIO_2">Accesitario 2 (en reserva)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="grid sm:grid-cols-2 gap-3">
+                                <div class="field">
+                                    <label for="juryMember5" class="label">Integrante 5 <span class="text-danger">*</span></label>
+                                    <select id="juryMember5" class="select" data-jury-teacher><option value="">Cargando jurados…</option></select>
+                                </div>
+                                <div class="field">
+                                    <label for="juryRole5" class="label">Cargo manual <span class="text-danger">*</span></label>
+                                    <select id="juryRole5" class="select" data-jury-role>
+                                        <option value="">— Seleccione cargo —</option>
+                                        <option value="PRESIDENTE">Presidente</option>
+                                        <option value="SECRETARIO">Secretario</option>
+                                        <option value="VOCAL">Vocal</option>
+                                        <option value="ACCESITARIO_1">Accesitario 1 (en reserva)</option>
+                                        <option value="ACCESITARIO_2">Accesitario 2 (en reserva)</option>
+                                    </select>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Regla en una línea: el detalle normativo vive en el manual -->
                         <div class="flex items-center gap-2 text-[11px] text-slate-500">
                             <i data-lucide="check-circle-2" width="14" height="14" class="text-[#15803d] shrink-0"></i>
-                            <span><strong>Conformación:</strong> 3 jurados titulares + 2 suplentes. Los suplentes solo revisan cuando Secretaría los activa.</span>
+                            <span><strong>Conformación:</strong> Presidente, Secretario, Vocal, Accesitario 1 y Accesitario 2. Los accesitarios esperan la autorización de Secretaría para revisar archivos.</span>
                         </div>
 
                         <button type="button" id="assignJuryBtn" class="btn btn-primary btn-block">

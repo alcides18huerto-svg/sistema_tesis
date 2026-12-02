@@ -119,10 +119,17 @@ class StudentHistoryService:
                 "teacher_name": _teacher_name(jury),
                 "category": _teacher_category(jury),
                 "role": jury.role,
+                "effective_role": jury.effective_role,
+                "reserve_slot": getattr(jury, "reserve_slot", None),
                 "assignment_status": jury.status,
                 "assigned_date": _fmt(jury.assigned_date),
                 "evaluation_id": evaluation.id if evaluation else None,
-                "status": evaluation.status if evaluation else "SIN_EVALUACION",
+                "status": (
+                    evaluation.status if evaluation
+                    else "EN_RESERVA"
+                    if (jury.status or "").upper() == "EN_RESERVA"
+                    else "SIN_EVALUACION"
+                ),
                 "start_date": _fmt(evaluation.start_date) if evaluation else None,
                 "due_date": _fmt(evaluation.due_date) if evaluation else None,
                 "completed_date": _fmt(evaluation.completed_date) if evaluation else None,
@@ -131,11 +138,16 @@ class StudentHistoryService:
                 "observations": observations,
             })
 
-        # Orden: roles de la terna primero (Presidente, Secretario, Vocal...).
+        # Orden: titulares y luego accesitarios según su posición de reserva.
         role_order = {
-            "PRESIDENTE": 0, "SECRETARIO": 1, "VOCAL": 2, "ASESOR": 3, "AUDITOR": 4,
+            "PRESIDENTE": 0, "SECRETARIO": 1, "VOCAL": 2, "ACCESITARIO": 3,
+            "AUXILIAR": 4, "AUDITOR": 5, "ASESOR": 6,
         }
-        reviews.sort(key=lambda r: (role_order.get(r["role"], 9), r["teacher_name"]))
+        reviews.sort(key=lambda review: (
+            role_order.get((review["role"] or "").upper(), 9),
+            review.get("reserve_slot") or 9,
+            review["teacher_name"],
+        ))
         return reviews
 
     @staticmethod

@@ -11,8 +11,8 @@ from backend.models.student import Student
 from backend.models.user import User
 from backend.models.teacher import Teacher
 from backend.models.jury import Jury
+from backend.models.role import Role
 from backend.models.thesis_stage import ThesisStage
-from backend.models.system_setting import SystemSetting
 from backend.services.thesis_service import ThesisService
 from backend.services.business_days_service import BusinessDaysService
 from backend.services.evaluation_service import EvaluationService
@@ -24,18 +24,19 @@ from backend.services.thesis_state_machine import ThesisStateError, ThesisStateM
 from backend.services.audit_service import AuditService
 from backend.utils.decorators import token_required, role_required, get_request_user, get_request_role
 from backend.utils.constants import (
+    ACTIVE_JURY_STATUSES,
     canonical_role_name,
-    INACTIVE_JURY_STATUSES,
+    JURY_ACCESITARIO_SLOTS,
+    JURY_ROLE_ACCESITARIO,
+    JURY_ROLE_ACCESITARIO_1,
+    JURY_ROLE_ACCESITARIO_2,
     ROLE_ADMIN,
     ROLE_JURADO,
-    CATEGORY_EXTRA_ROLE,
-    PRINCIPAL_JURY_ROLES,
     ROLE_TESISTA,
     ROLE_SECRETARIA,
-    TEACHER_CATEGORY_AUDITOR,
-    TEACHER_CATEGORY_AUXILIAR,
-    TEACHER_CATEGORY_PRINCIPAL,
-    THESIS_MIN_JURIES,
+    THESIS_ACCESITARIOS_COUNT,
+    THESIS_TOTAL_JURIES_COUNT,
+    TITULAR_JURY_ROLES,
 )
 from backend.utils import academic_config
 from backend.services.teacher_service import TeacherService, category_label
@@ -53,6 +54,14 @@ thesis_bp = Blueprint('thesis_bp', __name__)
 
 # Estados de tesis en los que el expediente ya no tiene plazo de revisión.
 CLOSED_THESIS_STATUSES = ("APROBADO", "RECHAZADO")
+
+# Alias legados aceptados únicamente para que clientes antiguos queden
+# protegidos: ahora se convierten en accesitarios de reserva, no en
+# evaluadores activos.
+_LEGACY_RESERVE_ROLE_SLOTS = {
+    "AUXILIAR": 1,
+    "AUDITOR": 2,
+}
 
 # Un expediente en este estado ya tiene el documento enviado por el tesista
 # (Secretaría ya no necesita volver a subirlo: solo designa la terna).
@@ -191,13 +200,11 @@ def _thesis_traffic_light(thesis):
 def get_academic_config():
     """Catálogo oficial de líneas académicas de Posgrado UNHEVAL (M2.1 y M2.2)."""
     catalog = academic_config.get_full_catalog()
-    accesitarios_enabled = str(
-        SystemSetting.get('accesitarios_enabled', '1') or '1'
-    ).strip().lower() in ('1', 'true', 'yes', 'on')
     catalog['jury_settings'] = {
         'titulares_count': 3,
-        'accesitarios_enabled': accesitarios_enabled,
-        'accesitarios_max': 2 if accesitarios_enabled else 1,
+        'accesitarios_required': THESIS_ACCESITARIOS_COUNT,
+        'accesitarios_max': THESIS_ACCESITARIOS_COUNT,
+        'total_members_required': THESIS_TOTAL_JURIES_COUNT,
     }
     return jsonify(catalog), 200
 
@@ -219,12 +226,24 @@ def list_theses():
         # Solo expedientes donde el usuario participa como jurado activo (no EN_RESERVA)
         # o asesor designado; ambos por ID, nunca por nombre.
         from sqlalchemy import or_, and_
+        active_jury_membership = and_(
+            Jury.teacher_id == teacher.id,
+            Jury.status.in_(ACTIVE_JURY_STATUSES),
+            # Un accesitario nunca entra a la bandeja solo por estar
+            # ASIGNADO: necesita activación trazable y un cargo titular asumido.
+            or_(
+                Jury.role.in_(TITULAR_JURY_ROLES),
+                and_(
+                    Jury.role == JURY_ROLE_ACCESITARIO,
+                    Jury.activated_at.isnot(None),
+                    Jury.replaces_jury_id.isnot(None),
+                    Jury.substituted_role.in_(TITULAR_JURY_ROLES),
+                ),
+            ),
+        )
         query = query.outerjoin(Jury, Jury.thesis_id == Thesis.id).filter(
             or_(
-                and_(
-                    Jury.teacher_id == teacher.id,
-                    ~Jury.status.in_(INACTIVE_JURY_STATUSES),
-                ),
+                active_jury_membership,
                 Thesis.advisor_teacher_id == teacher.id,
             )
         ).distinct()
@@ -357,7 +376,9 @@ def get_thesis(thesis_id):
     active_stage = stage_filter if stage_filter in ('PROYECTO', 'BORRADOR', 'SUSTENTACION') else (getattr(t, 'current_stage', None) or 'PROYECTO')
     now = datetime.utcnow()
     has_reserve_accesitario = any(
-        (j.role or '').upper() == 'ACCESITARIO' and (j.status or '').upper() == 'EN_RESERVA'
+        (j.role or '').upper() == JURY_ROLE_ACCESITARIO
+        and (j.status or '').upper() == 'EN_RESERVA'
+        and getattr(j, 'reserve_slot', None) in JURY_ACCESITARIO_SLOTS
         for j in t.juries
     )
     for j in t.juries:
@@ -401,6 +422,7 @@ def get_thesis(thesis_id):
             "can_activate_accesitario": can_activate,
             "replaces_jury_id": getattr(j, 'replaces_jury_id', None),
             "substituted_role": getattr(j, 'substituted_role', None),
+            "reserve_slot": getattr(j, 'reserve_slot', None),
             "activated_at": j.activated_at.strftime("%Y-%m-%d %H:%M") if getattr(j, 'activated_at', None) else None,
             "activation_reason": getattr(j, 'activation_reason', None),
             "acceptance_date": j.acceptance_date.strftime("%Y-%m-%d %H:%M") if getattr(j, 'acceptance_date', None) else None,
@@ -496,6 +518,101 @@ def get_thesis(thesis_id):
         "has_similarity_report": any(doc.type == 'INFORME_SIMILITUD' for doc in t.documents)
     }), 200
 
+def _normalize_jury_assignment(juries_list):
+    """Valida la terna manual y normaliza los dos accesitarios para persistencia.
+
+    Los cargos se eligen por Secretaría en la interfaz. La categoría del docente
+    es informativa y nunca reescribe el cargo elegido.
+    """
+    if not isinstance(juries_list, list):
+        raise ValueError("La lista de jurados debe ser un arreglo.")
+
+    normalized = []
+    claimed_slots = set()
+    for index, item in enumerate(juries_list, start=1):
+        if not isinstance(item, dict):
+            raise ValueError(f"El integrante {index} no tiene un formato válido.")
+
+        raw_teacher_id = item.get("teacher_id")
+        if isinstance(raw_teacher_id, bool):
+            raise ValueError(f"Seleccione un jurado válido para el integrante {index}.")
+        try:
+            teacher_id = int(raw_teacher_id)
+        except (TypeError, ValueError):
+            raise ValueError(f"Seleccione un jurado válido para el integrante {index}.")
+        if teacher_id <= 0:
+            raise ValueError(f"Seleccione un jurado válido para el integrante {index}.")
+
+        raw_role = str(item.get("role") or "").strip().upper()
+        reserve_slot = None
+        if raw_role == JURY_ROLE_ACCESITARIO_1:
+            raw_role = JURY_ROLE_ACCESITARIO
+            reserve_slot = 1
+        elif raw_role == JURY_ROLE_ACCESITARIO_2:
+            raw_role = JURY_ROLE_ACCESITARIO
+            reserve_slot = 2
+        elif raw_role in _LEGACY_RESERVE_ROLE_SLOTS:
+            # Clientes antiguos enviaban AUXILIAR/AUDITOR como si fueran
+            # evaluadores. Se convierten en reservas sin acceso al expediente.
+            reserve_slot = _LEGACY_RESERVE_ROLE_SLOTS[raw_role]
+            raw_role = JURY_ROLE_ACCESITARIO
+        elif raw_role == JURY_ROLE_ACCESITARIO:
+            supplied_slot = item.get("reserve_slot")
+            if supplied_slot in (None, ""):
+                reserve_slot = next(
+                    (slot for slot in JURY_ACCESITARIO_SLOTS if slot not in claimed_slots),
+                    None,
+                )
+            else:
+                try:
+                    reserve_slot = int(supplied_slot)
+                except (TypeError, ValueError):
+                    raise ValueError("La posición del accesitario debe ser 1 o 2.")
+        elif raw_role not in TITULAR_JURY_ROLES:
+            raise ValueError(
+                "El cargo debe ser Presidente, Secretario, Vocal, "
+                "Accesitario 1 o Accesitario 2."
+            )
+
+        if raw_role == JURY_ROLE_ACCESITARIO:
+            if reserve_slot not in JURY_ACCESITARIO_SLOTS:
+                raise ValueError("La posición del accesitario debe ser 1 o 2.")
+            claimed_slots.add(reserve_slot)
+        else:
+            reserve_slot = None
+
+        normalized.append({
+            "teacher_id": teacher_id,
+            "role": raw_role,
+            "reserve_slot": reserve_slot,
+        })
+
+    if len(normalized) != THESIS_TOTAL_JURIES_COUNT:
+        raise ValueError(
+            "La terna debe tener exactamente 5 integrantes: Presidente, Secretario, "
+            "Vocal, Accesitario 1 y Accesitario 2."
+        )
+
+    teacher_ids = [item["teacher_id"] for item in normalized]
+    if len(set(teacher_ids)) != len(teacher_ids):
+        raise ValueError("Ningún jurado puede ocupar dos cargos en la misma terna.")
+
+    titular_roles = [item["role"] for item in normalized if item["role"] != JURY_ROLE_ACCESITARIO]
+    if set(titular_roles) != set(TITULAR_JURY_ROLES) or len(titular_roles) != len(TITULAR_JURY_ROLES):
+        raise ValueError(
+            "Debe asignar una sola vez los cargos de Presidente, Secretario y Vocal."
+        )
+
+    reserve_slots = [
+        item["reserve_slot"] for item in normalized
+        if item["role"] == JURY_ROLE_ACCESITARIO
+    ]
+    if sorted(reserve_slots) != list(JURY_ACCESITARIO_SLOTS):
+        raise ValueError("Debe asignar exactamente Accesitario 1 y Accesitario 2.")
+
+    return normalized
+
+
 @thesis_bp.route('/<int:thesis_id>/assign-jury', methods=['POST'])
 @role_required(ROLE_SECRETARIA)
 def assign_jury(thesis_id):
@@ -503,123 +620,28 @@ def assign_jury(thesis_id):
     juries_list = data.get('juries')
 
     if not juries_list:
-        # Compatibilidad con el formato plano (3 titulares + 2 accesitarios)
-        p = data.get('president_id')
-        s = data.get('secretary_id')
-        v = data.get('vocal_id')
-        aux = data.get('auxiliar_id')
-        aud = data.get('auditor_id')
-        acc = data.get('accesitario_id')
-        acc1 = data.get('accesitario1_id')
-        acc2 = data.get('accesitario2_id')
-        juries_list = []
-        if p:
-            juries_list.append({"teacher_id": int(p), "role": "PRESIDENTE"})
-        if s:
-            juries_list.append({"teacher_id": int(s), "role": "SECRETARIO"})
-        if v:
-            juries_list.append({"teacher_id": int(v), "role": "VOCAL"})
-        if aux:
-            juries_list.append({"teacher_id": int(aux), "role": "AUXILIAR"})
-        if aud:
-            juries_list.append({"teacher_id": int(aud), "role": "AUDITOR"})
-        for acc_id in (acc, acc1, acc2):
-            if acc_id:
-                juries_list.append({"teacher_id": int(acc_id), "role": "ACCESITARIO"})
+        # Compatibilidad transitoria con el formato plano. Los antiguos
+        # campos auxiliar/auditor pasan a ser reservas, nunca evaluadores.
+        flat_members = (
+            ("president_id", "PRESIDENTE"),
+            ("secretary_id", "SECRETARIO"),
+            ("vocal_id", "VOCAL"),
+            ("accesitario1_id", JURY_ROLE_ACCESITARIO_1),
+            ("accesitario2_id", JURY_ROLE_ACCESITARIO_2),
+            ("auxiliar_id", JURY_ROLE_ACCESITARIO_1),
+            ("auditor_id", JURY_ROLE_ACCESITARIO_2),
+            ("accesitario_id", JURY_ROLE_ACCESITARIO),
+        )
+        juries_list = [
+            {"teacher_id": data.get(field), "role": role}
+            for field, role in flat_members
+            if data.get(field) not in (None, "")
+        ]
 
-    if not juries_list or len(juries_list) == 0:
-        return jsonify({"error": "Debe asignar al menos un miembro del jurado"}), 400
-
-    # ── Reglas de conformación de jurado en Posgrado (SGC UNHEVAL M2.1 y M2.2) ──
-    # 3 titulares obligatorios (PRESIDENTE, SECRETARIO, VOCAL) + hasta 2 ACCESITARIO en reserva.
-    REQUIRED_ROLES = {"PRESIDENTE", "SECRETARIO", "VOCAL"}
-    ALLOWED_POSGRADO_ROLES = {
-        "PRESIDENTE", "SECRETARIO", "VOCAL", "AUXILIAR",
-        "AUDITOR", "ACCESITARIO", "ACCESITARIO_1", "ACCESITARIO_2",
-        "ASESOR", "JURADO",  # compatibilidad legada
-    }
-    MAX_JURIES = THESIS_MIN_JURIES
-
-    assigned_roles = []
-    for item in juries_list:
-        raw_role = (item.get('role') or 'JURADO').strip().upper()
-        if raw_role in ('ACCESITARIO_1', 'ACCESITARIO_2'):
-            raw_role = 'ACCESITARIO'
-            item['role'] = 'ACCESITARIO'
-        assigned_roles.append(raw_role)
-
-    missing = REQUIRED_ROLES - set(assigned_roles)
-    if missing:
-        return jsonify({
-            "error": (
-                "Faltan roles titulares obligatorios en el jurado de Posgrado: "
-                + ", ".join(sorted(missing))
-                + ". Se requiere Presidente, Secretario y Vocal."
-            )
-        }), 400
-
-    # ACCESITARIO queda en reserva hasta reemplazo; no suma en base_count de titulares.
-    accesitario_count = assigned_roles.count('ACCESITARIO')
-    base_count = len(assigned_roles) - accesitario_count
-
-    # Restricción de accesitarios: por defecto 2 en Posgrado ('1'); Admin puede limitarlo a 1 ('0').
-    accesitarios_enabled = str(
-        SystemSetting.get('accesitarios_enabled', '1') or '1'
-    ).strip().lower() in ('1', 'true', 'yes', 'on')
-    max_accesitarios = 2 if accesitarios_enabled else 1
-
-    if base_count > MAX_JURIES:
-        return jsonify({
-            "error": (
-                f"El jurado de Posgrado admite como máximo {MAX_JURIES} integrantes titulares/complementarios"
-            )
-        }), 400
-
-    if accesitario_count > max_accesitarios:
-        return jsonify({
-            "error": (
-                f"El jurado admite como máximo {max_accesitarios} accesitario(s). "
-                "Habilite dos accesitarios desde Administrador."
-                if not accesitarios_enabled else
-                f"El jurado admite como máximo {max_accesitarios} accesitarios."
-            )
-        }), 400
-
-    teacher_ids = [int(item['teacher_id']) for item in juries_list if item.get('teacher_id')]
-    if not teacher_ids:
-        return jsonify({"error": "Debe seleccionar los jurados para la asignación"}), 400
-
-    # Ningún jurado puede ocupar dos roles en la misma terna
-    if len(set(teacher_ids)) != len(teacher_ids):
-        return jsonify({"error": "Ningún jurado puede ocupar dos roles en la misma terna"}), 400
-
-    existing_teachers = Teacher.query.filter(Teacher.id.in_(teacher_ids)).all()
-    existing_ids = {t.id for t in existing_teachers}
-    for tid in teacher_ids:
-        if tid not in existing_ids:
-            return jsonify({"error": f"El jurado con ID {tid} no existe"}), 404
-
-    # La categoría del jurado se reporta como aviso, nunca como bloqueo: la
-    # Secretaría debe poder conformar la terna aunque el escalafón del
-    # categoría seleccionada no coincida con el rol complementario.
-    teachers_by_id = {t.id: t for t in existing_teachers}
-    warnings = []
-    for item in juries_list:
-        role = (item.get('role') or 'JURADO').upper()
-        if role not in ALLOWED_POSGRADO_ROLES:
-            return jsonify({"error": f"Rol de jurado no permitido: {role}"}), 400
-        if role in CATEGORY_EXTRA_ROLE.values():
-            expected = next(c for c, r in CATEGORY_EXTRA_ROLE.items() if r == role)
-            teacher = teachers_by_id.get(int(item['teacher_id']))
-            if teacher and TeacherService.category_of(teacher) != expected:
-                warnings.append(
-                    f"Jurado {getattr(teacher, 'teacher_code', None) or teacher.id} "
-                    f"tiene categoría {category_label(TeacherService.category_of(teacher))} "
-                    f"y ocupa el rol {role}."
-                )
-
-    requester_role = canonical_role_name(get_request_role())
-    solo_jurados = _is_truthy(data.get('solo_jurados'))
+    try:
+        juries_list = _normalize_jury_assignment(juries_list)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
     thesis = Thesis.query.get(thesis_id)
     if not thesis:
@@ -631,13 +653,38 @@ def assign_jury(thesis_id):
                 "(Proyecto). Borrador y Sustentación conservan el mismo jurado."
             )
         }), 409
+    if thesis.juries:
+        return jsonify({"error": "La tesis ya tiene jurados asignados"}), 409
+
+    teacher_ids = [item["teacher_id"] for item in juries_list]
+    existing_teachers = Teacher.query.filter(Teacher.id.in_(teacher_ids)).all()
+    teachers_by_id = {teacher.id: teacher for teacher in existing_teachers}
+    for teacher_id in teacher_ids:
+        teacher = teachers_by_id.get(teacher_id)
+        if teacher is None:
+            return jsonify({"error": f"El jurado con ID {teacher_id} no existe"}), 404
+        teacher_user = teacher.user or User.query.get(teacher.user_id)
+        teacher_role = Role.query.get(teacher_user.role_id) if teacher_user else None
+        if (
+            not teacher_user
+            or not teacher_user.is_active
+            or canonical_role_name(teacher_role.name if teacher_role else None) != ROLE_JURADO
+        ):
+            return jsonify({
+                "error": f"El docente seleccionado ({teacher.teacher_code}) no es un jurado activo."
+            }), 400
+
+    # Esta regla se valida en el servidor, no solo en el selector de Secretaría.
+    if thesis.advisor_teacher_id and int(thesis.advisor_teacher_id) in teacher_ids:
+        return jsonify({
+            "error": "El asesor designado no puede integrar el jurado de su propia tesis."
+        }), 400
 
     # Modo "solo_jurados": en Mesa de Partes se adjuntan los requisitos
     # administrativos (boleta y FUT); el PDF del proyecto se presenta después,
     # cuando el asesor haya revisado el documento.
+    solo_jurados = _is_truthy(data.get('solo_jurados'))
     if solo_jurados or thesis.status == AUTHORIZED_THESIS_STATUS:
-        if requester_role == ROLE_TESISTA:
-            return jsonify({"error": "Solo Secretaría puede asignar la terna de jurados"}), 403
         doc_types = {
             str(d.type or '').strip().upper()
             for d in thesis.documents
@@ -655,13 +702,9 @@ def assign_jury(thesis_id):
                 )
             }), 400
 
-
-    if thesis.juries and len(thesis.juries) > 0:
-        return jsonify({"error": "La tesis ya tiene jurados asignados"}), 409
-
     try:
         assigned = ThesisService.assign_juries(thesis_id=thesis_id, juries_list=juries_list)
-        # Avanzar a Etapa 2 y generar número de Resolución Decanal oficial
+        # Avanzar a Etapa 2 y generar número de Resolución Decanal oficial.
         if getattr(thesis, 'stage', 1) < 2:
             thesis.stage = 2
         if not getattr(thesis, 'resolution_number', None):
@@ -671,12 +714,22 @@ def assign_jury(thesis_id):
     except ThesisStateError as exc:
         db.session.rollback()
         return jsonify({"error": exc.message}), 409
-    AuditService.log(f"Asignación de {len(assigned)} jurados a tesis ID {thesis_id}", entity_type="THESIS", entity_id=thesis_id)
+    except (ValueError, IntegrityError) as exc:
+        db.session.rollback()
+        return jsonify({"error": str(exc) or "No se pudo registrar la terna de jurados."}), 400
 
+    AuditService.log(
+        f"Asignación manual de {len(assigned)} jurados a tesis ID {thesis_id}",
+        entity_type="THESIS",
+        entity_id=thesis_id,
+    )
     return jsonify({
-        "message": f"Se asignaron {len(assigned)} jurados exitosamente con plazo de 15 días hábiles",
+        "message": (
+            "Terna asignada: 3 titulares con evaluación activa y 2 accesitarios "
+            "en reserva sin acceso hasta su activación formal."
+        ),
         "count": len(assigned),
-        "warnings": warnings,
+        "warnings": [],
     }), 200
 
 # Documentos obligatorios que el tesista adjunta a la solicitud.
@@ -1274,8 +1327,17 @@ def get_resolution_data(thesis_id):
     for j in t.juries:
         teacher = j.teacher or Teacher.query.get(j.teacher_id)
         teacher_name = f"{teacher.user.first_name} {teacher.user.last_name}" if teacher and teacher.user else (teacher.teacher_code if teacher else "N/A")
+        reserve_slot = getattr(j, 'reserve_slot', None)
+        role_label = (
+            f"Accesitario {reserve_slot}"
+            if (j.role or '').upper() == JURY_ROLE_ACCESITARIO
+            and reserve_slot in JURY_ACCESITARIO_SLOTS
+            else j.role
+        )
         juries_list.append({
             "role": j.role,
+            "role_label": role_label,
+            "reserve_slot": reserve_slot,
             "name": teacher_name,
             "category": getattr(teacher, 'category', 'AUXILIAR'),
             "degree": getattr(teacher, 'academic_degree', 'Magíster')

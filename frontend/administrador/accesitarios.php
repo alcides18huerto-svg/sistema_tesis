@@ -27,23 +27,19 @@ include '../includes/sidebar.php';
                 </div>
                 <div class="card-body space-y-4">
                     <p class="text-muted" style="font-size:.875rem">
-                        Controla el número máximo de <strong>accesitarios</strong> que Secretaría puede asignar a una tesis.
-                        Deshabilitado: máximo 1. Habilitado: máximo 2. Este permiso solo puede gestionarlo el administrador.
+                        Cada terna debe registrar obligatoriamente un <strong>Accesitario 1</strong>
+                        y un <strong>Accesitario 2</strong>. Ambos quedan en reserva y no pueden
+                        ver ni evaluar el expediente hasta que Secretaría los active formalmente.
                     </p>
 
-                    <label class="row gap-2 items-center">
-                        <input type="checkbox" id="accesitariosEnabled">
-                        <span>Permitir dos accesitarios (máximo 2)</span>
-                    </label>
-
-                    <p id="accesitariosMax" class="text-muted" style="font-size:.8rem"></p>
-                    <p id="accesitariosMsg" class="form-error hidden"></p>
-
-                    <div class="modal-footer" style="padding:0">
-                        <button type="button" id="saveAccesitarios" class="btn btn-primary">
-                            <i data-lucide="save" width="15" height="15"></i>
-                            <span>Guardar</span>
-                        </button>
+                    <div class="alert alert-info">
+                        <i data-lucide="shield-check" width="16" height="16"></i>
+                        <div>
+                            <strong>Configuración institucional fija</strong>
+                            <p class="text-muted" style="font-size:.8rem;margin-top:.2rem">
+                                Máximo y mínimo: 2 accesitarios por tesis.
+                            </p>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -57,34 +53,8 @@ include '../includes/sidebar.php';
 <script src="../js/api.js?v=<?php echo @filemtime(__DIR__ . '/../js/api.js') ?: 1; ?>"></script>
 <script src="../js/auth.js?v=<?php echo @filemtime(__DIR__ . '/../js/auth.js') ?: 1; ?>"></script>
 <script>
-document.addEventListener('DOMContentLoaded', async () => {
+document.addEventListener('DOMContentLoaded', () => {
     if (typeof checkSession === 'function') checkSession();
-    const cb = document.getElementById('accesitariosEnabled');
-    const maxEl = document.getElementById('accesitariosMax');
-    const msg = document.getElementById('accesitariosMsg');
-    const btn = document.getElementById('saveAccesitarios');
-
-    async function load() {
-        const res = await api.get('/users/settings/accesitarios');
-        if (res && res.error) { showMsg(res.error); return; }
-        cb.checked = !!res.accesitarios_enabled;
-        maxEl.textContent = `Máximo actual: ${res.accesitarios_max} accesitario(s).`;
-    }
-
-    function showMsg(text, isError = true) {
-        msg.textContent = text;
-        msg.classList.toggle('hidden', !text);
-        msg.style.color = isError ? 'var(--c-red-600,#dc2626)' : 'var(--c-green-700,#15803d)';
-    }
-
-    btn.addEventListener('click', async () => {
-        const res = await api.put('/users/settings/accesitarios', { accesitarios_enabled: cb.checked });
-        if (res && res.error) { showMsg(res.error); return; }
-        maxEl.textContent = `Máximo actual: ${res.accesitarios_max} accesitario(s).`;
-        showMsg(res.message || 'Configuración actualizada.', false);
-    });
-
-    await load();
     if (window.UI && typeof UI.refreshIcons === 'function') UI.refreshIcons();
 });
 </script>

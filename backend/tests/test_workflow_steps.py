@@ -19,7 +19,7 @@ from backend.services.evaluation_service import EvaluationService
 from backend.services.stage_flow_service import StageFlowService
 from flask_jwt_extended import create_access_token
 
-JURY_ROLES = ['PRESIDENTE', 'SECRETARIO', 'VOCAL', 'ASESOR', 'AUDITOR']
+JURY_ROLES = ['PRESIDENTE', 'SECRETARIO', 'VOCAL', 'ACCESITARIO', 'ACCESITARIO']
 
 
 @pytest.fixture
@@ -77,7 +77,14 @@ def _new_thesis(app, with_jury=True):
         if with_jury:
             for i, role in enumerate(JURY_ROLES, start=1):
                 teacher = Teacher.query.filter_by(teacher_code=f"D{i}").first()
-                db.session.add(Jury(thesis_id=t.id, teacher_id=teacher.id, role=role))
+                is_reserve = role == 'ACCESITARIO'
+                db.session.add(Jury(
+                    thesis_id=t.id,
+                    teacher_id=teacher.id,
+                    role=role,
+                    status='EN_RESERVA' if is_reserve else 'ASIGNADO',
+                    reserve_slot=(i - 3) if is_reserve else None,
+                ))
             db.session.commit()
         return t.id
 

@@ -37,14 +37,15 @@ def _next_stage(current_stage):
 class EvaluationService:
     @staticmethod
     def voting_juries(thesis_id: int):
-        """Tres titulares activos; suplentes/auxiliares no votan salvo activación."""
-        rows = (Jury.query.filter_by(thesis_id=thesis_id)
-                .filter(Jury.role.in_(PRINCIPAL_JURY_ROLES))
-                .filter(Jury.status != "RECHAZADO")
-                .order_by(Jury.id.desc()).all())
+        """Tres titulares activos; un accesitario activado ocupa el cargo sustituido."""
+        rows = Jury.query.filter_by(thesis_id=thesis_id).order_by(Jury.id.desc()).all()
         by_role = {}
         for jury in rows:
-            by_role.setdefault(jury.role, jury)
+            if not is_active_jury(jury):
+                continue
+            effective_role = (jury.substituted_role or jury.role or '').upper()
+            if effective_role in PRINCIPAL_JURY_ROLES:
+                by_role.setdefault(effective_role, jury)
         return [by_role[role] for role in PRINCIPAL_JURY_ROLES if role in by_role]
 
     @staticmethod
@@ -94,6 +95,9 @@ class EvaluationService:
         evaluation = Evaluation.query.get(evaluation_id)
         if not evaluation:
             return None, "Evaluación no encontrada."
+        jury = Jury.query.get(evaluation.jury_id)
+        if not jury or not is_active_jury(jury):
+            return None, "El jurado no tiene permiso activo para iniciar esta evaluación."
         if evaluation.status != "PENDIENTE":
             return None, "La evaluación ya fue iniciada."
 
@@ -123,6 +127,8 @@ class EvaluationService:
             return None, "El plazo de revisión venció; no se pueden registrar observaciones."
 
         jury = Jury.query.get(evaluation.jury_id)
+        if not jury or not is_active_jury(jury):
+            return None, "El jurado no tiene permiso activo para registrar observaciones."
         thesis = Thesis.query.get(jury.thesis_id) if jury else None
         if not thesis:
             return None, "El expediente asociado a la evaluación no existe."
@@ -176,6 +182,8 @@ class EvaluationService:
             )
 
         jury = Jury.query.get(evaluation.jury_id)
+        if not jury or not is_active_jury(jury):
+            return None, "El jurado no tiene permiso activo para emitir dictamen."
         thesis = Thesis.query.get(jury.thesis_id) if jury else None
         if not thesis:
             return None, "El expediente asociado a la evaluación no existe."
@@ -185,7 +193,7 @@ class EvaluationService:
         voting_ids = {j.id for j in EvaluationService.voting_juries(thesis.id)}
         if len(voting_ids) == REQUIRED_VOTES and evaluation.jury_id not in voting_ids:
             return None, (
-                "Este jurado es auxiliar/accesitario y no está habilitado "
+                "Este jurado es accesitario y no está habilitado "
                 "como reemplazo de un titular."
             )
 

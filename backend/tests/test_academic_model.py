@@ -52,10 +52,11 @@ def app():
         doc2 = User(email="doc2@unheval.edu.pe", password_hash="hash", first_name="Doc2", last_name="Sec", role_id=roles['JURADO'].id)
         doc3 = User(email="doc3@unheval.edu.pe", password_hash="hash", first_name="Doc3", last_name="Voc", role_id=roles['JURADO'].id)
         doc4 = User(email="doc4@unheval.edu.pe", password_hash="hash", first_name="Doc4", last_name="Acc", role_id=roles['JURADO'].id)
+        doc5 = User(email="doc5@unheval.edu.pe", password_hash="hash", first_name="Doc5", last_name="Acc", role_id=roles['JURADO'].id)
         est1 = User(email="est1@unheval.edu.pe", password_hash="hash", first_name="Tesista", last_name="Maestria", role_id=roles['TESISTA'].id)
         est2 = User(email="est2@unheval.edu.pe", password_hash="hash", first_name="Tesista", last_name="Esp", role_id=roles['TESISTA'].id)
 
-        db.session.add_all([admin, sec, doc1, doc2, doc3, doc4, est1, est2])
+        db.session.add_all([admin, sec, doc1, doc2, doc3, doc4, doc5, est1, est2])
         db.session.commit()
 
         # Teachers y students
@@ -63,10 +64,11 @@ def app():
         t2 = Teacher(user_id=doc2.id, teacher_code="DOC002", department="Posgrado", category="PRINCIPAL")
         t3 = Teacher(user_id=doc3.id, teacher_code="DOC003", department="Posgrado", category="PRINCIPAL")
         t4 = Teacher(user_id=doc4.id, teacher_code="DOC004", department="Posgrado", category="AUXILIAR")
+        t5 = Teacher(user_id=doc5.id, teacher_code="DOC005", department="Posgrado", category="AUDITOR")
         s1 = Student(user_id=est1.id, student_code="MAE2026", faculty="Posgrado", school="Maestría")
         s2 = Student(user_id=est2.id, student_code="ESP2026", faculty="Posgrado", school="Segunda Especialidad")
 
-        db.session.add_all([t1, t2, t3, t4, s1, s2])
+        db.session.add_all([t1, t2, t3, t4, t5, s1, s2])
         db.session.commit()
 
         yield app
@@ -195,8 +197,8 @@ def test_thesis_creation_with_academic_lines(app, client):
         assert t2.get_award_name() == "TÍTULO DE SEGUNDA ESPECIALIDAD PROFESIONAL"
 
 
-def test_posgrado_jury_assignment_titulars_and_accesitario(app, client):
-    """Valida la asignación del jurado de Posgrado (3 titulares + 1 accesitario)."""
+def test_posgrado_jury_assignment_titulars_and_accesitarios(app, client):
+    """Valida 3 titulares y los dos accesitarios numerados en reserva."""
     token = _token(app, "sec@unheval.edu.pe")
 
     with app.app_context():
@@ -221,14 +223,15 @@ def test_posgrado_jury_assignment_titulars_and_accesitario(app, client):
         db.session.add(doc)
         db.session.commit()
         thesis_id = thesis.id
-        t1, t2, t3, t4 = [t.id for t in Teacher.query.all()]
+        t1, t2, t3, t4, t5 = [t.id for t in Teacher.query.all()]
 
-    # Asignación correcta: Presidente, Secretario, Vocal y Accesitario
+    # Asignación correcta: Presidente, Secretario, Vocal y ambos accesitarios.
     juries = [
         {"teacher_id": t1, "role": JURY_ROLE_PRESIDENTE},
         {"teacher_id": t2, "role": JURY_ROLE_SECRETARIO},
         {"teacher_id": t3, "role": JURY_ROLE_VOCAL},
-        {"teacher_id": t4, "role": JURY_ROLE_ACCESITARIO},
+        {"teacher_id": t4, "role": "ACCESITARIO_1"},
+        {"teacher_id": t5, "role": "ACCESITARIO_2"},
     ]
 
     res = client.post(f'/api/theses/{thesis_id}/assign-jury', json={
@@ -236,10 +239,16 @@ def test_posgrado_jury_assignment_titulars_and_accesitario(app, client):
     }, headers={"Authorization": f"Bearer {token}"})
 
     assert res.status_code == 200
-    assert res.get_json()["count"] == 4
+    assert res.get_json()["count"] == 5
 
     with app.app_context():
         t = Thesis.query.get(thesis_id)
-        assert len(t.juries) == 4
+        assert len(t.juries) == 5
         roles = {j.role for j in t.juries}
         assert roles == {JURY_ROLE_PRESIDENTE, JURY_ROLE_SECRETARIO, JURY_ROLE_VOCAL, JURY_ROLE_ACCESITARIO}
+        reserves = sorted(
+            (j.reserve_slot, j.status)
+            for j in t.juries
+            if j.role == JURY_ROLE_ACCESITARIO
+        )
+        assert reserves == [(1, "EN_RESERVA"), (2, "EN_RESERVA")]

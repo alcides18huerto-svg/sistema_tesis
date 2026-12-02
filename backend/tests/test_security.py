@@ -254,7 +254,7 @@ class TestAuthorizationMatrix(TestBase):
         self.staff_user = self.make_user('sec@unheval.edu.pe', 'SECRETARIA')
         self.teacher_user = self.make_user('docente@unheval.edu.pe', 'JURADO')
         self._teacher = self.make_teacher(self.teacher_user)
-        # Terna completa segun la regla de categorias: 3 principales + auxiliar + auditor.
+        # Terna completa: 3 titulares + 2 accesitarios en reserva.
         self._principals = [self._teacher] + [
             self.make_teacher(self.make_user(f'principal{i}@unheval.edu.pe', 'JURADO'))
             for i in (2, 3)
@@ -318,13 +318,13 @@ class TestAuthorizationMatrix(TestBase):
         self.assertEqual(resp.status_code, 200)
 
     def _committee_payload(self):
-        """Terna valida: Presidente/Secretario/Vocal principales + auxiliar + auditor."""
+        """Terna válida: 3 titulares y los dos accesitarios obligatorios."""
         return {'juries': [
             {'teacher_id': self._principals[0].id, 'role': 'PRESIDENTE'},
             {'teacher_id': self._principals[1].id, 'role': 'SECRETARIO'},
             {'teacher_id': self._principals[2].id, 'role': 'VOCAL'},
-            {'teacher_id': self._auxiliar.id, 'role': 'AUXILIAR'},
-            {'teacher_id': self._auditor.id, 'role': 'AUDITOR'},
+            {'teacher_id': self._auxiliar.id, 'role': 'ACCESITARIO_1'},
+            {'teacher_id': self._auditor.id, 'role': 'ACCESITARIO_2'},
         ]}
 
     def test_student_cannot_assign_jury(self):
@@ -335,7 +335,7 @@ class TestAuthorizationMatrix(TestBase):
         )
         self.assertEqual(resp.status_code, 403)
 
-    def test_assign_committee_accepts_only_titulares(self):
+    def test_assign_committee_requires_both_accesitarios(self):
         payload = self._committee_payload()
         payload['juries'] = payload['juries'][:3]
         resp = self.client.post(
@@ -343,18 +343,64 @@ class TestAuthorizationMatrix(TestBase):
             json=payload,
             headers=_auth(self.staff_token),
         )
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.get_json().get('count'), 3)
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('Accesitario', resp.get_json().get('error', ''))
 
-    def test_assign_committee_rejects_auxiliar_in_principal_role(self):
-        payload = self._committee_payload()
-        payload['juries'][0] = {'teacher_id': self._auxiliar.id, 'role': 'PRESIDENTE'}
+    def test_assign_committee_keeps_manual_roles_over_teacher_category(self):
+        """La categoría no debe reemplazar el cargo seleccionado por Secretaría."""
+        payload = {'juries': [
+            {'teacher_id': self._auxiliar.id, 'role': 'PRESIDENTE'},
+            {'teacher_id': self._principals[1].id, 'role': 'SECRETARIO'},
+            {'teacher_id': self._principals[2].id, 'role': 'VOCAL'},
+            {'teacher_id': self._principals[0].id, 'role': 'ACCESITARIO_1'},
+            {'teacher_id': self._auditor.id, 'role': 'ACCESITARIO_2'},
+        ]}
         resp = self.client.post(
             f'/api/theses/{self.thesis.id}/assign-jury',
             json=payload,
             headers=_auth(self.staff_token),
         )
-        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.status_code, 200, resp.get_json())
+
+    def test_legacy_auxiliar_and_auditor_are_stored_as_reserves(self):
+        """Clientes previos no pueden crear evaluadores extra por esos cargos."""
+        payload = self._committee_payload()
+        payload['juries'][3]['role'] = 'AUXILIAR'
+        payload['juries'][4]['role'] = 'AUDITOR'
+
+        resp = self.client.post(
+            f'/api/theses/{self.thesis.id}/assign-jury',
+            json=payload,
+            headers=_auth(self.staff_token),
+        )
+
+        self.assertEqual(resp.status_code, 200, resp.get_json())
+        reserves = Jury.query.filter_by(
+            thesis_id=self.thesis.id, role='ACCESITARIO'
+        ).order_by(Jury.reserve_slot).all()
+        self.assertEqual(
+            [(jury.reserve_slot, jury.status) for jury in reserves],
+            [(1, 'EN_RESERVA'), (2, 'EN_RESERVA')],
+        )
+
+    def test_reserve_accesitario_cannot_read_thesis_or_documents(self):
+        resp = self.client.post(
+            f'/api/theses/{self.thesis.id}/assign-jury',
+            json=self._committee_payload(),
+            headers=_auth(self.staff_token),
+        )
+        self.assertEqual(resp.status_code, 200, resp.get_json())
+
+        reserve_user = User.query.get(self._auxiliar.user_id)
+        reserve_token = self.token_for(reserve_user, 'JURADO')
+        thesis_resp = self.client.get(
+            f'/api/theses/{self.thesis.id}', headers=_auth(reserve_token)
+        )
+        documents_resp = self.client.get(
+            f'/api/documents/thesis/{self.thesis.id}', headers=_auth(reserve_token)
+        )
+        self.assertEqual(thesis_resp.status_code, 403)
+        self.assertEqual(documents_resp.status_code, 403)
 
     def test_assign_valid_committee_starts_review(self):
         resp = self.client.post(

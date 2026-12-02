@@ -10,6 +10,7 @@ Reglas:
 - Cada paso completado queda en la bitácora (stage_events) y en la auditoría.
 - Los números de resolución los indica el usuario; el sistema no los inventa.
 """
+from collections import Counter
 from datetime import datetime
 
 from backend.extensions import db
@@ -20,7 +21,15 @@ from backend.services.audit_service import AuditService
 from backend.services.stage_flow_service import StageFlowService, StageFlowError
 from backend.services.thesis_state_machine import ThesisStateMachine, ThesisStateError
 from backend.services import workflow_definition as wf
-from backend.utils.constants import THESIS_MIN_JURIES, canonical_role_name
+from backend.utils.access_control import is_active_jury
+from backend.utils.constants import (
+    JURY_ACCESITARIO_SLOTS,
+    JURY_ROLE_ACCESITARIO,
+    THESIS_ACCESITARIOS_COUNT,
+    THESIS_MIN_JURIES,
+    TITULAR_JURY_ROLES,
+    canonical_role_name,
+)
 
 # Número de etapa legado (theses.stage) que corresponde a cada etapa.
 LEGACY_STAGE_NUMBER = {
@@ -107,16 +116,74 @@ class WorkflowService:
 
     # ── Requisitos ──────────────────────────────────────────────────────────
     @staticmethod
+    def _committee_error(thesis):
+        """Devuelve el motivo por el que la terna vigente no es válida.
+
+        Las filas históricas de titulares rechazados/sustituidos se conservan,
+        por lo que no basta contar ``thesis.juries``. Se revisa la composición
+        operativa: tres cargos titulares activos y los dos accesitarios
+        numerados que fueron designados originalmente.
+        """
+        active_roles = [
+            (jury.substituted_role or jury.role or '').upper()
+            for jury in thesis.juries
+            if is_active_jury(jury)
+            and (jury.substituted_role or jury.role or '').upper()
+            in TITULAR_JURY_ROLES
+        ]
+        active_counts = Counter(active_roles)
+        if (
+            len(active_roles) != len(TITULAR_JURY_ROLES)
+            or any(active_counts[role] != 1 for role in TITULAR_JURY_ROLES)
+        ):
+            missing = [
+                role.title()
+                for role in TITULAR_JURY_ROLES
+                if active_counts[role] == 0
+            ]
+            repeated = [
+                role.title()
+                for role in TITULAR_JURY_ROLES
+                if active_counts[role] > 1
+            ]
+            details = []
+            if missing:
+                details.append(f"faltan: {', '.join(missing)}")
+            if repeated:
+                details.append(f"duplicados: {', '.join(repeated)}")
+            return (
+                "La terna debe tener exactamente un titular operativo por cargo"
+                + (f" ({'; '.join(details)})." if details else ".")
+            )
+
+        reserves = [
+            jury
+            for jury in thesis.juries
+            if (jury.role or '').upper() == JURY_ROLE_ACCESITARIO
+        ]
+        reserve_counts = Counter(jury.reserve_slot for jury in reserves)
+        if (
+            len(reserves) != THESIS_ACCESITARIOS_COUNT
+            or any(reserve_counts[slot] != 1 for slot in JURY_ACCESITARIO_SLOTS)
+        ):
+            return (
+                "La terna debe registrar exactamente un Accesitario 1 y un "
+                "Accesitario 2, incluso si uno ya fue activado como reemplazo."
+            )
+        return None
+
+    @staticmethod
     def _check_requirements(thesis, stage_code, step, reference):
         for req in step.requires:
             if req == wf.REQ_DOCUMENTS:
                 if not WorkflowService._has_documents(thesis, stage_code):
                     raise StageFlowError('Debe cargar al menos un documento de esta etapa antes de continuar.', 400)
             elif req == wf.REQ_JURY:
-                if len(thesis.juries) < THESIS_MIN_JURIES:
+                committee_error = WorkflowService._committee_error(thesis)
+                if committee_error:
                     raise StageFlowError(
-                        f'El jurado no está completo: hay {len(thesis.juries)} designados y se '
-                        f'requieren {THESIS_MIN_JURIES} (titulares y accesitarios).', 409)
+                        f'{committee_error} La conformación requiere '
+                        f'{THESIS_MIN_JURIES} integrantes iniciales.', 409)
             elif req == wf.REQ_REFERENCE:
                 if not reference:
                     raise StageFlowError('Debe indicar el número de la resolución.', 400)
@@ -152,7 +219,6 @@ class WorkflowService:
 
     @staticmethod
     def _is_jury_member(thesis, user):
-        from backend.utils.access_control import is_active_jury
         return any(j.teacher and j.teacher.user_id == user.id and is_active_jury(j) for j in thesis.juries)
 
     # ── Completar un paso ───────────────────────────────────────────────────

@@ -186,7 +186,7 @@ include '../includes/sidebar.php';
                 </div>
             </section>
 
-            <!-- Terna conformada: 3 titulares + 1 auxiliar + 1 auditor -->
+            <!-- Terna conformada: 3 titulares + 2 accesitarios en reserva -->
             <section class="card card-pad" style="margin-top:1rem">
                 <div class="card-header">
                     <div class="section-title">

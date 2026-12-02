@@ -17,6 +17,14 @@ from backend.utils.access_control import can_access_thesis, can_manage_jury, is_
 from backend.services.teacher_service import TeacherService, category_label
 from backend.services.jury_activation_service import JuryActivationService, JuryActivationError
 from backend.extensions import db
+from backend.utils.constants import (
+    INSTITUTIONAL_JURY_ROLE_NAMES,
+    JURY_ACCESITARIO_SLOTS,
+    JURY_ROLE_ACCESITARIO,
+    ROLE_JURADO,
+    TITULAR_JURY_ROLES,
+    canonical_role_name,
+)
 
 jury_bp = Blueprint('jury_bp', __name__)
 
@@ -43,7 +51,9 @@ def get_juries_by_thesis(thesis_id):
     now = datetime.utcnow()
     juries = Jury.query.filter_by(thesis_id=thesis_id).all()
     has_reserve_accesitario = any(
-        (j.role or '').upper() == 'ACCESITARIO' and (j.status or '').upper() == 'EN_RESERVA'
+        (j.role or '').upper() == JURY_ROLE_ACCESITARIO
+        and (j.status or '').upper() == 'EN_RESERVA'
+        and getattr(j, 'reserve_slot', None) in JURY_ACCESITARIO_SLOTS
         for j in juries
     )
     result = []
@@ -85,6 +95,7 @@ def get_juries_by_thesis(thesis_id):
             "can_activate_accesitario": can_activate,
             "replaces_jury_id": getattr(j, 'replaces_jury_id', None),
             "substituted_role": getattr(j, 'substituted_role', None),
+            "reserve_slot": getattr(j, 'reserve_slot', None),
             "activated_at": j.activated_at.strftime("%Y-%m-%d %H:%M") if getattr(j, 'activated_at', None) else None,
             "activation_reason": getattr(j, 'activation_reason', None),
             "assigned_date": j.assigned_date.strftime("%Y-%m-%d %H:%M") if j.assigned_date else None,
@@ -118,7 +129,9 @@ def get_jury(jury_id):
         "thesis_id": j.thesis_id,
         "teacher_name": f"{user.first_name} {user.last_name}" if user else "N/A",
         "role": j.role,
+        "effective_role": j.effective_role,
         "status": j.status,
+        "reserve_slot": getattr(j, 'reserve_slot', None),
         "assigned_date": j.assigned_date.strftime("%Y-%m-%d %H:%M") if j.assigned_date else None,
         "acceptance_date": j.acceptance_date.strftime("%Y-%m-%d %H:%M") if getattr(j, 'acceptance_date', None) else None,
         "acceptance_document": {
@@ -220,9 +233,18 @@ def reject_jury(jury_id):
 @jury_bp.route('/available-teachers', methods=['GET'])
 @role_required('ADMINISTRADOR', 'SECRETARIA', 'JURADO')
 def get_available_teachers():
-    # La categoria se incluye para que los selects de la terna se agrupen
-    # por PRINCIPAL / AUXILIAR / AUDITOR (regla de conformacion de ternas).
-    teachers = Teacher.query.all()
+    # Solo aparecen cuentas activas con rol institucional JURADO. Así no se
+    # puede asignar un docente desactivado o una cuenta de otro perfil.
+    teachers = (
+        Teacher.query.join(User, Teacher.user_id == User.id)
+        .join(Role, User.role_id == Role.id)
+        .filter(
+            User.is_active.is_(True),
+            Role.name.in_(INSTITUTIONAL_JURY_ROLE_NAMES),
+        )
+        .order_by(Teacher.category, Teacher.teacher_code)
+        .all()
+    )
     result = []
     for t in teachers:
         user = User.query.get(t.user_id)
@@ -241,7 +263,7 @@ def get_available_teachers():
 @jury_bp.route('/<int:jury_id>/reassign', methods=['PUT'])
 @role_required('SECRETARIA', 'ADMINISTRADOR')
 def reassign_jury(jury_id):
-    """Reemplaza a un jurado que rechazó la asignación, conservando el rol.
+    """Reemplaza un titular que rechazó la asignación, conservando su cargo.
 
     Mantiene la integridad de la terna: no se borran filas (perdería el rastro)
     sino que el jurado rechazado queda en RECHAZADO y se crea una nueva
@@ -252,6 +274,21 @@ def reassign_jury(jury_id):
     if not thesis or ThesisStateMachine.is_terminal(thesis):
         return jsonify({"error": "El expediente ya está dictaminado; no admite cambios de terna"}), 409
 
+    original_role = (j.role or '').upper()
+    effective_role = (j.substituted_role or j.role or '').upper()
+    if original_role == JURY_ROLE_ACCESITARIO:
+        return jsonify({
+            "error": "Un accesitario en reserva no se reasigna como titular. "
+                     "Use la activación formal de accesitario."
+        }), 409
+    if effective_role not in TITULAR_JURY_ROLES:
+        return jsonify({"error": "Solo se pueden reasignar cargos titulares."}), 409
+    if (j.status or '').upper() != 'RECHAZADO':
+        return jsonify({
+            "error": "La reasignación directa solo aplica a un titular que rechazó la designación. "
+                     "Para un incumplimiento use la activación de accesitario."
+        }), 409
+
     data = request.get_json() or {}
     teacher_id = data.get('teacher_id')
     try:
@@ -259,8 +296,17 @@ def reassign_jury(jury_id):
     except (TypeError, ValueError):
         return jsonify({"error": "teacher_id es requerido"}), 400
 
-    if Teacher.query.get(teacher_id) is None:
+    replacement_teacher = Teacher.query.get(teacher_id)
+    if replacement_teacher is None:
         return jsonify({"error": "El jurado indicado no existe"}), 404
+    replacement_user = replacement_teacher.user or User.query.get(replacement_teacher.user_id)
+    replacement_role = Role.query.get(replacement_user.role_id) if replacement_user else None
+    if (
+        not replacement_user
+        or not replacement_user.is_active
+        or canonical_role_name(replacement_role.name if replacement_role else None) != ROLE_JURADO
+    ):
+        return jsonify({"error": "El reemplazo debe ser un jurado activo."}), 400
 
     current_stage = thesis.current_stage or "PROYECTO"
     current_eval = Evaluation.query.filter_by(
@@ -270,11 +316,13 @@ def reassign_jury(jury_id):
 
     existing_member = Jury.query.filter_by(
         thesis_id=j.thesis_id, teacher_id=teacher_id).first()
-    if existing_member and existing_member.role not in ("AUXILIAR", "AUDITOR", "ACCESITARIO"):
-        return jsonify({"error": "El jurado ya ocupa un puesto titular en esta terna"}), 409
-
-    # La categoría del escalafón es informativa: no bloquea el reemplazo de
-    # un miembro de la terna (igual que en la asignación inicial).
+    if existing_member:
+        if (existing_member.role or '').upper() == JURY_ROLE_ACCESITARIO:
+            return jsonify({
+                "error": "El docente elegido ya es accesitario de reserva. "
+                         "Use 'Dar permiso al accesitario' para habilitarlo con trazabilidad."
+            }), 409
+        return jsonify({"error": "El jurado elegido ya integra esta terna."}), 409
 
     # Heredar fecha límite del expediente (el plazo corre desde la asignación
     # original, no se reinicia al cambiar a un miembro de la terna).
@@ -288,19 +336,14 @@ def reassign_jury(jury_id):
 
     j.status = "RECHAZADO"
 
-    if existing_member:
-        replacement = existing_member
-        replacement.role = j.role
-        replacement.status = "ASIGNADO"
-    else:
-        replacement = Jury(
-            thesis_id=j.thesis_id,
-            teacher_id=teacher_id,
-            role=j.role,
-            status="ASIGNADO",
-        )
-        db.session.add(replacement)
-        db.session.flush()
+    replacement = Jury(
+        thesis_id=j.thesis_id,
+        teacher_id=teacher_id,
+        role=effective_role,
+        status="ASIGNADO",
+    )
+    db.session.add(replacement)
+    db.session.flush()
 
     replacement_eval = Evaluation.query.filter_by(
         jury_id=replacement.id, eval_stage=current_stage).first()
@@ -320,11 +363,10 @@ def reassign_jury(jury_id):
         ))
     db.session.commit()
 
-    replacement_teacher = Teacher.query.get(teacher_id)
     if replacement_teacher and replacement_teacher.user_id:
         NotificationService.send(
             replacement_teacher.user_id,
-            f"Secretaría lo activó como {replacement.role} suplente para revisar "
+            f"Secretaría lo designó como {replacement.role} para revisar "
             f"la etapa {current_stage} de la tesis '{thesis.title}'."
         )
 
@@ -368,10 +410,7 @@ def activate_accesitario(jury_id):
 @jury_bp.route('/committee-suggestion', methods=['GET'])
 @role_required('ADMINISTRADOR', 'SECRETARIA')
 def suggest_committee():
-    """Propone la terna segun la regla de categorias (no persiste nada).
-
-    - Todos los jurados PRINCIPAL activos integran la terna (siempre revisan).
-    - Un jurado AUXILIAR y un AUDITOR se eligen al azar.
+    """Sugiere cinco jurados activos sin fijar cargos (no persiste nada).
 
     Query opcional: ?seed=123 para reproducir la misma propuesta.
     """
