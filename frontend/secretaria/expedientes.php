@@ -58,10 +58,9 @@ include '../includes/sidebar.php';
                     <table class="table is-compact">
                         <thead>
                             <tr>
-                                <th>Expediente</th>
-                                <th>Tesista</th>
-                                <th>Título</th>
-                                <th>Etapa</th>
+                                 <th>Expediente</th>
+                                 <th>Tesista</th>
+                                 <th>Etapa</th>
                                 <th>Estado</th>
                                 <th class="sla-th" onclick="expSortSla()" title="Ordenar por urgencia del semáforo de 15 días hábiles">Semáforo 15 días <span id="slaSortArrow" style="margin-left:.4rem">▲</span></th>
                                 <th class="col-actions">Acciones</th>
@@ -69,7 +68,7 @@ include '../includes/sidebar.php';
                         </thead>
                         <tbody id="expedientesList">
                             <tr>
-                                <td colspan="7" class="text-center text-muted" style="padding:2rem">
+                                <td colspan="6" class="text-center text-muted" style="padding:2rem">
                                     <span class="spinner"></span> Cargando expedientes…
                                 </td>
                             </tr>

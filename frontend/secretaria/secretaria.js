@@ -64,7 +64,7 @@ async function loadSecretariaDashboard() {
     const theses = await (window.services?.theses?.list() || api.get('/theses/'));
 
     if (!Array.isArray(theses)) {
-        tbody.innerHTML = rowMessage('No se pudieron cargar los expedientes.', 'danger', 4);
+        tbody.innerHTML = rowMessage('No se pudieron cargar los expedientes.', 'danger', 3);
         UI.notify('No se pudieron cargar los expedientes.', 'error');
         return;
     }
@@ -77,7 +77,7 @@ async function loadSecretariaDashboard() {
     if (pendingBadge) pendingBadge.textContent = theses.filter(t => t.status === 'REGISTRADO').length;
 
     if (!theses.length) {
-        tbody.innerHTML = rowMessage('No hay expedientes recientes.', 'muted', 4);
+        tbody.innerHTML = rowMessage('No hay expedientes recientes.', 'muted', 3);
         return;
     }
 
@@ -96,12 +96,6 @@ async function loadSecretariaDashboard() {
                         ${UI.escapeHTML(t.author || 'Tesista registrado')}
                     </span>
                 </div>
-            </td>
-            <td class="cell-title">
-                <span class="truncate" style="display:block;max-width:20rem"
-                      title="${UI.escapeAttr(t.title || '')}">
-                    ${UI.escapeHTML(t.title || 'Sin título registrado')}
-                </span>
             </td>
             <td>${UI.statusBadge(t.status)}</td>
         </tr>`;
@@ -414,7 +408,7 @@ function renderExpedientes(list) {
             ExpState.all.length
                 ? `No hay expedientes con estado "${filterLabel}"${hasFilters ? ' para la búsqueda aplicada' : ''}.`
                 : 'No hay expedientes registrados.',
-            'muted', 7
+            'muted', 6
         );
         return;
     }
@@ -443,12 +437,6 @@ function renderExpedientes(list) {
                         ${UI.escapeHTML(t.author || 'Tesista registrado')}
                     </span>
                 </div>
-            </td>
-            <td class="cell-title">
-                <span class="truncate" style="display:block;max-width:20rem"
-                      title="${UI.escapeAttr(t.title)}">
-                    ${UI.escapeHTML(t.title || 'Sin título registrado')}
-                </span>
             </td>
             <td><span class="badge badge-neutral">${UI.escapeHTML(stageName)}</span></td>
             <td>${t.status === 'EN_REVISION'
@@ -578,9 +566,12 @@ function renderEstadoFlujo(thesis) {
         const stages = Array.isArray(flow?.stages) ? flow.stages : [];
         box.innerHTML = stages.map(stage => {
             const status = String(stage.status || '').toLowerCase();
-            const actionable = status === 'observado_secretaria' || status === 'en_revision';
+            const actionable = status === 'pendiente_secretaria'
+                || status === 'observado_secretaria'
+                || status === 'en_revision';
             const label = status === 'observado_secretaria'
                 ? 'Derivar a subsanación'
+                : status === 'pendiente_secretaria' ? 'Autorizar y enviar al jurado'
                 : status === 'en_revision' ? 'Dar visto bueno' : '';
             return `<div class="flow-status-row">
                 <span class="flow-label">${UI.escapeHTML(stage.name || stage.code || 'Etapa')}</span>

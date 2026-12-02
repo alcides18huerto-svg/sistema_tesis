@@ -128,8 +128,7 @@ function applyJuryFilters() {
 
     JuryState.filtered = JuryState.theses.filter(t => {
         const matchesTerm = !term
-            || String(t.author || '').toLowerCase().includes(term)
-            || String(t.title || '').toLowerCase().includes(term);
+            || String(t.author || '').toLowerCase().includes(term);
         const matchesStatus = !status || (t.status || 'EN_REVISION') === status;
         const matchesStage = !stageF || (t.current_stage || 'PROYECTO') === stageF;
         const matchesLine = !lineF || (t.academic_line || 'M2.1') === lineF;
@@ -176,12 +175,6 @@ function renderThesesTable(list) {
                         ${window.Academico ? window.Academico.badgeHtml(t, t.current_stage, true) : ''}
                     </div>
                 </div>
-            </td>
-            <td class="cell-title">
-                <span class="truncate" style="display:block;max-width:22rem;font-weight:500;color:var(--c-slate-700)"
-                      title="${UI.escapeAttr(t.title)}">
-                    ${UI.escapeHTML(t.title || 'Sin título registrado')}
-                </span>
             </td>
             <td>${stageBadge}</td>
             <td>${evalDone ? UI.statusBadge('REVISADO') : UI.statusBadge(t.stage_status || t.status)}</td>
@@ -292,7 +285,7 @@ function updateJuryKpis() {
 /** Fila de tabla con un único mensaje centrado. */
 function renderRowMessage(message, tone) {
     const color = tone === 'danger' ? 'var(--c-red-600)' : 'var(--c-slate-400)';
-    return `<tr><td colspan="6" class="text-center" style="padding:2.5rem;color:${color}">
+    return `<tr><td colspan="5" class="text-center" style="padding:2.5rem;color:${color}">
                 ${UI.escapeHTML(message)}
             </td></tr>`;
 }

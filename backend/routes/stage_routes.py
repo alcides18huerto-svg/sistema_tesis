@@ -198,6 +198,8 @@ def secretaria_validate(thesis_id, stage_id):
         message = (
             f"Subsanación de '{stage.name}' enviada al tesista"
             if stage.status == "observado"
+            else f"Envío de '{stage.name}' autorizado para revisión del jurado"
+            if stage.status == "en_revision"
             else f"Visto bueno: '{stage.name}' completada"
         )
         return jsonify({"message": message,

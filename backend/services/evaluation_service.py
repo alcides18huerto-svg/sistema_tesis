@@ -361,6 +361,7 @@ class EvaluationService:
         active_juries = voting if len(voting) >= REQUIRED_VOTES else [
             j for j in thesis.juries if is_active_jury(j)
         ]
+        created_juries = []
         for jury in active_juries:
             existing = Evaluation.query.filter_by(jury_id=jury.id, eval_stage=stage).first()
             if existing:
@@ -373,9 +374,10 @@ class EvaluationService:
                 due_date=due_datetime
             )
             db.session.add(eval_entry)
+            created_juries.append(jury)
 
         # Notificar solo a los jurados activos (los accesitarios en reserva no participan aún)
-        for jury in active_juries:
+        for jury in created_juries:
             from backend.models.teacher import Teacher
             teacher = Teacher.query.get(jury.teacher_id)
             if teacher and teacher.user_id:
@@ -385,6 +387,7 @@ class EvaluationService:
                     teacher.user_id,
                     f"Nueva etapa disponible para evaluar: {label} de '{thesis.title}'. Plazo: {days} días hábiles."
                 )
+        return len(created_juries)
 
     @staticmethod
     def get_overdue_evaluations():

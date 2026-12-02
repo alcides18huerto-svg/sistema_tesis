@@ -113,11 +113,6 @@
         return `<tr>
             <td class="mono font-semibold" style="color:var(--c-primary-dark)">${esc(code)}</td>
             <td><span class="font-semibold">${esc(authorOf(thesis))}</span></td>
-            <td class="cell-title">
-                <span class="truncate block max-w-[20rem]" title="${esc(thesis.title || '')}">
-                    ${esc(thesis.title || 'Sin título')}
-                </span>
-            </td>
             <td>${esc(stage ? (stage.name || stage.code || '—') : '—')}</td>
             <td><span class="badge ${scope === 'validacion' ? 'badge-warning' : 'badge-danger'}">${esc(status)}</span></td>
             <td><span class="badge ${observations ? 'badge-warning' : 'badge-neutral'}">${observations}</span></td>
@@ -134,7 +129,7 @@
         const list = all.filter(row => {
             const thesis = row.thesis || {};
             const haystack = [
-                thesis.expediente_code, thesis.cut_code, thesis.title, authorOf(thesis)
+                thesis.expediente_code, thesis.cut_code, authorOf(thesis)
             ].join(' ').toLowerCase();
             return (!term || haystack.includes(term))
                 && (!status || caseStatus(row) === status);
@@ -144,7 +139,7 @@
         if (count) count.textContent = list.length;
         tbody.innerHTML = list.length
             ? list.map(rowHtml).join('')
-            : '<tr><td colspan="8" class="text-center text-slate-400 py-8">No hay tesis observadas o rechazadas.</td></tr>';
+            : '<tr><td colspan="7" class="text-center text-slate-400 py-8">No hay tesis observadas o rechazadas.</td></tr>';
         if (window.UI && typeof UI.refreshIcons === 'function') UI.refreshIcons();
     }
 
@@ -160,7 +155,7 @@
                     </div>
                     <div class="row gap-2 row-wrap">
                         <input type="search" id="subSearch" class="input" style="min-width:14rem"
-                               placeholder="Buscar expediente, tesista o título…">
+                                placeholder="Buscar expediente o tesista…">
                          <select id="subScope" class="select" style="width:auto">
                              <option value="subsanacion" ${scope === 'subsanacion' ? 'selected' : ''}>Subsanaciones</option>
                              <option value="validacion" ${scope === 'validacion' ? 'selected' : ''}>Vistos buenos pendientes</option>
@@ -176,12 +171,12 @@
                 <div class="table-wrap">
                     <table class="table is-compact">
                         <thead><tr>
-                            <th>Expediente</th><th>Tesista</th><th>Título</th><th>Etapa</th>
+                            <th>Expediente</th><th>Tesista</th><th>Etapa</th>
                             <th>Estado</th><th>Observaciones</th><th>Plazo</th>
                             <th class="col-actions">Acciones</th>
                         </tr></thead>
                         <tbody id="subBody">
-                            <tr><td colspan="8" class="text-center text-slate-400 py-8"><span class="spinner"></span> Cargando…</td></tr>
+                            <tr><td colspan="7" class="text-center text-slate-400 py-8"><span class="spinner"></span> Cargando…</td></tr>
                         </tbody>
                     </table>
                 </div>

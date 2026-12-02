@@ -171,17 +171,16 @@ include '../includes/sidebar.php';
                             <table class="table text-xs">
                                 <thead>
                                     <tr>
-                                        <th>CUT / Expediente</th>
-                                        <th>Tesista</th>
-                                        <th>Título y Línea</th>
-                                        <th>Etapa Flujo</th>
+                                         <th>CUT / Expediente</th>
+                                         <th>Tesista</th>
+                                         <th>Etapa Flujo</th>
                                         <th>Estado</th>
                                         <th class="text-right">Acción</th>
                                     </tr>
                                 </thead>
                                 <tbody id="expedientesTableBody">
                                     <tr>
-                                        <td colspan="6" class="text-center py-8 text-slate-400">
+                                        <td colspan="5" class="text-center py-8 text-slate-400">
                                             <span class="spinner"></span> Cargando expedientes...
                                         </td>
                                     </tr>

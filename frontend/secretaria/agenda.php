@@ -80,16 +80,17 @@ include '../includes/sidebar.php';
         <form id="agendaProgramarForm" onsubmit="return programarSustentacion(event)" class="stack-sm" style="padding:1.25rem">
             <div class="field">
                 <label for="agendaThesis" class="label">Expediente *</label>
-                <select id="agendaThesis" class="select" data-agenda="thesis" required></select>
+                <select id="agendaThesis" name="agendaThesis" class="select" data-agenda="thesis" required></select>
             </div>
+            <div id="agendaThesisDetail" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-3"></div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="field">
                     <label for="agendaDate" class="label">Fecha y hora *</label>
-                    <input type="datetime-local" id="agendaDate" class="input" required>
+                    <input type="datetime-local" id="agendaDate" name="agendaDate" class="input" required>
                 </div>
                 <div class="field">
                     <label for="agendaModality" class="label">Modalidad</label>
-                    <select id="agendaModality" class="select">
+                    <select id="agendaModality" name="agendaModality" class="select">
                         <option value="PRESENCIAL">Presencial</option>
                         <option value="ZOOM">Zoom</option>
                         <option value="TEAMS">Teams</option>
@@ -99,12 +100,12 @@ include '../includes/sidebar.php';
             </div>
             <div class="field">
                 <label for="agendaLocation" class="label">Aula o enlace</label>
-                <input type="text" id="agendaLocation" class="input" placeholder="Auditorio de Posgrado o https://…"
+                <input type="text" id="agendaLocation" name="agendaLocation" class="input" placeholder="Auditorio de Posgrado o https://…"
                        value="Auditorio de Posgrado - Facultad de Psicología">
             </div>
             <div id="agendaWarn"></div>
             <div class="row gap-2 row-wrap">
-                <button type="submit" class="btn btn-primary w-full sm:w-auto">
+                <button type="submit" id="agendaProgramarSubmit" class="btn btn-primary w-full sm:w-auto">
                     <i data-lucide="calendar-check" width="15" height="15"></i><span>Programar sustentación</span>
                 </button>
             </div>

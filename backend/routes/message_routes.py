@@ -51,13 +51,9 @@ def _visible_query(user, role):
     q = Message.query
     thesis_ids = _my_thesis_ids(user, role)
     if thesis_ids is None:  # staff
-        return q.filter(
-            db.or_(
-                Message.recipient_role == ROLE_SECRETARIA,
-                Message.sender_id == user.id,
-                Message.recipient_id == user.id,
-            )
-        )
+        # La bandeja de Secretaría es institucional y compartida: cualquier
+        # secretaria debe ver tanto la consulta como las respuestas previas.
+        return q
     if not thesis_ids:
         return q.filter(db.false())
     return q.filter(
@@ -87,6 +83,15 @@ def _notify(user_id, message):
 def list_messages():
     user, role = get_request_user(), get_request_role()
     q = _visible_query(user, role)
+    student_raw = (request.args.get('student_id') or '').strip()
+    if user_is_staff(role) and student_raw.isdigit():
+        student = db.session.get(Student, int(student_raw))
+        if not student:
+            return jsonify([]), 200
+        q = q.filter(db.or_(
+            Message.sender_id == student.user_id,
+            Message.recipient_id == student.user_id,
+        ))
     thesis_raw = (request.args.get('thesis_id') or '').strip()
     if thesis_raw.isdigit():
         q = q.filter(Message.thesis_id == int(thesis_raw))
@@ -108,13 +113,15 @@ def unread_count():
 @token_required
 def create_message():
     user, role = get_request_user(), get_request_role()
-    content = (request.form.get('content') or '').strip()
+    data = request.get_json(silent=True) if request.is_json else request.form
+    data = data or {}
+    content = (data.get('content') or '').strip()
     if not content:
         return jsonify({'error': 'Escriba el mensaje.'}), 400
     if len(content) > 2000:
         return jsonify({'error': 'El mensaje no puede superar 2000 caracteres.'}), 400
 
-    thesis_raw = (request.form.get('thesis_id') or '').strip()
+    thesis_raw = str(data.get('thesis_id') or '').strip()
     thesis = db.session.get(Thesis, int(thesis_raw)) if thesis_raw.isdigit() else None
 
     if role in (ROLE_TESISTA, ROLE_JURADO):
@@ -123,10 +130,16 @@ def create_message():
         recipient_role = ROLE_SECRETARIA
         recipient_id = None
     elif user_is_staff(role):
-        recipient_id_raw = (request.form.get('recipient_id') or '').strip()
-        if not recipient_id_raw.isdigit():
+        student_id_raw = str(data.get('student_id') or '').strip()
+        recipient_id_raw = str(data.get('recipient_id') or '').strip()
+        student = db.session.get(Student, int(student_id_raw)) if student_id_raw.isdigit() else None
+        if student:
+            recipient = db.session.get(User, student.user_id)
+        elif recipient_id_raw.isdigit():
+            # Compatibilidad con clientes anteriores y mensajes a jurados.
+            recipient = db.session.get(User, int(recipient_id_raw))
+        else:
             return jsonify({'error': 'Seleccione el tesista destinatario.'}), 400
-        recipient = db.session.get(User, int(recipient_id_raw))
         if not recipient:
             return jsonify({'error': 'Destinatario no encontrado.'}), 404
         from backend.models.role import Role
@@ -135,6 +148,8 @@ def create_message():
         if recipient_role not in (ROLE_TESISTA, ROLE_JURADO):
             return jsonify({'error': 'El destinatario debe ser tesista o jurado.'}), 400
         recipient_id = recipient.id
+        if student and recipient_role != ROLE_TESISTA:
+            return jsonify({'error': 'El ID indicado no pertenece a un tesista.'}), 400
         if thesis:
             if not can_access_thesis(user, role, thesis):
                 return jsonify({'error': 'Expediente no válido.'}), 403

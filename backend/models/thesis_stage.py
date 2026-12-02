@@ -40,7 +40,8 @@ STAGE_REQUIRED_DOCS = {
     ],
 }
 STAGE_STATUSES = (
-    "pendiente", "en_proceso", "en_revision", "completado", "observado",
+    "pendiente", "en_proceso", "pendiente_secretaria", "en_revision",
+    "completado", "observado",
     "observado_secretaria",
 )
 

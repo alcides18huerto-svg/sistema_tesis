@@ -13,6 +13,7 @@
 const Agenda = {
     all: [],
     filtered: [],
+    modalCandidates: [],
     page: 1,
     pageSize: 12,
 };
@@ -24,6 +25,7 @@ function initAgenda() {
 
     const btnProgramar = document.getElementById('agendaProgramarBtn');
     btnProgramar?.addEventListener('click', openAgendaProgramar);
+    document.getElementById('agendaThesis')?.addEventListener('change', updateAgendaThesisDetail);
 
     const closeBtns = document.querySelectorAll('#agendaProgramarModal .btn-icon, #agendaActaModal .btn-icon');
     closeBtns.forEach(b => b.addEventListener('click', (e) => {
@@ -69,7 +71,12 @@ async function loadAgenda() {
         theses = await (window.services?.theses?.list() || api.get('/theses/')) || [];
     } catch (e) { theses = []; }
 
-    Agenda.all = (Array.isArray(theses) ? theses : []).sort(agendaSort);
+    Agenda.all = (Array.isArray(theses) ? theses : [])
+        .filter(t => t.defense_date
+            || String(t.current_stage || '').toUpperCase() === 'SUSTENTACION'
+            || Number(t.stage) >= 5
+            || String(t.status || '').toUpperCase() === 'SUSTENTADO')
+        .sort(agendaSort);
     Agenda.page = 1;
     renderAgenda();
     renderAgendaPagination();
@@ -92,7 +99,7 @@ function filterAgenda() {
     const term = (document.getElementById('agendaSearch')?.value || '').trim().toLowerCase();
     Agenda.filtered = Agenda.all.filter(t => {
         const code = String(t.expediente_code || UI.expedientCode(t.id) || '').toLowerCase();
-        const haystack = [t.author || '', t.title || '', t.student_code || '', code].join(' ').toLowerCase();
+        const haystack = [t.author || '', t.student_code || '', code].join(' ').toLowerCase();
         return haystack.includes(term);
     });
     const total = Agenda.filtered.length;
@@ -119,7 +126,9 @@ function renderAgenda() {
 }
 
 function agendaRowHtml(t) {
-        const isSustentado = t.status === 'SUSTENTADO';
+    const isSustentado = t.status === 'SUSTENTADO';
+    const juryFinished = t.status === 'APROBADO'
+        && String(t.stage_status || '').toUpperCase() === 'APROBADO';
     const badge = isSustentado
         ? '<span class="badge badge-success"><i data-lucide="file-check-2" class="w-3 h-3"></i> Sustentada</span>'
         : (t.defense_date
@@ -205,10 +214,10 @@ window.closeAgendaActa = closeAgendaActa;
 async function programarSustentacion(event) {
     event.preventDefault();
     const form = document.getElementById('agendaProgramarForm');
-    const thesisId = (form.agendaThesis?.value || '').trim();
-    const date = (form.agendaDate?.value || '').trim();
-    const modality = form.agendaModality?.value || 'PRESENCIAL';
-    const location = (form.agendaLocation?.value || '').trim();
+    const thesisId = (document.getElementById('agendaThesis')?.value || '').trim();
+    const date = (document.getElementById('agendaDate')?.value || '').trim();
+    const modality = document.getElementById('agendaModality')?.value || 'PRESENCIAL';
+    const location = (document.getElementById('agendaLocation')?.value || '').trim();
     const warn = document.getElementById('agendaWarn');
 
     if (warn) warn.textContent = '';
@@ -235,17 +244,100 @@ async function programarSustentacion(event) {
     loadAgenda();
 }
 
-function openAgendaProgramar() {
+function defenseInputValue(value) {
+    if (!value) return '';
+    return String(value).replace(' ', 'T').slice(0, 16);
+}
+
+function isAgendaCandidate(t) {
+    const status = String(t.status || '').toUpperCase();
+    const currentStage = String(t.current_stage || '').toUpperCase();
+    return status !== 'SUSTENTADO'
+        && (currentStage === 'SUSTENTACION' || Number(t.stage) >= 5);
+}
+
+function isAgendaProgrammable(t) {
+    const status = String(t.status || '').toUpperCase();
+    const currentStage = String(t.current_stage || '').toUpperCase();
+    return status === 'APROBADO'
+        || currentStage === 'SUSTENTACION'
+        || Number(t.stage) >= 5;
+}
+
+function agendaCandidateStatus(t) {
+    if (t.defense_date) return 'Programada';
+    if (isAgendaProgrammable(t)) return 'Lista para programar';
+    if (String(t.stage_status || '').toUpperCase() === 'PENDIENTE_SECRETARIA') {
+        return 'Pendiente de autorización';
+    }
+    return 'Solicitud aún no enviada';
+}
+
+function renderAgendaThesisOptions() {
+    const thesisSel = document.getElementById('agendaThesis');
+    if (!thesisSel) return;
+    const previous = thesisSel.value;
+    const rows = Agenda.modalCandidates;
+    thesisSel.innerHTML = '<option value="">— Seleccione expediente —</option>' + (
+        rows.map(t => `<option value="${t.id}">
+            ${UI.escapeHTML(t.expediente_code || UI.expedientCode(t.id))}
+            · ${UI.escapeHTML(t.author || 'Tesista')}
+            · ${UI.escapeHTML(agendaCandidateStatus(t))}
+        </option>`).join('')
+        || '<option value="">No hay coincidencias</option>'
+    );
+    if (rows.some(t => String(t.id) === String(previous))) thesisSel.value = previous;
+    updateAgendaThesisDetail();
+}
+
+function updateAgendaThesisDetail() {
+    const thesisId = document.getElementById('agendaThesis')?.value || '';
+    const detail = document.getElementById('agendaThesisDetail');
+    const submit = document.getElementById('agendaProgramarSubmit');
+    const thesis = Agenda.modalCandidates.find(t => String(t.id) === String(thesisId));
+    if (!detail || !submit) return;
+    if (!thesis) {
+        detail.classList.add('hidden');
+        detail.innerHTML = '';
+        submit.disabled = true;
+        return;
+    }
+    const programmable = isAgendaProgrammable(thesis);
+    detail.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <p><strong>Expediente:</strong> ${UI.escapeHTML(thesis.expediente_code || UI.expedientCode(thesis.id))}</p>
+            <p><strong>Tesista:</strong> ${UI.escapeHTML(thesis.author || '—')}</p>
+            <p><strong>Estado:</strong> ${UI.escapeHTML(agendaCandidateStatus(thesis))}</p>
+            <p><strong>Etapa:</strong> ${UI.escapeHTML(thesis.stage_status || '—')}</p>
+        </div>
+        ${!programmable ? '<p class="mt-2 text-xs font-semibold text-amber-700">El tesista debe enviar primero la solicitud de Sustentación.</p>' : ''}`;
+    detail.classList.remove('hidden');
+    submit.disabled = !programmable;
+}
+
+function openAgendaProgramar(selectedId = null) {
     const modal = document.getElementById('agendaProgramarModal');
     const thesisSel = document.getElementById('agendaThesis');
     if (!modal || !thesisSel) return;
 
-    const pendientes = Agenda.all.map(t => `<option value="${t.id}" ${new Date(t.defense_date).getTime() < Date.now() ? 'disabled' : ''}>
-            ${UI.escapeHTML(t.expediente_code || UI.expedientCode(t.id))} · ${UI.escapeHTML(t.author || 'Tesista')}
-        </option>`)
-        .join('');
+    Agenda.modalCandidates = Agenda.all.filter(isAgendaCandidate);
+    renderAgendaThesisOptions();
 
-    thesisSel.innerHTML = '<option value="">— Seleccione expediente —</option>' + (pendientes || '<option value="">No hay expedientes programables</option>');
+    const preselectedId = selectedId || new URLSearchParams(window.location.search).get('id');
+    const selected = Agenda.modalCandidates.find(t => String(t.id) === String(preselectedId));
+    if (selected) {
+        thesisSel.value = selected.id;
+        const dateInput = document.getElementById('agendaDate');
+        const modalityInput = document.getElementById('agendaModality');
+        const locationInput = document.getElementById('agendaLocation');
+        if (dateInput) dateInput.value = defenseInputValue(selected.defense_date);
+        if (modalityInput) modalityInput.value = selected.defense_modality || 'PRESENCIAL';
+        if (locationInput) {
+            locationInput.value = selected.defense_location
+                || 'Auditorio de Posgrado - Facultad de Psicología';
+        }
+    }
+    updateAgendaThesisDetail();
     modal.classList.remove('hidden');
 }
 
@@ -284,7 +376,12 @@ function verSustentacion(id) {
             </p>
         </div>`;
     footer.innerHTML = `
-        <button type="button" class="btn btn-primary" ${thes.status === 'SUSTENTADO' ? 'disabled' : ''}
+        ${!thes.defense_act_signed && !juryFinished ? `
+            <p class="text-xs text-amber-700">
+                El acta se habilitará cuando los tres jurados registren su dictamen final.
+            </p>` : ''}
+        <button type="button" class="btn btn-primary"
+                ${thes.status === 'SUSTENTADO' || !juryFinished ? 'disabled' : ''}
                 onclick="registrarActa('${encodeURIComponent(id)}')">
             <i data-lucide="file-signature" width="15" height="15"></i><span>Registrar acta de sustentación</span>
         </button>`;

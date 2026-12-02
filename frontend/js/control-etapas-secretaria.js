@@ -63,7 +63,6 @@
                 ${esc(code)}<span class="block text-[10px] text-slate-400">${esc(owner)}</span>
             </td>
             <td><span class="font-semibold truncate block max-w-[10rem]" title="${esc(t.author || '')}">${esc(t.author || '—')}</span></td>
-            <td class="cell-title"><span class="truncate block max-w-[16rem]" title="${esc(t.title || '')}">${esc(t.title || 'Sin título')}</span></td>
             ${stageCell(byOrder(1))}${stageCell(byOrder(2))}${stageCell(byOrder(3))}
             <td>
                 <div class="flex items-center gap-2">
@@ -88,7 +87,7 @@
         const list = ALL.filter(r => {
             const t = r.thesis || {};
             const cur = currentStageOf(r);
-            const matchesTerm = !term || [t.expediente_code, t.cut_code, t.author, t.title]
+            const matchesTerm = !term || [t.expediente_code, t.cut_code, t.author]
                 .some(v => String(v || '').toLowerCase().includes(term));
             const matchesStatus = !status || (cur && cur.status === status);
             return matchesTerm && matchesStatus;
@@ -97,7 +96,7 @@
         if (counter) counter.textContent = list.length;
         tbody.innerHTML = list.length
             ? list.map(rowHtml).join('')
-            : '<tr><td colspan="9" class="text-center text-slate-400 py-6">No hay expedientes con esos filtros.</td></tr>';
+            : '<tr><td colspan="8" class="text-center text-slate-400 py-6">No hay expedientes con esos filtros.</td></tr>';
         if (window.UI && typeof UI.refreshIcons === 'function') UI.refreshIcons();
     }
 
@@ -112,7 +111,7 @@
                 </div>
                 <div class="row gap-2 row-wrap">
                     <input type="search" id="cesSearch" class="input" style="min-width:14rem"
-                           placeholder="Buscar por expediente, tesista o título…" aria-label="Buscar expedientes">
+                           placeholder="Buscar por expediente o tesista…" aria-label="Buscar expedientes">
                     <select id="cesStatusFilter" class="select" style="width:auto" aria-label="Filtrar por etapa">
                         <option value="">Todas las etapas</option>
                         <option value="pendiente">Pendiente</option>
@@ -126,12 +125,12 @@
             <div class="table-wrap">
                 <table class="table is-compact">
                     <thead><tr>
-                        <th>Expediente / responsable</th><th>Tesista</th><th>Título</th>
+                        <th>Expediente / responsable</th><th>Tesista</th>
                         <th>Etapa 1</th><th>Etapa 2</th><th>Etapa 3</th>
                         <th>Avance</th><th>Plazo</th><th class="col-actions">Acciones</th>
                     </tr></thead>
                     <tbody id="cesBody">
-                        <tr><td colspan="9" class="text-center text-slate-400 py-6"><span class="spinner"></span> Cargando…</td></tr>
+                        <tr><td colspan="8" class="text-center text-slate-400 py-6"><span class="spinner"></span> Cargando…</td></tr>
                     </tbody>
                 </table>
             </div>

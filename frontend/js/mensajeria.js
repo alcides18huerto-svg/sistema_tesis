@@ -1,8 +1,8 @@
 /**
  * mensajeria.js — Mensajería de tesistas y jurados con Secretaría.
  * ---------------------------------------------------------------------------
- * Secretaría elige al participante y su expediente. Tesistas y jurados ven
- * sus conversaciones con Secretaría.
+ * Secretaría responde por ID del tesista, sin depender del expediente.
+ * Tesistas y jurados ven sus conversaciones con Secretaría.
  * Endpoints: GET/POST /api/messages/, PUT /api/messages/{id}/read,
  *            GET /api/messages/{id}/attachment.
  */
@@ -40,13 +40,7 @@
             this._isStaff = role === 'SECRETARIA' || role === 'ADMINISTRADOR';
             this._myId = session ? session.user_id : null;
 
-            const contactField = this._isStaff ? `
-                <div>
-                    <label class="label" for="msgStudent">Destinatario</label>
-                    <select id="msgStudent" class="select">
-                        <option value="">— Seleccione tesista o jurado —</option>
-                    </select>
-                </div>` : `
+            const contactField = this._isStaff ? '' : `
                 <div>
                     <span class="label">Destinatario</span>
                     <span class="badge badge-primary">Secretaría</span>
@@ -57,7 +51,7 @@
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
                     <div class="section-title">
                         <i data-lucide="messages-square" class="w-4 h-4 text-slate-500"></i>
-                        ${this._isStaff ? 'Mensajes de tesistas y jurados' : 'Mis mensajes con Secretaría'}
+                        ${this._isStaff ? 'Mensajes de tesistas' : 'Mis mensajes con Secretaría'}
                     </div>
                     <button type="button" class="btn btn-outline btn-sm" onclick="Mensajeria.load()">
                         <i data-lucide="refresh-cw" width="14" height="14"></i><span>Actualizar</span>
@@ -65,14 +59,30 @@
                 </div>
 
                 ${this._isStaff ? `
-                <div class="space-y-2">
-                    <input type="search" id="msgStudentSearch" class="input" placeholder="Buscar tesista o jurado…">
-                    <div id="msgThreadList" class="flex flex-wrap gap-2"></div>
+                <div class="space-y-3">
+                    <input type="search" id="msgStudentSearch" class="input"
+                           placeholder="Buscar por ID, código o nombre del tesista…">
+                    <div class="table-wrap">
+                        <table class="table is-compact">
+                            <thead>
+                                <tr>
+                                    <th>ID</th><th>Tesista</th><th>Código</th>
+                                    <th>Último mensaje</th><th>Fecha</th>
+                                    <th>Pendientes</th><th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="msgThreadList">
+                                <tr><td colspan="7" class="text-center text-muted" style="padding:2rem">
+                                    <span class="spinner"></span> Cargando conversaciones…
+                                </td></tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>` : ''}
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="${this._isStaff ? 'hidden' : 'grid grid-cols-1 sm:grid-cols-2 gap-3'}">
                     ${contactField}
-                    <div>
+                    <div ${this._isStaff ? 'class="hidden"' : ''}>
                         <label class="label" for="msgThesis">Expediente</label>
                         <select id="msgThesis" class="select">
                             <option value="">— Cargando expedientes… —</option>
@@ -80,7 +90,18 @@
                     </div>
                 </div>
 
-                <div id="msgList" class="space-y-3 max-h-[26rem] overflow-y-auto pr-1">
+                <div id="msgConversation" class="${this._isStaff ? 'hidden' : ''} space-y-3 border-t border-slate-100 pt-4">
+                ${this._isStaff ? `
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <span class="label">Conversación seleccionada</span>
+                            <p id="msgConversationTitle" class="font-semibold text-slate-800">—</p>
+                        </div>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="Mensajeria.closeConversation()">
+                            <i data-lucide="x" width="14" height="14"></i><span>Cerrar</span>
+                        </button>
+                    </div>` : ''}
+                <div id="msgList" class="max-h-[26rem] overflow-y-auto">
                     <p class="text-xs text-slate-400 text-center py-6"><span class="spinner"></span> Cargando mensajes…</p>
                 </div>
 
@@ -90,7 +111,7 @@
                               placeholder="Escriba su mensaje para ${this._isStaff ? 'el destinatario' : 'Secretaría'}…"></textarea>
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <label class="btn btn-outline btn-sm cursor-pointer">
-                            <i data-lucide="paperclip" width="14" height="14"></i><span id="msgFileName">Adjuntar archivo</span>
+                            <i data-lucide="paperclip" width="14" height="14"></i><span id="msgFileName">Adjuntar archivo (opcional)</span>
                             <input type="file" id="msgFile" class="hidden" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.txt">
                         </label>
                         <button type="button" id="msgSend" class="btn btn-primary btn-sm" onclick="Mensajeria.send()">
@@ -98,19 +119,16 @@
                         </button>
                     </div>
                 </div>
+                </div>
             </section>`;
 
             document.getElementById('msgFile')?.addEventListener('change', (e) => {
                 const label = document.getElementById('msgFileName');
                 if (label) label.textContent = e.target.files && e.target.files[0]
-                    ? e.target.files[0].name : 'Adjuntar archivo';
+                    ? e.target.files[0].name : 'Adjuntar archivo (opcional)';
             });
             document.getElementById('msgThesis')?.addEventListener('change', () => {
                 this._syncRecipientFromThesis();
-                this.load();
-            });
-            document.getElementById('msgStudent')?.addEventListener('change', () => {
-                this._fillThesesForStudent();
                 this.load();
             });
             document.getElementById('msgStudentSearch')?.addEventListener('input', () => this._renderThreads());
@@ -125,12 +143,9 @@
             this._theses = Array.isArray(theses) ? theses : [];
 
             if (this._isStaff) {
-                const [students, teachers] = await Promise.all([
-                    api.get('/users/students'),
-                    api.get('/users/teachers')
-                ]);
+                const [students] = await Promise.all([api.get('/users/students')]);
                 this._students = Array.isArray(students) ? students : [];
-                this._teachers = Array.isArray(teachers) ? teachers : [];
+                this._teachers = [];
                 this._studentById = {};
                 this._studentByUser = {};
                 this._contactByKey = {};
@@ -142,24 +157,9 @@
                     this._contactByKey[contact.key] = contact;
                     this._contactByUser[String(s.user_id)] = contact;
                 });
-                this._teachers.forEach(t => {
-                    const contact = { ...t, type: 'JURADO', key: `JURADO:${t.id}` };
-                    this._contactByKey[contact.key] = contact;
-                    this._contactByUser[String(t.user_id)] = contact;
-                });
-                const studentSel = document.getElementById('msgStudent');
-                if (studentSel) {
-                    studentSel.innerHTML = '<option value="">— Seleccione tesista o jurado —</option>'
-                        + `<optgroup label="Tesistas">${this._students.map(s =>
-                            `<option value="TESISTA:${s.id}">${esc(s.name)} (${esc(s.student_code)})</option>`
-                        ).join('')}</optgroup>`
-                        + `<optgroup label="Jurados">${this._teachers.map(t =>
-                            `<option value="JURADO:${t.id}">${esc(t.name)} (${esc(t.category_label || t.teacher_code || 'Jurado')})</option>`
-                        ).join('')}</optgroup>`;
-                }
             }
 
-            this._fillThesesForStudent();
+            if (!this._isStaff) this._fillThesesForStudent();
             const forced = this._opts && this._opts.thesisId;
             const sel = document.getElementById('msgThesis');
             if (forced && sel) {
@@ -170,8 +170,7 @@
 
         _selectedContact() {
             if (!this._isStaff) return null;
-            const key = document.getElementById('msgStudent')?.value || '';
-            return this._contactByKey[key] || null;
+            return this._contactByKey[this._selectedContactKey || ''] || null;
         },
 
         _fillThesesForStudent() {
@@ -214,9 +213,11 @@
             const term = (document.getElementById('msgStudentSearch')?.value || '').trim().toLowerCase();
             const groups = {};
             rows.forEach(m => {
-                const counterpart = String(m.sender_id) === String(this._myId)
+                const sentByStaff = String(m.sender_role || '').toUpperCase() === 'SECRETARIA'
+                    || String(m.sender_role || '').toUpperCase() === 'ADMINISTRADOR';
+                const counterpart = sentByStaff
                     ? String(m.recipient_id || '')
-                    : String(m.sender_id);
+                    : String(m.sender_id || '');
                 if (!counterpart) return;
                 const contact = this._contactByUser[counterpart];
                 if (!contact) return;
@@ -233,35 +234,64 @@
                 .sort((a, b) => (b.last.created_at || '').localeCompare(a.last.created_at || ''));
 
             root.innerHTML = items.length ? items.map(g => `
-                <button type="button" class="btn btn-outline btn-sm" onclick="Mensajeria.selectContact('${g.contact.key}')">
-                    <span>${esc(g.contact.name)}</span>
-                    <span class="badge badge-neutral">${esc(g.contact.type)}</span>
-                    ${g.unread ? `<span class="badge badge-warning">${g.unread}</span>` : ''}
-                </button>`).join('')
-                : '<p class="text-xs text-slate-400">Aún no hay conversaciones.</p>';
+                <tr>
+                    <td class="mono font-semibold">#${esc(g.contact.id)}</td>
+                    <td>${esc(g.contact.name)}</td>
+                    <td class="mono">${esc(g.contact.student_code || '—')}</td>
+                    <td class="truncate" style="max-width:22rem" title="${esc(g.last.content || '')}">
+                        ${esc(g.last.content || '—')}
+                    </td>
+                    <td>${esc(g.last.created_at || '—')}</td>
+                    <td>${g.unread
+                        ? `<span class="badge badge-warning">${g.unread}</span>`
+                        : '<span class="badge badge-neutral">0</span>'}</td>
+                    <td>
+                        <button type="button" class="btn btn-primary btn-sm"
+                                onclick="Mensajeria.selectContact('${g.contact.key}')">
+                            <i data-lucide="reply" width="13" height="13"></i><span>Responder</span>
+                        </button>
+                    </td>
+                </tr>`).join('')
+                : '<tr><td colspan="7" class="text-center text-muted" style="padding:2rem">Aún no hay conversaciones.</td></tr>';
             if (window.UI && typeof UI.refreshIcons === 'function') UI.refreshIcons();
         },
 
         async selectContact(contactKey) {
-            const studentSel = document.getElementById('msgStudent');
-            if (studentSel) studentSel.value = String(contactKey);
-            this._fillThesesForStudent();
+            this._selectedContactKey = String(contactKey);
+            const contact = this._selectedContact();
+            const panel = document.getElementById('msgConversation');
+            panel?.classList.remove('hidden');
+            const title = document.getElementById('msgConversationTitle');
+            if (title && contact) {
+                title.textContent = `#${contact.id} · ${contact.name} · ${contact.student_code || 'Sin código'}`;
+            }
             await this.load();
+            document.getElementById('msgContent')?.focus();
+            panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+
+        closeConversation() {
+            this._selectedContactKey = '';
+            document.getElementById('msgConversation')?.classList.add('hidden');
         },
 
         async load() {
             const list = document.getElementById('msgList');
             if (!list) return;
-            const thesisId = document.getElementById('msgThesis')?.value || '';
             const contact = this._selectedContact();
-            let rows = await api.get('/messages/' + (thesisId ? `?thesis_id=${encodeURIComponent(thesisId)}` : ''));
+            const thesisId = document.getElementById('msgThesis')?.value || '';
+            if (this._isStaff && !contact) {
+                list.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">Seleccione Responder en una conversación.</p>';
+                return;
+            }
+            let rows = await api.get('/messages/' + (
+                this._isStaff
+                    ? `?student_id=${encodeURIComponent(contact.id)}`
+                    : (thesisId ? `?thesis_id=${encodeURIComponent(thesisId)}` : '')
+            ));
             if (!Array.isArray(rows)) {
                 list.innerHTML = '<p class="text-xs text-slate-500 text-center py-6">No se pudieron cargar los mensajes.</p>';
                 return;
-            }
-            if (this._isStaff && !thesisId && contact) {
-                rows = rows.filter(m => String(m.sender_id) === String(contact.user_id)
-                    || String(m.recipient_id) === String(contact.user_id));
             }
             this._lastRows = rows;
             if (!rows.length) {
@@ -269,7 +299,9 @@
                 return;
             }
 
-            list.innerHTML = rows.map(m => {
+            list.innerHTML = `<div class="table-wrap"><table class="table is-compact">
+                <thead><tr><th>Remitente</th><th>Mensaje</th><th>Adjunto</th><th>Fecha</th><th>Estado</th></tr></thead>
+                <tbody>${rows.map(m => {
                 const mine = this._myId && String(m.sender_id) === String(this._myId);
                 const unread = !mine && !m.is_read;
                 const attach = m.has_attachment
@@ -278,21 +310,16 @@
                           <span>${esc(m.attachment_name || 'Descargar archivo')}</span>
                         </button>`
                     : '';
-                return `<div class="rounded-xl border ${mine ? 'border-emerald-200 bg-emerald-50/50' : 'border-slate-200 bg-white'} p-3 ${unread ? 'ring-1 ring-amber-200' : ''}">
-                    <div class="flex items-center justify-between gap-2">
-                        <p class="text-[11px] font-bold text-slate-700">
-                            ${esc(m.sender_name || 'Usuario')}
-                            <span class="badge badge-neutral">${esc(m.sender_role || '')}</span>
-                        </p>
-                        <span class="text-[10px] text-slate-400">${esc(m.created_at || '')}</span>
-                    </div>
-                    <p class="text-[13px] text-slate-700 mt-1 whitespace-pre-wrap">${esc(m.content)}</p>
-                    ${attach}
-                    ${unread ? `<button type="button" class="btn btn-ghost btn-sm mt-2" onclick="Mensajeria.markRead(${m.id})">
-                        <i data-lucide="check" width="13" height="13"></i><span>Marcar como leído</span>
-                    </button>` : ''}
-                </div>`;
-            }).join('');
+                return `<tr class="${unread ? 'bg-amber-50' : ''}">
+                    <td>${esc(m.sender_name || 'Usuario')}<span class="badge badge-neutral ml-1">${esc(m.sender_role || '')}</span></td>
+                    <td class="whitespace-pre-wrap">${esc(m.content)}</td>
+                    <td>${attach || '—'}</td>
+                    <td>${esc(m.created_at || '—')}</td>
+                    <td>${unread
+                        ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Mensajeria.markRead(${m.id})">Marcar leído</button>`
+                        : '<span class="badge badge-neutral">Leído</span>'}</td>
+                </tr>`;
+            }).join('')}</tbody></table></div>`;
 
             list.scrollTop = list.scrollHeight;
             if (window.UI && typeof UI.refreshIcons === 'function') UI.refreshIcons();
@@ -306,28 +333,38 @@
                 return;
             }
             const thesisId = document.getElementById('msgThesis')?.value || '';
-            if (!thesisId) {
+            if (!this._isStaff && !thesisId) {
                 UI.notify('Seleccione el expediente del mensaje.', 'warning');
                 return;
             }
             this._syncRecipientFromThesis();
-            const fd = new FormData();
-            fd.append('content', content);
-            fd.append('thesis_id', thesisId);
+            const payload = {
+                content,
+            };
+            if (thesisId) payload.thesis_id = thesisId;
             if (this._isStaff) {
                 const contact = this._selectedContact();
                 if (!contact) {
-                    UI.notify('Seleccione el tesista o jurado destinatario.', 'warning');
+                    UI.notify('Seleccione Responder en la fila del tesista.', 'warning');
                     return;
                 }
-                fd.append('recipient_id', contact.user_id);
+                payload.student_id = contact.id;
             }
             const file = document.getElementById('msgFile')?.files?.[0];
-            if (file) fd.append('attachment', file);
 
             const btn = document.getElementById('msgSend');
             UI.setLoading(btn, true, 'Enviando…');
-            const res = await api.post('/messages/', fd);
+            let res;
+            if (file) {
+                const fd = new FormData();
+                Object.entries(payload).forEach(([key, value]) => fd.append(key, value));
+                fd.append('attachment', file);
+                res = await api.post('/messages/', fd);
+            } else {
+                // Un mensaje de texto no necesita pasar por el flujo de carga
+                // de archivos: el adjunto es completamente opcional.
+                res = await api.post('/messages/', payload);
+            }
             UI.setLoading(btn, false);
             if (!res || res.error) {
                 UI.notify((res && res.error) || 'No se pudo enviar el mensaje.', 'error');
@@ -337,7 +374,7 @@
             const fileInput = document.getElementById('msgFile');
             if (fileInput) fileInput.value = '';
             const label = document.getElementById('msgFileName');
-            if (label) label.textContent = 'Adjuntar archivo';
+            if (label) label.textContent = 'Adjuntar archivo (opcional)';
             UI.notify('Mensaje enviado correctamente.', 'success');
             await this.load();
             await this._renderThreads();

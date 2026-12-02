@@ -166,15 +166,14 @@ include '../includes/sidebar.php';
                         <table class="table">
                             <thead>
                                 <tr>
-                                    <th>Expediente</th>
-                                    <th>Tesista</th>
-                                    <th>Título</th>
-                                    <th>Estado</th>
+                                     <th>Expediente</th>
+                                     <th>Tesista</th>
+                                     <th>Estado</th>
                                 </tr>
                             </thead>
                             <tbody id="recentThesesList">
                                 <tr>
-                                    <td colspan="4" class="text-center text-muted" style="padding:2rem">
+                                    <td colspan="3" class="text-center text-muted" style="padding:2rem">
                                         <span class="spinner"></span> Cargando expedientes…
                                     </td>
                                 </tr>

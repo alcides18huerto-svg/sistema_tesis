@@ -469,9 +469,11 @@ const Etapa2Borrador = (() => {
                 ? `<p class="text-[10px] text-amber-700 mt-3">Debe adjuntar los documentos pendientes antes de enviar.</p>`
                 : canSubmit
                     ? `<button type="button" class="btn btn-primary w-full" id="e2s9SendBtn">
-                        <i data-lucide="send" class="w-4 h-4"></i><span>Enviar expediente para revisión del jurado</span>
+                        <i data-lucide="send" class="w-4 h-4"></i><span>Enviar solicitud a Secretaría</span>
                       </button>`
-                    : `<span class="badge badge-primary">Etapa en revisión por el jurado</span>`}
+                    : stageStatus === 'pendiente_secretaria'
+                        ? `<span class="badge badge-warning">Esperando autorización de Secretaría</span>`
+                        : `<span class="badge badge-primary">Etapa en revisión por el jurado</span>`}
         </div>`;
     }
 
@@ -791,11 +793,11 @@ const Etapa2Borrador = (() => {
                     'BORRADOR', documentsForStage(stage2),
                     { observado: stage2.status === 'observado' });
                 if (faltan.length) { UI.notify('Faltan documentos: ' + faltan.join(', '), 'error'); return; }
-                UI.setLoading(btn9, true, 'Enviando a revisión…');
+                UI.setLoading(btn9, true, 'Enviando a Secretaría…');
                 try {
                     const res = await api.post(`/stages/thesis/${thesisId}/stages/${stage2.id}/submit`, {});
                     if (res.error) { UI.notify(res.error, 'error'); }
-                    else { UI.notify(res.message || 'Enviado a revisión', 'success'); await reload(); }
+                    else { UI.notify(res.message || 'Enviado a Secretaría', 'success'); await reload(); }
                 } finally { UI.setLoading(btn9, false); }
             };
         }

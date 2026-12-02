@@ -291,7 +291,18 @@ const Etapa3Sustentacion = (() => {
             ? window.StageDocuments.missingForStage('SUSTENTACION', docs, { observado }) : [];
         const aviso = faltan.length
             ? ''
-            : `<span class="badge badge-neutral">${status === 'en_revision' ? 'En revisión por el jurado' : 'Documentos completos'}</span>`;
+            : (status === 'en_proceso' || status === 'observado')
+                ? `<button type="button" class="btn btn-primary btn-sm" id="e3SubmitRequest">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                    <span>Enviar solicitud de sustentación</span>
+                   </button>`
+                : `<span class="badge badge-neutral">${
+                    status === 'pendiente_secretaria'
+                        ? 'Esperando autorización de Secretaría'
+                        : status === 'en_revision'
+                            ? 'En revisión por el jurado'
+                            : 'Documentos completos'
+                }</span>`;
         const docsHtml = window.StageDocuments
             ? window.StageDocuments.uploadFieldsHtml('SUSTENTACION', docs, {
                 observado,
@@ -775,6 +786,39 @@ const Etapa3Sustentacion = (() => {
                 } finally { UI.setLoading(btn, false); }
             };
         });
+
+        const submitRequestBtn = document.getElementById('e3SubmitRequest');
+        if (submitRequestBtn) {
+            submitRequestBtn.onclick = async () => {
+                if (!stage3) {
+                    UI.notify('No se encontró la etapa de sustentación', 'error');
+                    return;
+                }
+                const faltan = window.StageDocuments.missingForStage(
+                    'SUSTENTACION',
+                    documentsForStage(stage3),
+                    { observado: stage3.status === 'observado' }
+                );
+                if (faltan.length) {
+                    UI.notify('Faltan documentos: ' + faltan.join(', '), 'error');
+                    return;
+                }
+                UI.setLoading(submitRequestBtn, true, 'Enviando a revisión…');
+                try {
+                    const res = await api.post(
+                        `/stages/thesis/${thesisId}/stages/${stage3.id}/submit`,
+                        {}
+                    );
+                    if (res.error) UI.notify(res.error, 'error');
+                    else {
+                        UI.notify(res.message || 'Solicitud enviada a revisión', 'success');
+                        await reload();
+                    }
+                } finally {
+                    UI.setLoading(submitRequestBtn, false);
+                }
+            };
+        }
 
         const btnActa = document.getElementById('e3DescargarActa');
         if (btnActa) {

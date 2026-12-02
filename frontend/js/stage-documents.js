@@ -169,6 +169,9 @@
 
     function docStatus(doc, stageStatus, conditional) {
         if (doc) {
+            if (stageStatus === 'pendiente_secretaria') {
+                return { label: 'Pendiente de Secretaría', badge: 'badge-warning', icon: 'clock', tone: 'is-review' };
+            }
             if (stageStatus === 'en_revision') {
                 return { label: 'En revisión', badge: 'badge-warning', icon: 'clock', tone: 'is-review' };
             }
@@ -203,9 +206,11 @@
         const status = docStatus(doc, ctx.stageStatus, conditional);
         const canUpload = !!ctx.canUpload;
         const uploadLabel = doc ? 'Reemplazar' : 'Elegir archivo';
-        const lockText = ctx.stageStatus === 'en_revision'
-            ? 'Carga cerrada durante revisión'
-            : 'Etapa cerrada';
+        const lockText = ctx.stageStatus === 'pendiente_secretaria'
+            ? 'Esperando autorización de Secretaría'
+            : ctx.stageStatus === 'en_revision'
+                ? 'Carga cerrada durante revisión'
+                : 'Etapa cerrada';
 
         const action = canUpload
             ? `<div class="stage-request-upload">

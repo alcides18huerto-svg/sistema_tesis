@@ -11,9 +11,11 @@ from backend.models.student import Student
 from backend.models.user import User
 from backend.models.teacher import Teacher
 from backend.models.jury import Jury
+from backend.models.thesis_stage import ThesisStage
 from backend.models.system_setting import SystemSetting
 from backend.services.thesis_service import ThesisService
 from backend.services.business_days_service import BusinessDaysService
+from backend.services.evaluation_service import EvaluationService
 from backend.services.document_service import (
     REQUIRED_REQUEST_TYPES,
     ALLOWED_TYPES as DOCUMENT_TYPE_LABELS,
@@ -323,7 +325,12 @@ def list_theses():
             "modality": "GRUPAL" if (t.extra_members or []) else "INDIVIDUAL",
             "submission_date": t.submission_date.strftime("%Y-%m-%d %H:%M") if t.submission_date else None,
             "defense_date": t.defense_date.strftime("%Y-%m-%d %H:%M") if getattr(t, 'defense_date', None) else None,
+            "defense_modality": getattr(t, 'defense_modality', 'PRESENCIAL') or 'PRESENCIAL',
+            "defense_location": getattr(t, 'defense_location', None),
             "defense_result": getattr(t, 'defense_result', None),
+            "defense_score": getattr(t, 'defense_score', None),
+            "defense_act_number": getattr(t, 'defense_act_number', None),
+            "defense_act_signed": bool(getattr(t, 'defense_act_signed', False)),
             "repository_status": getattr(t, 'repository_status', 'PENDIENTE') or 'PENDIENTE',
             "traffic_light": traffic_light,
             "my_role": my_role,
@@ -617,6 +624,13 @@ def assign_jury(thesis_id):
     thesis = Thesis.query.get(thesis_id)
     if not thesis:
         return jsonify({"error": "Expediente no encontrado"}), 404
+    if str(thesis.current_stage or "PROYECTO").upper() != "PROYECTO":
+        return jsonify({
+            "error": (
+                "La terna de jurados solo se asigna durante la Etapa 1 "
+                "(Proyecto). Borrador y Sustentación conservan el mismo jurado."
+            )
+        }), 409
 
     # Modo "solo_jurados": en Mesa de Partes se adjuntan los requisitos
     # administrativos (boleta y FUT); el PDF del proyecto se presenta después,
@@ -1368,10 +1382,22 @@ def sign_thesis_meeting(thesis_id, meeting_id):
 def schedule_defense(thesis_id):
     """Programación de la sustentación pública del grado (Pestaña 5)."""
     t = Thesis.query.get_or_404(thesis_id)
-    if (t.status or '').strip().upper() != 'APROBADO':
+    status = (t.status or '').strip().upper()
+    current_stage = (t.current_stage or '').strip().upper()
+    authorized_for_defense = (
+        status == 'APROBADO'
+        or current_stage == 'SUSTENTACION'
+        or int(t.stage or 0) >= 5
+    )
+    if not authorized_for_defense:
         return jsonify({
-            "error": "El expediente debe estar APROBADO antes de programar la sustentación.",
+            "error": (
+                "El expediente debe encontrarse en la etapa de Sustentación "
+                "antes de programar la defensa."
+            ),
             "status": t.status,
+            "current_stage": t.current_stage,
+            "stage_status": t.stage_status,
         }), 409
     data = request.get_json() or {}
     defense_date_str = data.get('defense_date')
@@ -1392,6 +1418,30 @@ def schedule_defense(thesis_id):
     t.defense_modality = modality
     t.defense_location = location
     t.stage = 5 # Etapa 5: Sustentación
+
+    # Programar la defensa también habilita el dictamen final para la misma
+    # terna asignada en Proyecto. Antes solo se guardaba la fecha y los jurados
+    # no recibían ninguna evaluación de SUSTENTACION.
+    voting_juries = EvaluationService.voting_juries(t.id)
+    if t.juries and len(voting_juries) < 3:
+        db.session.rollback()
+        return jsonify({
+            "error": (
+                "La terna de jurados está incompleta. Se requieren Presidente, "
+                "Secretario y Vocal para habilitar la sustentación."
+            )
+        }), 409
+    if len(voting_juries) >= 3:
+        EvaluationService._create_stage_evaluations(t, "SUSTENTACION")
+        stage_row = ThesisStage.query.filter_by(
+            thesis_id=t.id, code="SUSTENTACION"
+        ).first()
+        if stage_row:
+            stage_row.status = "en_revision"
+            stage_row.submitted_at = stage_row.submitted_at or datetime.utcnow()
+        t.current_stage = "SUSTENTACION"
+        t.stage_status = "EN_REVISION"
+
     db.session.commit()
 
     AuditService.log(f"Sustentación programada para el {t.defense_date} ({modality})", entity_type="THESIS", entity_id=thesis_id)
@@ -1399,7 +1449,8 @@ def schedule_defense(thesis_id):
         "message": "Sustentación programada exitosamente",
         "defense_date": t.defense_date.strftime("%Y-%m-%d %H:%M"),
         "modality": t.defense_modality,
-        "location": t.defense_location
+        "location": t.defense_location,
+        "evaluations_enabled": len(voting_juries) >= 3,
     }), 200
 
 
@@ -1420,6 +1471,19 @@ def save_defense_act(thesis_id):
         return jsonify({
             "error": "El expediente debe estar APROBADO para registrar el acta de sustentación.",
             "status": t.status,
+        }), 409
+
+    defense_evaluations = EvaluationService.effective_voting_evaluations(
+        t.id, "SUSTENTACION"
+    )
+    if defense_evaluations and (
+            len(defense_evaluations) < 3
+            or any(e.status != "APROBADO" for e in defense_evaluations)):
+        return jsonify({
+            "error": (
+                "Los tres jurados deben aprobar la Sustentación antes de "
+                "registrar y cerrar el acta."
+            )
         }), 409
 
     # Nota vigesimal: obligatoria si aprueba, opcional si desaprueba.

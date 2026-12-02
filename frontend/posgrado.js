@@ -148,7 +148,7 @@ const Posgrado = (() => {
 
     function renderTableRows(list, tbody) {
         if (!list.length) {
-            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-slate-400">No se encontraron expedientes.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-slate-400">No se encontraron expedientes.</td></tr>`;
             return;
         }
         tbody.innerHTML = list.map(t => {
@@ -164,7 +164,6 @@ const Posgrado = (() => {
             <tr>
                 <td class="font-mono font-semibold text-slate-800">${UI.escapeHTML(t.expediente_code || `CUT-${t.id}`)}</td>
                 <td class="truncate max-w-[14rem]">${UI.escapeHTML(t.author || '—')}</td>
-                <td class="truncate max-w-[24rem]">${UI.escapeHTML(t.title || '—')} <span class="text-[10px] text-slate-400 block">(${UI.escapeHTML(t.research_line || '—')})</span></td>
                 <td><span class="badge badge-primary text-[10px]">${UI.escapeHTML(stageLabel)}</span></td>
                 <td>${UI.statusBadge(t.status)}</td>
                 <td class="text-right"><a href="../tesis/detalle.php?id=${t.id}" class="btn btn-outline btn-sm text-xs">Ver</a></td>

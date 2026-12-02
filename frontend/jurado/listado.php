@@ -42,7 +42,7 @@ include '../includes/sidebar.php';
                     </div>
                     <div class="row gap-2 row-wrap">
                         <input type="search" id="searchInput" class="input" style="min-width:14rem"
-                               placeholder="Buscar por tesista o título…" aria-label="Buscar expedientes">
+                               placeholder="Buscar por tesista…" aria-label="Buscar expedientes">
                         <select id="stageFilter" class="select" style="width:auto" aria-label="Filtrar por etapa">
                             <option value="">Todas las etapas</option>
                             <option value="PROYECTO">1. Proyecto</option>
@@ -61,9 +61,8 @@ include '../includes/sidebar.php';
                     <table class="table is-compact">
                         <thead>
                             <tr>
-                                <th>Expediente / Tesista</th>
-                                <th>Título</th>
-                                <th>Etapa</th>
+                                 <th>Expediente / Tesista</th>
+                                 <th>Etapa</th>
                                 <th>Estado</th>
                                 <th>Plazo (días hábiles)</th>
                                 <th class="col-actions">Acciones</th>
@@ -71,7 +70,7 @@ include '../includes/sidebar.php';
                         </thead>
                         <tbody id="juradoThesesList">
                             <tr>
-                                <td colspan="6" class="text-center text-muted" style="padding:2rem">
+                                <td colspan="5" class="text-center text-muted" style="padding:2rem">
                                     <span class="spinner"></span> Cargando expedientes asignados…
                                 </td>
                             </tr>

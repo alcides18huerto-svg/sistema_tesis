@@ -116,7 +116,7 @@ async function loadPosgradoExpedientes() {
     try {
         const list = await api.get('/theses/');
         if (!Array.isArray(list)) {
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-slate-400">Sin datos de expedientes</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-slate-400">Sin datos de expedientes</td></tr>';
             return;
         }
 
@@ -136,10 +136,6 @@ async function loadPosgradoExpedientes() {
                         <p class="font-bold text-slate-800 text-xs">${UI.escapeHTML(t.author || 'Tesista registrado')}</p>
                         <p class="text-[10px] text-slate-400">${UI.escapeHTML(t.student_code || '—')}</p>
                     </td>
-                    <td class="max-w-xs">
-                        <p class="truncate text-xs font-medium" title="${UI.escapeAttr(t.title)}">${UI.escapeHTML(t.title)}</p>
-                        <p class="text-[10px] text-slate-500">${UI.escapeHTML(t.program_type || '')}</p>
-                    </td>
                     <td>${lineTag}</td>
                     <td><span class="badge badge-neutral text-[10px]">${UI.escapeHTML(t.stage_status || t.status)}</span></td>
                     <td>
@@ -155,6 +151,6 @@ async function loadPosgradoExpedientes() {
         if (window.UI && typeof UI.refreshIcons === 'function') UI.refreshIcons();
 
     } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-red-500">Error al cargar expedientes: ${UI.escapeHTML(err.message)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-red-500">Error al cargar expedientes: ${UI.escapeHTML(err.message)}</td></tr>`;
     }
 }
