@@ -748,9 +748,9 @@ function buildJuradosAsignadosMarkup(juries, thesisId) {
                         data-reserve-for="${j.jury_id || j.id}">
                     ${reserves.map(r => `<option value="${r.jury_id || r.id}">${UI.escapeHTML(r.teacher_name || 'Accesitario')}</option>`).join('')}
                 </select>
-                <button type="button" class="btn btn-outline btn-sm"
+                <button type="button" class="btn btn-primary btn-sm"
                         data-activate-accesitario="${j.jury_id || j.id}" data-thesis="${thesisId || ''}">
-                    <i data-lucide="user-check" width="13" height="13"></i><span>Activar suplente</span>
+                    <i data-lucide="user-check" width="13" height="13"></i><span>Habilitar accesitario</span>
                 </button>
             </div>` : ''}
             ${String(j.status || '').toUpperCase() === 'RECHAZADO' ? `
@@ -1317,11 +1317,20 @@ document.addEventListener('click', async (event) => {
             UI.notify('Seleccione el accesitario que debe activarse.', 'error');
             return;
         }
+        const reserveName = document.querySelector(
+            `select[data-reserve-for="${juryId}"] option:checked`
+        )?.textContent?.trim() || 'el accesitario seleccionado';
+        const confirmed = window.confirm(
+            `¿Confirma que desea habilitar a ${reserveName}?\n\n` +
+            'El accesitario podrá ver el expediente y evaluar en reemplazo del titular. ' +
+            'Mientras permanezca en reserva no tendrá acceso.'
+        );
+        if (!confirmed) return;
         UI.setLoading(activate, true, 'Activando…');
         try {
             const res = await api.post(`/juries/${juryId}/activate-accesitario`, {
                 accesitario_jury_id: Number(reserve),
-                reason: 'Incumplimiento del jurado titular'
+                reason: 'Accesitario habilitado por Secretaría'
             });
             UI.notify(res?.message || 'Accesitario activado', 'success');
             await refreshJuryViews(thesisId);

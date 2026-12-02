@@ -216,6 +216,19 @@ def secretaria_expedientes():
         stages_summary = []
         for s in flow["stages"]:
             checklist = s.get("checklist") or {}
+            latest_event = next((
+                event for event in flow.get("events", [])
+                if event.get("thesis_stage_id") == s.get("id")
+            ), None)
+            event_type = str((latest_event or {}).get("event_type") or "").lower()
+            event_description = str((latest_event or {}).get("description") or "").lower()
+            is_subsanacion = (
+                s.get("status") == "pendiente_secretaria"
+                and (
+                    event_type == "envio_subsanacion_secretaria"
+                    or "subsan" in event_description
+                )
+            )
             stages_summary.append({
                 "id": s.get("id"), "code": s.get("code"), "name": s.get("name"), "order": s.get("order"),
                 "status": s.get("status"), "deadline": s.get("deadline"),
@@ -223,6 +236,7 @@ def secretaria_expedientes():
                 "documents": len(s.get("documents") or []),
                 "observations": len(s.get("observations") or []),
                 "checklist_complete": bool(checklist.get("complete")),
+                "is_subsanacion": is_subsanacion,
             })
         rows.append({"thesis": flow["thesis"], "progress_percent": flow["progress_percent"],
                      "current_stage": flow["current_stage"], "stages": stages_summary})

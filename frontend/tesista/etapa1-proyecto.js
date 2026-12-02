@@ -21,22 +21,20 @@ const Etapa1Proyecto = (() => {
         { n: 7,  title: 'Enviar solicitud de designación de asesor', type: 'action', done: false },
         { n: 8,  title: 'Consultar resultado del trámite',        type: 'query', done: false },
         { n: 9,  title: 'Preparar el proyecto (asesor designado)', type: 'info',  done: false },
-        { n: 10, title: 'Adjuntar el reporte de similitud',            type: 'upload', done: false },
-        { n: 11, title: 'Adjuntar proyecto de tesis digital',     type: 'upload', done: false },
-        { n: 12, title: 'Enviar solicitud de revisión y designación del jurado', type: 'action', done: false },
-        { n: 13, title: 'Consultar estado de evaluación',         type: 'query', done: false },
-        { n: 14, title: 'Levantar observaciones y re-presentar',  type: 'upload', done: false },
-        { n: 15, title: 'Consultar resolución de aprobación',     type: 'query', done: false },
+        { n: 10, title: 'Adjuntar proyecto de tesis digital',     type: 'upload', done: false },
+        { n: 11, title: 'Enviar solicitud de revisión y designación del jurado', type: 'action', done: false },
+        { n: 12, title: 'Consultar estado de evaluación',         type: 'query', done: false },
+        { n: 13, title: 'Levantar observaciones y re-presentar',  type: 'upload', done: false },
+        { n: 14, title: 'Consultar resolución de aprobación',     type: 'query', done: false },
     ];
 
     // Referencia documental de la etapa (la fuente de verdad es stage-documents.js).
     const REQUIRED_DOCS = [
-        { key: 'PROYECTO',           label: 'Proyecto de Tesis',              step: 11 },
+        { key: 'PROYECTO',           label: 'Proyecto de Tesis',              step: 10 },
         { key: 'CARTA_APROBACION',   label: 'Carta del asesor',                step: 6 },
-        { key: 'REPORTE_SIMILITUD',  label: 'Reporte de similitud',            step: 10 },
-        { key: 'BOLETA_PAGO',        label: 'Comprobante de pago',             step: 11 },
-        { key: 'PROYECTO_CORREGIDO', label: 'Proyecto corregido (subsanación)', step: 14 },
-        { key: 'MATRIZ_LEVANTAMIENTO', label: 'Matriz de levantamiento',       step: 14 },
+        { key: 'BOLETA_PAGO',        label: 'Comprobante de pago',             step: 10 },
+        { key: 'PROYECTO_CORREGIDO', label: 'Proyecto corregido (subsanación)', step: 13 },
+        { key: 'MATRIZ_LEVANTAMIENTO', label: 'Matriz de levantamiento',       step: 13 },
     ];
 
     async function init() {
@@ -242,12 +240,11 @@ const Etapa1Proyecto = (() => {
         states[7] = (hasAdvisor || thesisId) ? 'completado' : 'pendiente';
         states[8] = thesisId ? 'completado' : 'pendiente';
         states[9] = hasAdvisor ? 'completado' : 'pendiente';
-        states[10] = hasDoc('REPORTE_SIMILITUD') ? 'completado' : 'pendiente';
-        states[11] = hasDoc('PROYECTO') ? 'completado' : 'pendiente';
-        states[12] = (stageStatus === 'en_revision' || stageStatus === 'completado' || stageStatus === 'observado') ? 'completado' : 'pendiente';
-        states[13] = thesisId ? 'completado' : 'pendiente';
-        states[14] = (stageStatus === 'observado' || obs.length > 0) ? 'actual' : 'pendiente';
-        states[15] = (stageStatus === 'completado') ? 'completado' : 'pendiente';
+        states[10] = hasDoc('PROYECTO') ? 'completado' : 'pendiente';
+        states[11] = (stageStatus === 'en_revision' || stageStatus === 'completado' || stageStatus === 'observado') ? 'completado' : 'pendiente';
+        states[12] = thesisId ? 'completado' : 'pendiente';
+        states[13] = (stageStatus === 'observado' || obs.length > 0) ? 'actual' : 'pendiente';
+        states[14] = (stageStatus === 'completado') ? 'completado' : 'pendiente';
 
         return states;
     }
@@ -266,6 +263,9 @@ const Etapa1Proyecto = (() => {
         const faltan = window.StageDocuments
             ? window.StageDocuments.missingForStage('PROYECTO', docs, { observado }) : [];
         const puedeEnviar = (status === 'en_proceso' || observado) && faltan.length === 0;
+        const requestKey = observado
+            ? `${thesisId}:${stage1 && stage1.id}:SUBSANACION`
+            : `${thesisId}:PROYECTO`;
 
         const actionHtml = puedeEnviar
             ? `<button type="button" class="btn btn-primary w-full" id="e1s12SendBtn">
@@ -278,7 +278,21 @@ const Etapa1Proyecto = (() => {
             ? window.StageDocuments.uploadFieldsHtml('PROYECTO', docs, {
                 observado,
                 stageStatus: status,
-                requestKey: `${thesisId}:PROYECTO`,
+                requestKey,
+                thesisId,
+                stageId: stage1 && stage1.id,
+                thesis,
+                session: UI.session(),
+                footerHtml: actionHtml
+            })
+            : '';
+        const subsanacionRequest = observado && window.StageDocuments
+            ? window.StageDocuments.uploadFieldsHtml('PROYECTO', docs, {
+                observado: true,
+                stageStatus: status,
+                canUpload: true,
+                hideLauncher: true,
+                requestKey,
                 thesisId,
                 stageId: stage1 && stage1.id,
                 thesis,
@@ -289,8 +303,14 @@ const Etapa1Proyecto = (() => {
 
         container.innerHTML = `${plazoHtml}
             <section class="card card-pad space-y-4">
-                ${docsHtml || (status === 'observado'
-                    ? '<p class="text-sm text-slate-600">Cargue las correcciones desde la solicitud de subsanación en el panel de observaciones.</p>'
+                ${docsHtml || (observado
+                    ? `<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <p class="text-sm text-slate-600">Cargue las correcciones desde la solicitud de subsanación.</p>
+                        <button type="button" class="btn btn-primary shrink-0" id="e1OpenSubsanacionRequest">
+                            <i data-lucide="folder-open" class="w-4 h-4"></i>
+                            <span>Abrir subsanación</span>
+                        </button>
+                       </div>${subsanacionRequest}`
                     : '<p class="text-xs text-slate-400">No hay documentos configurados para esta etapa.</p>')}
             </section>`;
         UI.refreshIcons();
@@ -483,22 +503,6 @@ const Etapa1Proyecto = (() => {
         </div>`;
     }
 
-    function renderStep10Upload() {
-        const doc = findDoc('REPORTE_SIMILITUD');
-        return `
-        <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <div class="field">
-                <label class="dropzone" data-dropzone tabindex="0" role="button">
-                    <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-[#14532d]"></i></div>
-                    <p class="dropzone-title">Reporte de similitud</p>
-                    <p class="dropzone-hint">PDF · Máx. 150 MB</p>
-                    <input type="file" accept=".pdf,application/pdf" data-file-input data-doc-type="REPORTE_SIMILITUD">
-                </label>
-            </div>
-            ${doc ? renderDocPreview(doc) : ''}
-        </div>`;
-    }
-
     function renderStep11Upload() {
         const doc = findDoc('PROYECTO');
         return `
@@ -519,7 +523,6 @@ const Etapa1Proyecto = (() => {
         const docsList = [
             ['PROYECTO', 'Proyecto de Tesis adjunto'],
             ['CARTA_APROBACION', 'Carta del asesor adjunta'],
-            ['REPORTE_SIMILITUD', 'Reporte de similitud adjunto'],
             ['BOLETA_PAGO', 'Comprobante de pago adjunto'],
         ];
         const faltan = docsList.filter(([type]) => !findDoc(type));
@@ -887,6 +890,13 @@ const Etapa1Proyecto = (() => {
                     else { UI.notify(res.message || 'Enviado a revisión', 'success'); await reload(); }
                 } finally { UI.setLoading(btn12, false); }
             };
+        }
+
+        const openSubsanacion = document.getElementById('e1OpenSubsanacionRequest');
+        if (openSubsanacion) {
+            openSubsanacion.onclick = () => window.StageDocuments.openRequest(
+                `${thesisId}:${stage1 && stage1.id}:SUBSANACION`
+            );
         }
 
         const btn14 = document.getElementById('e1s14ResubmitBtn');

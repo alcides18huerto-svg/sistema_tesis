@@ -334,11 +334,12 @@
                 canUpload: true,
                 requestKey: `${flow && flow.thesis ? flow.thesis.id : ''}:${stage.id}:SUBSANACION`,
                 thesisId: flow && flow.thesis ? flow.thesis.id : null,
-                stageId: stage.id,
-                thesis: (flow && flow.thesis) || null,
-                session: window.UI && typeof window.UI.session === 'function' ? window.UI.session() : null,
-                footerHtml: submitHtml
-            })
+                 stageId: stage.id,
+                 thesis: (flow && flow.thesis) || null,
+                 session: window.UI && typeof window.UI.session === 'function' ? window.UI.session() : null,
+                 hideLauncher: true,
+                 footerHtml: submitHtml
+             })
             : '';
         return `<div class="subsanacion-panel">
             <div class="subsanacion-countdown sla-${info.tone}">

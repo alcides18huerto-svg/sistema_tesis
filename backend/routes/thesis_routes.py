@@ -543,7 +543,7 @@ def assign_jury(thesis_id):
     assigned_roles = []
     for item in juries_list:
         raw_role = (item.get('role') or 'JURADO').strip().upper()
-        if raw_role in ('ACCESITARIO_1', 'ACCESITARIO_2'):
+        if raw_role in ('ACCESITARIO_1', 'ACCESITARIO_2', 'AUXILIAR', 'AUDITOR'):
             raw_role = 'ACCESITARIO'
             item['role'] = 'ACCESITARIO'
         assigned_roles.append(raw_role)

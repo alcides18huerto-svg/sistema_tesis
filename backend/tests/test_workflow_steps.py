@@ -127,6 +127,29 @@ def _prepare_three_votes(app, t_id, statuses):
         db.session.commit()
 
 
+def test_voting_juries_uses_active_accesitario_replacement(app):
+    t_id = _new_thesis(app)
+    with app.app_context():
+        president = Jury.query.filter_by(
+            thesis_id=t_id, role='PRESIDENTE').one()
+        replacement = Jury.query.filter_by(
+            thesis_id=t_id, role='AUDITOR').one()
+        president.status = 'INCUMPLIDO'
+        replacement.role = 'ACCESITARIO'
+        replacement.status = 'ASIGNADO'
+        replacement.replaces_jury_id = president.id
+        replacement.substituted_role = 'PRESIDENTE'
+        replacement.activated_at = datetime.utcnow()
+        db.session.commit()
+
+        voters = EvaluationService.voting_juries(t_id)
+        by_role = {jury.effective_role: jury for jury in voters}
+
+        assert len(voters) == 3
+        assert by_role['PRESIDENTE'].id == replacement.id
+        assert president.id not in {jury.id for jury in voters}
+
+
 def test_three_approvals_automatically_open_next_stage(app):
     t_id = _new_thesis(app)
     _prepare_three_votes(app, t_id, ['APROBADO', 'APROBADO', 'APROBADO'])
@@ -320,7 +343,7 @@ def test_stage_submission_notifies_secretaria(app):
         thesis = db.session.get(Thesis, t_id)
         stage = StageFlowService.ensure_stages(thesis)[0]
         for doc_type in (
-            'FUT', 'PROYECTO', 'CARTA_APROBACION', 'REPORTE_SIMILITUD', 'BOLETA_PAGO',
+            'FUT', 'PROYECTO', 'CARTA_APROBACION', 'BOLETA_PAGO',
         ):
             db.session.add(Document(
                 thesis_id=t_id,

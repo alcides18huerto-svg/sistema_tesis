@@ -35,7 +35,6 @@ const Etapa2Borrador = (() => {
     const REQUIRED_DOCS = [
         { key: 'BORRADOR',            label: 'Borrador completo',              step: 7 },
         { key: 'CONFORMIDAD_ASESOR',  label: 'Conformidad del asesor',         step: 6 },
-        { key: 'REPORTE_SIMILITUD',   label: 'Reporte de similitud',           step: 8 },
         { key: 'BOLETA_PAGO',         label: 'Comprobante de pago',            step: 9 },
         { key: 'BORRADOR_CORREGIDO',  label: 'Borrador corregido (subsanación)', step: 13 },
         { key: 'MATRIZ_LEVANTAMIENTO', label: 'Matriz de levantamiento',       step: 13 },
@@ -288,6 +287,9 @@ const Etapa2Borrador = (() => {
         const faltan = window.StageDocuments
             ? window.StageDocuments.missingForStage('BORRADOR', docs, { observado }) : [];
         const puedeEnviar = (status === 'en_proceso' || observado) && faltan.length === 0;
+        const requestKey = observado
+            ? `${thesisId}:${stage2 && stage2.id}:SUBSANACION`
+            : `${thesisId}:BORRADOR`;
 
         const actionHtml = puedeEnviar
             ? `<button type="button" class="btn btn-primary w-full" id="e2s9SendBtn">
@@ -300,7 +302,21 @@ const Etapa2Borrador = (() => {
             ? window.StageDocuments.uploadFieldsHtml('BORRADOR', docs, {
                 observado,
                 stageStatus: status,
-                requestKey: `${thesisId}:BORRADOR`,
+                requestKey,
+                thesisId,
+                stageId: stage2 && stage2.id,
+                thesis,
+                session: UI.session(),
+                footerHtml: actionHtml
+            })
+            : '';
+        const subsanacionRequest = observado && window.StageDocuments
+            ? window.StageDocuments.uploadFieldsHtml('BORRADOR', docs, {
+                observado: true,
+                stageStatus: status,
+                canUpload: true,
+                hideLauncher: true,
+                requestKey,
                 thesisId,
                 stageId: stage2 && stage2.id,
                 thesis,
@@ -311,8 +327,14 @@ const Etapa2Borrador = (() => {
 
         container.innerHTML = `${plazoHtml}
             <section class="card card-pad space-y-4">
-                ${docsHtml || (status === 'observado'
-                    ? '<p class="text-sm text-slate-600">Cargue las correcciones desde la solicitud de subsanación en el panel de observaciones.</p>'
+                ${docsHtml || (observado
+                    ? `<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <p class="text-sm text-slate-600">Cargue las correcciones desde la solicitud de subsanación.</p>
+                        <button type="button" class="btn btn-primary shrink-0" id="e2OpenSubsanacionRequest">
+                            <i data-lucide="folder-open" class="w-4 h-4"></i>
+                            <span>Abrir subsanación</span>
+                        </button>
+                       </div>${subsanacionRequest}`
                     : '<p class="text-xs text-slate-400">No hay documentos configurados para esta etapa.</p>')}
             </section>`;
         UI.refreshIcons();
@@ -448,7 +470,6 @@ const Etapa2Borrador = (() => {
             ['FUT', 'FUT completado y firmado adjunto'],
             ['BORRADOR', 'Borrador completo adjunto'],
             ['CONFORMIDAD_ASESOR', 'Conformidad del asesor adjunta'],
-            ['REPORTE_SIMILITUD', 'Reporte de similitud adjunto'],
             ['BOLETA_PAGO', 'Comprobante de pago adjunto'],
         ];
         const faltan = docsList.filter(([type]) => !findDoc(type));
@@ -800,6 +821,13 @@ const Etapa2Borrador = (() => {
                     else { UI.notify(res.message || 'Enviado a Secretaría', 'success'); await reload(); }
                 } finally { UI.setLoading(btn9, false); }
             };
+        }
+
+        const openSubsanacion = document.getElementById('e2OpenSubsanacionRequest');
+        if (openSubsanacion) {
+            openSubsanacion.onclick = () => window.StageDocuments.openRequest(
+                `${thesisId}:${stage2 && stage2.id}:SUBSANACION`
+            );
         }
 
         const btn14 = document.getElementById('e2s14ResubmitBtn');
