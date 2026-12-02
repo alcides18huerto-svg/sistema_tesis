@@ -24,6 +24,10 @@
         if (scope === 'validacion') {
             return stages.find(stage => normalized(stage.status) === 'EN_REVISION') || null;
         }
+        const received = stages.find(stage =>
+            normalized(stage.status) === 'PENDIENTE_SECRETARIA' && stage.is_subsanacion
+        );
+        if (received) return received;
         return stages.find(stage => ['OBSERVADO', 'OBSERVADO_SECRETARIA', 'RECHAZADO']
             .includes(normalized(stage.status)))
             || stages.find(stage => normalized(stage.status) !== 'COMPLETADO')
@@ -35,6 +39,9 @@
         const stage = problemStage(row);
         const stageStatus = normalized(stage && stage.status);
         if (scope === 'validacion') return 'EN_REVISION';
+        if (stageStatus === 'PENDIENTE_SECRETARIA' && stage && stage.is_subsanacion) {
+            return 'PENDIENTE_SECRETARIA';
+        }
         return thesisStatus === 'RECHAZADO' || stageStatus === 'RECHAZADO'
             ? 'RECHAZADO'
             : 'OBSERVADO';
@@ -47,6 +54,9 @@
             return stages.some(stage => normalized(stage.status) === 'EN_REVISION');
         }
         return ['OBSERVADO', 'RECHAZADO'].includes(thesisStatus)
+            || stages.some(stage =>
+                normalized(stage.status) === 'PENDIENTE_SECRETARIA' && stage.is_subsanacion
+            )
             || stages.some(stage => ['OBSERVADO', 'OBSERVADO_SECRETARIA', 'RECHAZADO']
                 .includes(normalized(stage.status)));
     }
@@ -63,6 +73,12 @@
             return `<button type="button" class="btn btn-primary btn-sm" data-validate="${stage.id}" data-thesis="${thesisId}"
                 title="Habilita la subsanación y notifica al tesista">
                 <i data-lucide="send" width="14" height="14"></i><span>Derivar a subsanación</span>
+            </button>`;
+        }
+        if (status === 'PENDIENTE_SECRETARIA' && stage.is_subsanacion) {
+            return `<button type="button" class="btn btn-primary btn-sm" data-validate="${stage.id}" data-thesis="${thesisId}"
+                title="Autoriza la subsanación y la envía nuevamente al jurado">
+                <i data-lucide="user-check" width="14" height="14"></i><span>Habilitar revisión</span>
             </button>`;
         }
         if (status === 'EN_REVISION') {
@@ -107,6 +123,12 @@
         const thesis = row.thesis || {};
         const stage = problemStage(row);
         const status = caseStatus(row);
+        const statusLabel = status === 'PENDIENTE_SECRETARIA'
+            ? 'SUBSANACIÓN RECIBIDA'
+            : status;
+        const statusClass = status === 'PENDIENTE_SECRETARIA'
+            ? 'badge-warning'
+            : scope === 'validacion' ? 'badge-warning' : 'badge-danger';
         const observations = (Array.isArray(row.stages) ? row.stages : [])
             .reduce((sum, item) => sum + Number(item.observations || 0), 0);
         const code = thesis.expediente_code || thesis.cut_code || `EXP-${thesis.id}`;
@@ -114,7 +136,7 @@
             <td class="mono font-semibold" style="color:var(--c-primary-dark)">${esc(code)}</td>
             <td><span class="font-semibold">${esc(authorOf(thesis))}</span></td>
             <td>${esc(stage ? (stage.name || stage.code || '—') : '—')}</td>
-            <td><span class="badge ${scope === 'validacion' ? 'badge-warning' : 'badge-danger'}">${esc(status)}</span></td>
+            <td><span class="badge ${statusClass}">${esc(statusLabel)}</span></td>
             <td><span class="badge ${observations ? 'badge-warning' : 'badge-neutral'}">${observations}</span></td>
             <td>${deadlineBadge(stage)}</td>
             <td class="col-actions">${stageAction(row, stage)}</td>
@@ -162,9 +184,10 @@
                          </select>
                          <select id="subStatus" class="select" style="width:auto">
                              <option value="">Todos</option>
-                             <option value="OBSERVADO">Observados</option>
-                             <option value="RECHAZADO">Rechazados</option>
-                             <option value="EN_REVISION">En revisión</option>
+                              <option value="OBSERVADO">Observados</option>
+                              <option value="RECHAZADO">Rechazados</option>
+                              <option value="PENDIENTE_SECRETARIA">Subsanación recibida</option>
+                              <option value="EN_REVISION">En revisión</option>
                          </select>
                     </div>
                 </div>

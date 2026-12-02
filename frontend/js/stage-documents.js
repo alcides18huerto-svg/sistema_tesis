@@ -34,7 +34,6 @@
             { type: 'FUT', label: 'FUT completado y firmado', ...OFIMATICA, hint: 'Descargue el Word editable, complételo y adjúntelo' },
             { type: 'PROYECTO', label: 'Proyecto de Tesis (PDF o Word)', ...OFIMATICA, hint: 'Planteamiento, marco teórico, hipótesis, metodología, cronograma y presupuesto' },
             { type: 'CARTA_APROBACION', label: 'Carta de aceptación del asesor', ...OFIMATICA },
-            { type: 'REPORTE_SIMILITUD', label: 'Reporte de similitud', ...PDF },
             { type: 'BOLETA_PAGO', label: 'Comprobante de pago', ...OFIMATICA },
             { type: 'PROYECTO_CORREGIDO', label: 'Proyecto corregido (subsanación)', when: 'observado', ...OFIMATICA },
             { type: 'MATRIZ_LEVANTAMIENTO', label: 'Matriz / carta de levantamiento de observaciones', when: 'observado', ...OFIMATICA },
@@ -43,7 +42,6 @@
             { type: 'FUT', label: 'FUT completado y firmado', ...OFIMATICA, hint: 'Complete y adjunte el FUT correspondiente al borrador de tesis' },
             { type: 'BORRADOR', label: 'Borrador completo de la tesis', ...OFIMATICA, hint: 'Resultados, discusión, conclusiones y recomendaciones' },
             { type: 'CONFORMIDAD_ASESOR', label: 'Conformidad del asesor', ...OFIMATICA },
-            { type: 'REPORTE_SIMILITUD', label: 'Reporte de similitud', ...PDF },
             { type: 'BOLETA_PAGO', label: 'Comprobante de pago', ...OFIMATICA },
             { type: 'BORRADOR_CORREGIDO', label: 'Borrador corregido (subsanación)', when: 'observado', ...OFIMATICA },
             { type: 'MATRIZ_LEVANTAMIENTO', label: 'Matriz / carta de levantamiento de observaciones', when: 'observado', ...OFIMATICA },
@@ -404,9 +402,10 @@
             : 'Adjunte los documentos solicitados para esta etapa';
         const footerHtml = opts.footerHtml || '';
         const canWithdraw = false;
+        const hideLauncher = !!opts.hideLauncher;
 
         return `<div class="doc-upload-block" data-stage-request-root data-request-key="${esc(requestKey)}">
-            <div class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            ${hideLauncher ? '' : `<div class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex min-w-0 items-center gap-3">
                     <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-[#14532d]">
                         <i data-lucide="folder-open" class="w-5 h-5"></i>
@@ -420,7 +419,7 @@
                     <i data-lucide="folder-open" class="w-4 h-4"></i>
                     <span>Enviar solicitud</span>
                 </button>
-            </div>
+            </div>`}
             <dialog data-stage-request-modal data-request-key="${esc(requestKey)}"
                     aria-labelledby="stage-request-title-${esc(requestKey)}" class="stage-request-dialog">
                 <div class="p-5 sm:p-6">

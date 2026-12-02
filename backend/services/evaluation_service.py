@@ -37,15 +37,17 @@ def _next_stage(current_stage):
 class EvaluationService:
     @staticmethod
     def voting_juries(thesis_id: int):
-        """Tres titulares activos; un accesitario activado ocupa el cargo sustituido."""
-        rows = Jury.query.filter_by(thesis_id=thesis_id).order_by(Jury.id.desc()).all()
+        """Terna efectiva: titulares activos o accesitarios que los sustituyen."""
+        rows = (Jury.query.filter_by(thesis_id=thesis_id)
+                .order_by(Jury.id.desc()).all())
         by_role = {}
         for jury in rows:
             if not is_active_jury(jury):
                 continue
-            effective_role = (jury.substituted_role or jury.role or '').upper()
-            if effective_role in PRINCIPAL_JURY_ROLES:
-                by_role.setdefault(effective_role, jury)
+            effective_role = jury.effective_role
+            if effective_role not in PRINCIPAL_JURY_ROLES:
+                continue
+            by_role.setdefault(effective_role, jury)
         return [by_role[role] for role in PRINCIPAL_JURY_ROLES if role in by_role]
 
     @staticmethod

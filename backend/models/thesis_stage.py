@@ -15,7 +15,6 @@ STAGE_REQUIRED_DOCS = {
         ("FUT", "FUT completado y firmado", False),
         ("PROYECTO", "Proyecto de Tesis (PDF o Word)", False),
         ("CARTA_APROBACION", "Carta de aceptación del asesor", False),
-        ("REPORTE_SIMILITUD", "Reporte de similitud", False),
         ("BOLETA_PAGO", "Comprobante de pago", False),
         # Condicionales: obligatorios solo cuando la etapa fue observada.
         ("PROYECTO_CORREGIDO", "Proyecto corregido (subsanación)", True),
@@ -26,7 +25,6 @@ STAGE_REQUIRED_DOCS = {
         ("FUT", "FUT completado y firmado", False),
         ("BORRADOR", "Borrador completo de la tesis", False),
         ("CONFORMIDAD_ASESOR", "Conformidad del asesor", False),
-        ("REPORTE_SIMILITUD", "Reporte de similitud", False),
         ("BOLETA_PAGO", "Comprobante de pago", False),
         ("BORRADOR_CORREGIDO", "Borrador corregido (subsanación)", True),
         ("MATRIZ_LEVANTAMIENTO", "Matriz / carta de levantamiento de observaciones", True),

@@ -354,25 +354,33 @@ class StageFlowService:
         stage.subsanacion_due_date = None
 
         # Proyecto es la única etapa donde Secretaría conforma la terna.
-        # Borrador requiere autorización previa; Sustentación utiliza el mismo
-        # jurado y pasa directamente a revisión al ser enviada por el tesista.
+        # Borrador requiere autorización previa. Además, toda subsanación debe
+        # volver a Secretaría para que esta habilite una nueva revisión del
+        # jurado. Sustentación conserva el envío directo únicamente en su
+        # primera presentación.
         if stage.code in ("BORRADOR", "SUSTENTACION") and not thesis.juries:
             raise StageFlowError(
                 "El expediente no tiene el jurado asignado en la Etapa 1.",
                 409,
             )
-        if stage.code == "BORRADOR":
+        if stage.code == "BORRADOR" or is_subsanacion:
             stage.status = "pendiente_secretaria"
             thesis.current_stage = stage.code
             thesis.stage_status = "PENDIENTE_SECRETARIA"
             StageFlowService._event(
                 thesis.id, stage.id, user.id, role,
-                "envio_secretaria",
-                f"Tesista envió '{stage.name}' para autorización de Secretaría",
+                "envio_subsanacion_secretaria" if is_subsanacion else "envio_secretaria",
+                (
+                    f"Tesista envió la subsanación de '{stage.name}' para "
+                    "habilitación de Secretaría"
+                    if is_subsanacion else
+                    f"Tesista envió '{stage.name}' para autorización de Secretaría"
+                ),
             )
             StageFlowService._notify(
                 StageFlowService._secretaria_user_ids(),
-                f"Envío pendiente de autorización: {stage.name} "
+                f"{'Subsanación' if is_subsanacion else 'Envío'} pendiente de "
+                f"habilitación: {stage.name} "
                 f"({thesis.title[:60]})",
             )
             AuditService.log(

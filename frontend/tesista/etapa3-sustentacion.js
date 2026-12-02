@@ -364,7 +364,7 @@ const Etapa3Sustentacion = (() => {
     function renderStep3Info() {
         return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p class="text-sm font-semibold text-slate-800">Constancia y reporte de similitud</p>
+            <p class="text-sm font-semibold text-slate-800">Documentación final para la sustentación</p>
         </div>`;
     }
 

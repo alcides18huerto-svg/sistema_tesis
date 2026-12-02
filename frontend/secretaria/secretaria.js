@@ -768,7 +768,7 @@ function buildJuradosAsignadosMarkup(juries, thesisId) {
                         data-reserve-for="${j.jury_id || j.id}">
                     ${reserves.map(r => `<option value="${r.jury_id || r.id}">Accesitario ${Number(r.reserve_slot) || '?'} · ${UI.escapeHTML(r.teacher_name || 'Sin nombre')}</option>`).join('')}
                 </select>
-                <button type="button" class="btn btn-outline btn-sm"
+                <button type="button" class="btn btn-primary btn-sm"
                         data-activate-accesitario="${j.jury_id || j.id}" data-thesis="${thesisId || ''}">
                     <i data-lucide="user-check" width="13" height="13"></i><span>Dar permiso al accesitario</span>
                 </button>
@@ -1349,6 +1349,15 @@ document.addEventListener('click', async (event) => {
             UI.notify('Seleccione el accesitario que debe activarse.', 'error');
             return;
         }
+        const reserveName = document.querySelector(
+            `select[data-reserve-for="${juryId}"] option:checked`
+        )?.textContent?.trim() || 'el accesitario seleccionado';
+        const confirmed = window.confirm(
+            `¿Confirma que desea habilitar a ${reserveName}?\n\n` +
+            'El accesitario podrá ver el expediente y evaluar en reemplazo del titular. ' +
+            'Mientras permanezca en reserva no tendrá acceso.'
+        );
+        if (!confirmed) return;
         const reason = window.prompt(
             'Indique el motivo formal para dar permiso de revisión al accesitario:'
         );
