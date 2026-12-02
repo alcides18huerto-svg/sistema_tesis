@@ -207,19 +207,17 @@ def get_my_evaluation(thesis_id):
 
     stage = _valid_stage(request.args.get('stage'))
     jury_ids = [j.id for j in juries]
-    q = Evaluation.query.filter(Evaluation.jury_id.in_(jury_ids))
-    if stage:
-        q = q.filter_by(eval_stage=stage)
-    evaluation = q.first()
-
-    if not evaluation:
-        # Si no hay evaluación para la etapa pedida, devolver la de la etapa actual de la tesis
+    if request.args.get('stage') and not stage:
+        return jsonify({"error": "Etapa de evaluación no válida."}), 400
+    if not stage:
         thesis = Thesis.query.get(thesis_id)
-        current = thesis.current_stage if thesis else 'PROYECTO'
-        evaluation = Evaluation.query.filter(
-            Evaluation.jury_id.in_(jury_ids),
-            Evaluation.eval_stage == current
-        ).first()
+        stage = (thesis.current_stage if thesis else None) or 'PROYECTO'
+    # Nunca devolver un dictamen de otra etapa, aunque la solicitada aún
+    # no tenga evaluaciones creadas por Secretaría.
+    evaluation = Evaluation.query.filter(
+        Evaluation.jury_id.in_(jury_ids),
+        Evaluation.eval_stage == stage
+    ).first()
 
     if not evaluation:
         return jsonify({"error": "No existe una evaluación asignada para este expediente."}), 404

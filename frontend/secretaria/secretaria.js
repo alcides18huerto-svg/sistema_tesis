@@ -839,13 +839,43 @@ function renderVerExpedienteDocumentos(thesis) {
         'CARPETA_ADJUNTOS': 'Carpeta de adjuntos',
         'INFORME_SIMILITUD': 'Informe de similitud',
         'CARTA_APROBACION': 'Carta de aprobación',
-        'INFORME_JURADO': 'Informe firmado del jurado'
+        'INFORME_JURADO': 'Informe firmado del jurado',
+        'FUT': 'FUT completado y firmado',
+        'PROYECTO': 'Proyecto de tesis',
+        'PROYECTO_CORREGIDO': 'Proyecto corregido',
+        'BORRADOR': 'Borrador de tesis',
+        'BORRADOR_CORREGIDO': 'Borrador corregido',
+        'CONFORMIDAD_ASESOR': 'Conformidad del asesor',
+        'BOLETA_PAGO': 'Comprobante de pago',
+        'MATRIZ_LEVANTAMIENTO': 'Levantamiento de observaciones',
+        'SOLICITUD_SUSTENTACION': 'Solicitud de sustentación',
+        'RECIBO_SUSTENTACION': 'Recibo de sustentación',
+        'TESIS_FINAL': 'Tesis final',
+        'DIAPOSITIVAS': 'Diapositivas'
     };
 
-    documentosBox.innerHTML = `
+    const stages = [
+        { code: 'PROYECTO', label: 'Etapa 1 · Proyecto de Tesis' },
+        { code: 'BORRADOR', label: 'Etapa 2 · Borrador de Tesis' },
+        { code: 'SUSTENTACION', label: 'Etapa 3 · Sustentación' }
+    ];
+    if (docs.some(d => !stages.some(s => s.code === d.stage_code))) {
+        stages.push({ code: null, label: 'Sin etapa registrada (archivos anteriores)' });
+    }
+    documentosBox.innerHTML = stages.map(stage => {
+        const stageDocs = docs.filter(d => stage.code
+            ? d.stage_code === stage.code
+            : !stages.some(s => s.code && s.code === d.stage_code));
+        stageDocs.sort((a, b) => String(b.uploaded_at || '').localeCompare(String(a.uploaded_at || '')));
+        return `
+        <section class="card card-pad" style="margin-bottom:1rem" data-document-stage="${stage.code || 'SIN_ETAPA'}">
+            <h3 class="text-sm font-bold" style="margin-bottom:.75rem">
+                ${UI.escapeHTML(stage.label)} <span class="badge badge-neutral">${stageDocs.length} archivo${stageDocs.length === 1 ? '' : 's'}</span>
+            </h3>
+            ${!stageDocs.length ? '<p class="text-muted text-xs">El tesista aún no ha subido archivos para esta etapa.</p>' : ''}
         <div class="stack-xs" style="width:100%">
-            ${docs.map(d => `
-            <div class="list-item">
+            ${stageDocs.map(d => `
+            <div class="list-item" style="display:flex;flex-wrap:wrap;align-items:center;gap:.75rem">
                 <div class="row gap-2 min-w-0">
                     <i data-lucide="${d.is_folder ? 'folder' : 'file-text'}" width="16" height="16"
                        style="color:var(--c-slate-400);shrink:0"></i>
@@ -874,7 +904,9 @@ function renderVerExpedienteDocumentos(thesis) {
                     </button>
                 </div>
             </div>`).join('')}
-        </div>`;
+        </div>
+        </section>`;
+    }).join('');
 
     // Ver abre el PDF en una pestaña nueva; descargar fuerza la descarga.
     documentosBox.querySelectorAll('[data-doc-view]').forEach((btn) => {

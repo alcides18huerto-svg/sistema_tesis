@@ -183,7 +183,7 @@ def _thesis_traffic_light(thesis):
             (e for e in jury.evaluations if getattr(e, 'eval_stage', 'PROYECTO') == current_stage),
             None
         )
-        evaluation = stage_eval or (jury.evaluations[0] if jury.evaluations else None)
+        evaluation = stage_eval
         if not evaluation:
             continue
         # start_date se registra al asignar la terna: ahí inicia el cómputo.
@@ -388,8 +388,6 @@ def get_thesis(thesis_id):
             teacher_name = f"{teacher.user.first_name} {teacher.user.last_name}"
         from backend.models.evaluation import Evaluation as EvalModel
         stage_eval = EvalModel.query.filter_by(jury_id=j.id, eval_stage=active_stage).first()
-        if not stage_eval and not stage_filter and j.evaluations:
-            stage_eval = j.evaluations[0]
         eval_status = (
             stage_eval.status if stage_eval
             else ("EN_RESERVA" if (j.status or '').upper() == 'EN_RESERVA' else "PENDIENTE")
@@ -445,6 +443,9 @@ def get_thesis(thesis_id):
             "file_name": d.name,
             "file_path": (d.file_path or '').replace('\\', '/').split('/')[-1],
             "type": d.type,
+            "thesis_stage_id": d.thesis_stage_id,
+            "stage_code": d.thesis_stage.code if d.thesis_stage else None,
+            "stage_name": d.thesis_stage.name if d.thesis_stage else None,
             "extension": get_extension(d.file_path),
             "mime_type": DocumentService.get_mimetype(d.file_path),
             "is_office": DocumentService.is_office_file(d.file_path),

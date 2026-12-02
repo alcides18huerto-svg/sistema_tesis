@@ -63,7 +63,7 @@ include '../includes/sidebar.php';
                 <div class="card-header">
                     <div class="section-title">
                         <i data-lucide="paperclip" width="17" height="17" style="color:var(--c-slate-500)"></i>
-                        Documentos del expediente
+                        Archivos del tesista por etapa
                         <span class="badge badge-neutral" id="documentosCount">0</span>
                     </div>
                 </div>

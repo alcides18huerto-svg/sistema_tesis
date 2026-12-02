@@ -12,6 +12,7 @@ from backend.extensions import db  # noqa: E402
 from backend.models.document import Document  # noqa: E402
 from backend.models.evaluation import Evaluation  # noqa: E402
 from backend.models.jury import Jury  # noqa: E402
+from backend.models.thesis_stage import ThesisStage  # noqa: E402
 from backend.services.evaluation_service import EvaluationService  # noqa: E402
 from backend.services.workflow_service import WorkflowService  # noqa: E402
 from backend.tests.test_security import TestBase, _auth  # noqa: E402
@@ -95,6 +96,68 @@ class TestAccesitarioActivation(TestBase):
         self.assertEqual(response.status_code, 200)
         row = next(t for t in response.get_json() if t['id'] == self.thesis.id)
         self.assertIsNone(row['my_evaluation_status'])
+
+    def test_jury_views_only_return_evaluation_for_requested_stage(self):
+        self._assign()
+        jury = Jury.query.filter_by(thesis_id=self.thesis.id, role='PRESIDENTE').one()
+        project = Evaluation.query.filter_by(jury_id=jury.id, eval_stage='PROYECTO').one()
+        project.status = 'APROBADO'
+        project.completed_date = datetime.utcnow()
+        db.session.commit()
+        headers = _auth(self.token_for(self.teachers[0].user, 'JURADO'))
+        url = f'/api/evaluations/my/thesis/{self.thesis.id}'
+
+        # Aún en Proyecto, abrir Borrador no debe devolver Proyecto aprobado.
+        self.assertEqual(self.client.get(url + '?stage=BORRADOR', headers=headers).status_code, 404)
+        self.assertEqual(self.client.get(url + '?stage=INVALIDA', headers=headers).status_code, 400)
+        self.thesis.current_stage = 'BORRADOR'
+        self.thesis.stage_status = 'EN_PROCESO'
+        db.session.commit()
+        self.assertEqual(self.client.get(url, headers=headers).status_code, 404)
+        detail = self.client.get(f'/api/theses/{self.thesis.id}', headers=headers).get_json()
+        president = next(j for j in detail['juries'] if j['jury_id'] == jury.id)
+        self.assertEqual(president['evaluation_status'], 'PENDIENTE')
+        self.assertIsNone(detail['traffic_light'])
+
+        draft = Evaluation(
+            jury_id=jury.id, eval_stage='BORRADOR', status='PENDIENTE',
+            due_date=datetime.utcnow() + timedelta(days=15),
+        )
+        db.session.add(draft)
+        db.session.commit()
+        current = self.client.get(url, headers=headers).get_json()
+        self.assertEqual(current['eval_stage'], 'BORRADOR')
+        self.assertEqual(current['status'], 'PENDIENTE')
+        previous = self.client.get(url + '?stage=PROYECTO', headers=headers).get_json()
+        self.assertEqual(previous['status'], 'APROBADO')
+
+    def test_secretaria_document_detail_identifies_stage_without_guessing(self):
+        self._assign()
+        stages = []
+        for order, code in enumerate(('PROYECTO', 'BORRADOR', 'SUSTENTACION'), 1):
+            stage = ThesisStage.query.filter_by(thesis_id=self.thesis.id, code=code).first()
+            if not stage:
+                stage = ThesisStage(thesis_id=self.thesis.id, code=code, name=code, order_index=order)
+                db.session.add(stage)
+            stages.append(stage)
+        db.session.flush()
+        for stage in stages:
+            db.session.add(Document(
+                thesis_id=self.thesis.id, thesis_stage_id=stage.id,
+                name=f'{stage.code}.pdf', type='BOLETA_PAGO', file_path='test.pdf',
+            ))
+        db.session.add(Document(
+            thesis_id=self.thesis.id, name='antiguo.pdf', type='PDF_TESIS', file_path='old.pdf',
+        ))
+        db.session.commit()
+        response = self.client.get(f'/api/theses/{self.thesis.id}', headers=_auth(self.staff_token))
+        self.assertEqual(response.status_code, 200)
+        documents = {d['file_name']: d for d in response.get_json()['documents']}
+        for stage in stages:
+            doc = documents[f'{stage.code}.pdf']
+            self.assertEqual(doc['stage_code'], stage.code)
+            self.assertEqual(doc['thesis_stage_id'], stage.id)
+        self.assertIsNone(documents['antiguo.pdf']['stage_code'])
 
     def test_inactive_reserve_cannot_edit_an_erroneously_created_evaluation(self):
         self._assign()
