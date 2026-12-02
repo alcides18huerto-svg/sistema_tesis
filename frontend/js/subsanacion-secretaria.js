@@ -5,6 +5,7 @@
     const ROOT_ID = 'subsanacionSecretaria';
     let all = [];
     let timer = null;
+    let scope = 'subsanacion';
 
     function esc(value) {
         return window.UI && typeof UI.escapeHTML === 'function'
@@ -20,8 +21,11 @@
 
     function problemStage(row) {
         const stages = Array.isArray(row.stages) ? row.stages : [];
-        return stages.find(stage => ['OBSERVADO', 'RECHAZADO'].includes(normalized(stage.status)))
-            || row.current_stage
+        if (scope === 'validacion') {
+            return stages.find(stage => normalized(stage.status) === 'EN_REVISION') || null;
+        }
+        return stages.find(stage => ['OBSERVADO', 'OBSERVADO_SECRETARIA', 'RECHAZADO']
+            .includes(normalized(stage.status)))
             || stages.find(stage => normalized(stage.status) !== 'COMPLETADO')
             || null;
     }
@@ -30,6 +34,7 @@
         const thesisStatus = normalized(row.thesis && row.thesis.status);
         const stage = problemStage(row);
         const stageStatus = normalized(stage && stage.status);
+        if (scope === 'validacion') return 'EN_REVISION';
         return thesisStatus === 'RECHAZADO' || stageStatus === 'RECHAZADO'
             ? 'RECHAZADO'
             : 'OBSERVADO';
@@ -38,8 +43,51 @@
     function isSubsanacion(row) {
         const thesisStatus = normalized(row.thesis && row.thesis.status);
         const stages = Array.isArray(row.stages) ? row.stages : [];
+        if (scope === 'validacion') {
+            return stages.some(stage => normalized(stage.status) === 'EN_REVISION');
+        }
         return ['OBSERVADO', 'RECHAZADO'].includes(thesisStatus)
-            || stages.some(stage => ['OBSERVADO', 'RECHAZADO'].includes(normalized(stage.status)));
+            || stages.some(stage => ['OBSERVADO', 'OBSERVADO_SECRETARIA', 'RECHAZADO']
+                .includes(normalized(stage.status)));
+    }
+
+    function stageAction(row, stage) {
+        const thesisId = row.thesis && row.thesis.id;
+        const status = normalized(stage && stage.status);
+        if (!stage || !stage.id || !thesisId) {
+            return `<a class="btn btn-outline btn-sm" href="ver-expediente.php?id=${encodeURIComponent(thesisId || '')}">
+                <i data-lucide="eye" width="14" height="14"></i><span>Ver seguimiento</span>
+            </a>`;
+        }
+        if (status === 'OBSERVADO_SECRETARIA') {
+            return `<button type="button" class="btn btn-primary btn-sm" data-validate="${stage.id}" data-thesis="${thesisId}"
+                title="Habilita la subsanación y notifica al tesista">
+                <i data-lucide="send" width="14" height="14"></i><span>Derivar a subsanación</span>
+            </button>`;
+        }
+        if (status === 'EN_REVISION') {
+            return `<button type="button" class="btn btn-outline btn-sm" data-validate="${stage.id}" data-thesis="${thesisId}"
+                title="Registra el visto bueno y abre la siguiente etapa">
+                <i data-lucide="check-circle" width="14" height="14"></i><span>Dar visto bueno</span>
+            </button>`;
+        }
+        return `<a class="btn btn-outline btn-sm" href="ver-expediente.php?id=${encodeURIComponent(thesisId)}">
+            <i data-lucide="eye" width="14" height="14"></i><span>Ver seguimiento</span>
+        </a>`;
+    }
+
+    async function validateStage(button) {
+        const stageId = button.dataset.validate;
+        const thesisId = button.dataset.thesis;
+        UI.setLoading(button, true, 'Procesando…');
+        try {
+            const res = await api.post(`/stages/thesis/${thesisId}/stages/${stageId}/secretaria-validate`, {});
+            UI.notify(res?.message || 'Etapa actualizada', 'success');
+            await load();
+        } catch (err) {
+            UI.setLoading(button, false);
+            UI.notify(err.message || 'No se pudo validar la etapa', 'error');
+        }
     }
 
     function authorOf(thesis) {
@@ -71,14 +119,10 @@
                 </span>
             </td>
             <td>${esc(stage ? (stage.name || stage.code || '—') : '—')}</td>
-            <td><span class="badge badge-danger">${esc(status)}</span></td>
+            <td><span class="badge ${scope === 'validacion' ? 'badge-warning' : 'badge-danger'}">${esc(status)}</span></td>
             <td><span class="badge ${observations ? 'badge-warning' : 'badge-neutral'}">${observations}</span></td>
             <td>${deadlineBadge(stage)}</td>
-            <td class="col-actions">
-                <a class="btn btn-outline btn-sm" href="ver-expediente.php?id=${encodeURIComponent(thesis.id)}">
-                    <i data-lucide="eye" width="14" height="14"></i><span>Ver seguimiento</span>
-                </a>
-            </td>
+            <td class="col-actions">${stageAction(row, stage)}</td>
         </tr>`;
     }
 
@@ -117,11 +161,16 @@
                     <div class="row gap-2 row-wrap">
                         <input type="search" id="subSearch" class="input" style="min-width:14rem"
                                placeholder="Buscar expediente, tesista o título…">
-                        <select id="subStatus" class="select" style="width:auto">
-                            <option value="">Observados y rechazados</option>
-                            <option value="OBSERVADO">Observados</option>
-                            <option value="RECHAZADO">Rechazados</option>
-                        </select>
+                         <select id="subScope" class="select" style="width:auto">
+                             <option value="subsanacion" ${scope === 'subsanacion' ? 'selected' : ''}>Subsanaciones</option>
+                             <option value="validacion" ${scope === 'validacion' ? 'selected' : ''}>Vistos buenos pendientes</option>
+                         </select>
+                         <select id="subStatus" class="select" style="width:auto">
+                             <option value="">Todos</option>
+                             <option value="OBSERVADO">Observados</option>
+                             <option value="RECHAZADO">Rechazados</option>
+                             <option value="EN_REVISION">En revisión</option>
+                         </select>
                     </div>
                 </div>
                 <div class="table-wrap">
@@ -143,6 +192,16 @@
             timer = setTimeout(applyFilters, 120);
         });
         document.getElementById('subStatus')?.addEventListener('change', applyFilters);
+        document.getElementById('subScope')?.addEventListener('change', (event) => {
+            scope = event.target.value || 'subsanacion';
+            const status = document.getElementById('subStatus');
+            if (status) status.value = '';
+            applyFilters();
+        });
+        document.getElementById('subBody')?.addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-validate]');
+            if (button) validateStage(button);
+        });
     }
 
     async function load() {
@@ -151,7 +210,7 @@
         renderShell();
         const rows = await api.get('/stages/secretaria/expedientes');
         if (!Array.isArray(rows)) {
-            root.innerHTML = '<div class="card card-pad text-center text-slate-500">No se pudo cargar la bandeja de subsanación.</div>';
+            root.innerHTML = '<div class="card card-pad text-center text-slate-500">No se pudo cargar la bandeja de Secretaría.</div>';
             return;
         }
         all = rows.filter(isSubsanacion);

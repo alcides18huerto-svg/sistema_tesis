@@ -215,7 +215,7 @@ def secretaria_expedientes():
         for s in flow["stages"]:
             checklist = s.get("checklist") or {}
             stages_summary.append({
-                "code": s.get("code"), "name": s.get("name"), "order": s.get("order"),
+                "id": s.get("id"), "code": s.get("code"), "name": s.get("name"), "order": s.get("order"),
                 "status": s.get("status"), "deadline": s.get("deadline"),
                 "submitted_at": s.get("submitted_at"), "completed_at": s.get("completed_at"),
                 "documents": len(s.get("documents") or []),

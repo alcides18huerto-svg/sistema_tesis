@@ -19,7 +19,8 @@ const Agenda = {
 
 function initAgenda() {
     const form = document.getElementById('agendaProgramarForm');
-    form?.addEventListener('submit', programarSustentacion);
+    // Se remueve el listener duplicado: el handler inline en el PHP ya cubre el submit.
+    // Solo mantenemos la inicialización de componentes y carga.
 
     const btnProgramar = document.getElementById('agendaProgramarBtn');
     btnProgramar?.addEventListener('click', openAgendaProgramar);
@@ -33,7 +34,21 @@ function initAgenda() {
     const search = document.getElementById('agendaSearch');
     search?.addEventListener('input', () => { Agenda.page = 1; renderAgenda(); });
     const sort = document.getElementById('agendaSort');
-    sort?.addEventListener('change', () => { Agenda.page = 1; renderAgenda(); });
+    sort?.addEventListener('change', () => {
+        Agenda.page = 1;
+        Agenda.all = Agenda.all.slice().sort(agendaSort);
+        renderAgenda();
+    });
+
+    // Cargar posible tesis preseleccionada por ?id=en el URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const preselectedId = urlParams.get('id');
+    if (preselectedId) {
+        const thesisSel = document.getElementById('agendaThesis');
+        if (thesisSel) {
+            thesisSel.value = preselectedId;
+        }
+    }
 
     loadAgenda();
 }
@@ -52,9 +67,7 @@ async function loadAgenda() {
         theses = await (window.services?.theses?.list() || api.get('/theses/')) || [];
     } catch (e) { theses = []; }
 
-    Agenda.all = (Array.isArray(theses) ? theses : [])
-        .filter(t => t.defense_date)
-        .sort(agendaSort);
+    Agenda.all = (Array.isArray(theses) ? theses : []).sort(agendaSort);
     Agenda.page = 1;
     renderAgenda();
     renderAgendaPagination();
@@ -225,11 +238,9 @@ function openAgendaProgramar() {
     const thesisSel = document.getElementById('agendaThesis');
     if (!modal || !thesisSel) return;
 
-    const pendientes = Agenda.all
-        .filter(t => t.defense_date)
-        .map(t => `<option value="${t.id}" ${new Date(t.defense_date).getTime() < Date.now() ? 'disabled' : ''}>
-                ${UI.escapeHTML(t.expediente_code || UI.expedientCode(t.id))} · ${UI.escapeHTML(t.author || 'Tesista')}
-            </option>`)
+    const pendientes = Agenda.all.map(t => `<option value="${t.id}" ${new Date(t.defense_date).getTime() < Date.now() ? 'disabled' : ''}>
+            ${UI.escapeHTML(t.expediente_code || UI.expedientCode(t.id))} · ${UI.escapeHTML(t.author || 'Tesista')}
+        </option>`)
         .join('');
 
     thesisSel.innerHTML = '<option value="">— Seleccione expediente —</option>' + (pendientes || '<option value="">No hay expedientes programables</option>');

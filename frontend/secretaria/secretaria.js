@@ -528,7 +528,7 @@ function renderAsignJurado(thesis) {
                 <div class="flex flex-wrap items-center gap-1.5 mt-2">${summary}</div>
             </div>
         </div>
-        <div id="expDetJuriesList" class="mt-3">${buildJuradosAsignadosMarkup(juries)}</div>`;
+        <div id="expDetJuriesList" class="mt-3">${buildJuradosAsignadosMarkup(juries, thesis.id)}</div>`;
     UI.refreshIcons();
 }
 
@@ -555,7 +555,43 @@ function renderEstadoFlujo(thesis) {
                 <strong>${UI.escapeHTML(thesis.submission_date ? UI.formatDateTime(thesis.submission_date) : '—')}</strong>
             </div>
             ${lastEvent ? `<div class="flow-status-row"><span class="flow-label">Último movimiento</span><strong class="text-muted">${UI.escapeHTML(lastEvent.description)}</strong></div>` : ''}
+            <div id="expDetFlowStages" class="mt-3 space-y-1"></div>
         </section>`;
+
+    root.onclick = async (event) => {
+        const button = event.target.closest('button[data-flow-validate]');
+        if (!button) return;
+        UI.setLoading(button, true, 'Procesando…');
+        try {
+            const res = await api.post(`/stages/thesis/${thesis.id}/stages/${button.dataset.flowValidate}/secretaria-validate`, {});
+            UI.notify(res?.message || 'Etapa actualizada', 'success');
+            await loadVerExpediente();
+        } catch (err) {
+            UI.setLoading(button, false);
+            UI.notify(err.message || 'No se pudo validar la etapa', 'error');
+        }
+    };
+
+    api.get(`/stages/thesis/${thesis.id}/flow`).then(flow => {
+        const box = document.getElementById('expDetFlowStages');
+        if (!box) return;
+        const stages = Array.isArray(flow?.stages) ? flow.stages : [];
+        box.innerHTML = stages.map(stage => {
+            const status = String(stage.status || '').toLowerCase();
+            const actionable = status === 'observado_secretaria' || status === 'en_revision';
+            const label = status === 'observado_secretaria'
+                ? 'Derivar a subsanación'
+                : status === 'en_revision' ? 'Dar visto bueno' : '';
+            return `<div class="flow-status-row">
+                <span class="flow-label">${UI.escapeHTML(stage.name || stage.code || 'Etapa')}</span>
+                <span class="row gap-2">
+                    <span class="badge ${status === 'completado' ? 'badge-success' : status.startsWith('observado') ? 'badge-danger' : 'badge-warning'}">${UI.escapeHTML(stage.status || '—')}</span>
+                    ${actionable ? `<button type="button" class="btn btn-outline btn-sm" data-flow-validate="${stage.id}">${label}</button>` : ''}
+                </span>
+            </div>`;
+        }).join('');
+        UI.refreshIcons();
+    }).catch(() => {});
     UI.refreshIcons();
 }
 
@@ -658,7 +694,7 @@ function renderVerExpedienteInfo(thesis) {
         </div>` : ''}`;
 }
 
-function buildJuradosAsignadosMarkup(juries) {
+function buildJuradosAsignadosMarkup(juries, thesisId) {
     // Primero los tres principales y luego sus accesitarios de reserva.
     const ROLE_ORDER = { PRESIDENTE: 1, SECRETARIO: 2, VOCAL: 3, AUXILIAR: 4, AUDITOR: 5, ACCESITARIO: 6, ASESOR: 7, JURADO: 8 };
     const roleLabels = {
@@ -688,6 +724,9 @@ function buildJuradosAsignadosMarkup(juries) {
     if (!sorted.length) {
         return `<p class="text-muted text-center" style="padding:2rem;font-size:.8125rem">Aún no se han asignado jurados a este expediente.</p>`;
     }
+    const reserves = sorted.filter(j =>
+        String(j.role || '').toUpperCase() === 'ACCESITARIO'
+        && String(j.status || '').toUpperCase() === 'EN_RESERVA');
     return `
         <div class="stack-xs" style="width:100%">
             ${sorted.map(j => {
@@ -711,7 +750,25 @@ function buildJuradosAsignadosMarkup(juries) {
                 <div class="row gap-2 shrink-0">
                     ${evalBadge(j.evaluation_status)}
                 </div>
-            </div>`;
+            </div>
+            ${j.can_activate_accesitario && reserves.length ? `
+            <div class="row gap-1.5 row-wrap" style="padding:0 .75rem .75rem">
+                <select class="select" style="width:auto;max-width:14rem;font-size:.6875rem"
+                        data-reserve-for="${j.jury_id || j.id}">
+                    ${reserves.map(r => `<option value="${r.jury_id || r.id}">${UI.escapeHTML(r.teacher_name || 'Accesitario')}</option>`).join('')}
+                </select>
+                <button type="button" class="btn btn-outline btn-sm"
+                        data-activate-accesitario="${j.jury_id || j.id}" data-thesis="${thesisId || ''}">
+                    <i data-lucide="user-check" width="13" height="13"></i><span>Activar suplente</span>
+                </button>
+            </div>` : ''}
+            ${String(j.status || '').toUpperCase() === 'RECHAZADO' ? `
+            <div class="row gap-1.5" style="padding:0 .75rem .75rem">
+                <button type="button" class="btn btn-outline btn-sm"
+                        data-reassign-jury="${j.jury_id || j.id}" data-thesis="${thesisId || ''}">
+                    <i data-lucide="replace" width="13" height="13"></i><span>Reasignar jurado</span>
+                </button>
+            </div>` : ''}`;
             }).join('')}
         </div>`;
 }
@@ -738,7 +795,7 @@ window.openExpedienteJurados = async function (thesisId) {
 
     const juries = Array.isArray(thesis.juries) ? thesis.juries : [];
     if (count) count.textContent = juries.length;
-    body.innerHTML = buildJuradosAsignadosMarkup(juries);
+    body.innerHTML = buildJuradosAsignadosMarkup(juries, thesisId);
     if (window.UI && UI.refreshIcons) UI.refreshIcons();
 };
 
@@ -1251,3 +1308,87 @@ function rowMessage(message, tone, colspan, loading) {
     return `<tr><td colspan="${colspan || 5}" class="text-center"
                 style="padding:2.5rem;color:${color}">${spinner}${UI.escapeHTML(message)}</td></tr>`;
 }
+
+async function refreshJuryViews(thesisId) {
+    if (typeof loadVerExpediente === 'function') await loadVerExpediente();
+    if (thesisId && document.getElementById('expJuradosModal')?.classList.contains('hidden') === false) {
+        await window.openExpedienteJurados(thesisId);
+    }
+}
+
+document.addEventListener('click', async (event) => {
+    const activate = event.target.closest('[data-activate-accesitario]');
+    if (activate) {
+        const juryId = activate.dataset.activateAccesitario;
+        const thesisId = activate.dataset.thesis;
+        const reserve = document.querySelector(`select[data-reserve-for="${juryId}"]`)?.value;
+        if (!reserve) {
+            UI.notify('Seleccione el accesitario que debe activarse.', 'error');
+            return;
+        }
+        UI.setLoading(activate, true, 'Activando…');
+        try {
+            const res = await api.post(`/juries/${juryId}/activate-accesitario`, {
+                accesitario_jury_id: Number(reserve),
+                reason: 'Incumplimiento del jurado titular'
+            });
+            UI.notify(res?.message || 'Accesitario activado', 'success');
+            await refreshJuryViews(thesisId);
+        } catch (err) {
+            UI.setLoading(activate, false);
+            UI.notify(err.message || 'No se pudo activar el accesitario', 'error');
+        }
+        return;
+    }
+
+    const reassign = event.target.closest('[data-reassign-jury]');
+    if (reassign) {
+        const juryId = reassign.dataset.reassignJury;
+        const thesisId = reassign.dataset.thesis;
+        const existing = document.querySelector(`select[data-reassign-for="${juryId}"]`);
+        if (!existing) {
+            UI.setLoading(reassign, true, 'Cargando…');
+            try {
+                const teachers = await api.get('/juries/available-teachers');
+                const options = (Array.isArray(teachers) ? teachers : [])
+                    .map(t => `<option value="${t.id}">${UI.escapeHTML(t.name || t.teacher_code || t.id)} · ${UI.escapeHTML(t.category_label || t.category || '')}</option>`)
+                    .join('');
+                const picker = document.createElement('div');
+                picker.className = 'row gap-1.5 row-wrap';
+                picker.style.padding = '0 .75rem .75rem';
+                picker.innerHTML = `<select class="select" style="width:auto;max-width:16rem;font-size:.6875rem"
+                        data-reassign-for="${juryId}">${options}</select>
+                    <button type="button" class="btn btn-primary btn-sm" data-confirm-reassign="${juryId}" data-thesis="${thesisId}">
+                        Confirmar reemplazo
+                    </button>`;
+                reassign.closest('div')?.after(picker);
+                UI.refreshIcons();
+            } catch (err) {
+                UI.notify(err.message || 'No se pudo cargar el directorio de docentes', 'error');
+            } finally {
+                UI.setLoading(reassign, false);
+            }
+        }
+        return;
+    }
+
+    const confirm = event.target.closest('[data-confirm-reassign]');
+    if (confirm) {
+        const juryId = confirm.dataset.confirmReassign;
+        const thesisId = confirm.dataset.thesis;
+        const teacherId = document.querySelector(`select[data-reassign-for="${juryId}"]`)?.value;
+        if (!teacherId) {
+            UI.notify('Seleccione el docente reemplazo.', 'error');
+            return;
+        }
+        UI.setLoading(confirm, true, 'Reasignando…');
+        try {
+            const res = await api.put(`/juries/${juryId}/reassign`, { teacher_id: Number(teacherId) });
+            UI.notify(res?.message || 'Jurado reasignado', 'success');
+            await refreshJuryViews(thesisId);
+        } catch (err) {
+            UI.setLoading(confirm, false);
+            UI.notify(err.message || 'No se pudo reasignar el jurado', 'error');
+        }
+    }
+});

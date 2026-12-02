@@ -3,6 +3,7 @@ from backend.models.evaluation import Evaluation, EVAL_STAGES, EVAL_STAGE_ORDER
 from backend.models.jury import Jury
 from backend.models.observation import Observation
 from backend.models.thesis import Thesis
+from backend.models.thesis_stage import ThesisStage, StageObservation
 from backend.services.notification_service import NotificationService
 from backend.services.business_days_service import BusinessDaysService
 from backend.services.thesis_state_machine import ThesisStateMachine
@@ -12,11 +13,13 @@ from backend.utils.constants import (
     THESIS_STATUS_APROBADO,
     THESIS_STATUS_OBSERVADO,
     THESIS_STATUS_RECHAZADO,
+    PRINCIPAL_JURY_ROLES,
 )
 from backend.extensions import db
 
 # Estados terminales: una evaluación en estos estados no se reescribe.
-TERMINAL_EVAL_STATUSES = ("APROBADO", "RECHAZADO")
+TERMINAL_EVAL_STATUSES = ("APROBADO", "OBSERVADO", "RECHAZADO")
+REQUIRED_VOTES = 3
 
 # STAGE_DEADLINE_DAYS se importa desde constants (15 días hábiles en todas las etapas).
 
@@ -30,6 +33,36 @@ def _next_stage(current_stage):
 
 
 class EvaluationService:
+    @staticmethod
+    def voting_juries(thesis_id: int):
+        """Tres titulares activos; suplentes/auxiliares no votan salvo activación."""
+        rows = (Jury.query.filter_by(thesis_id=thesis_id)
+                .filter(Jury.role.in_(PRINCIPAL_JURY_ROLES))
+                .filter(Jury.status != "RECHAZADO")
+                .order_by(Jury.id.desc()).all())
+        by_role = {}
+        for jury in rows:
+            by_role.setdefault(jury.role, jury)
+        return [by_role[role] for role in PRINCIPAL_JURY_ROLES if role in by_role]
+
+    @staticmethod
+    def voting_evaluations(thesis_id: int, stage: str):
+        jury_ids = [j.id for j in EvaluationService.voting_juries(thesis_id)]
+        if not jury_ids:
+            return []
+        return Evaluation.query.filter(
+            Evaluation.jury_id.in_(jury_ids),
+            Evaluation.eval_stage == stage,
+        ).all()
+
+    @staticmethod
+    def effective_voting_evaluations(thesis_id: int, stage: str):
+        """Votos de los titulares; en ternas incompletas usa todos los activos."""
+        voting = EvaluationService.voting_juries(thesis_id)
+        if len(voting) >= REQUIRED_VOTES:
+            return EvaluationService.voting_evaluations(thesis_id, stage)
+        return EvaluationService.get_by_thesis(thesis_id, stage=stage)
+
     @staticmethod
     def get_by_jury(jury_id: int, stage: str = None):
         q = Evaluation.query.filter_by(jury_id=jury_id)
@@ -147,6 +180,13 @@ class EvaluationService:
         if ThesisStateMachine.is_terminal(thesis):
             return None, "El expediente ya está dictaminado."
 
+        voting_ids = {j.id for j in EvaluationService.voting_juries(thesis.id)}
+        if len(voting_ids) == REQUIRED_VOTES and evaluation.jury_id not in voting_ids:
+            return None, (
+                "Este jurado es auxiliar/accesitario y no está habilitado "
+                "como reemplazo de un titular."
+            )
+
         # El informe firmado se exige para aprobar o rechazar. Si el dictamen
         # es "Observado", el expediente vuelve al tesista y no se cierra la etapa.
         if result in ("APROBADO", "RECHAZADO"):
@@ -176,14 +216,28 @@ class EvaluationService:
         evaluation.completed_date = datetime.utcnow()
 
         # Lógica de avance de etapa
-        EvaluationService._advance_thesis_stage(thesis, evaluation.eval_stage, result)
+        outcome = EvaluationService._advance_thesis_stage(
+            thesis, evaluation.eval_stage, result)
         db.session.commit()
 
-        if thesis.author and thesis.author.user_id:
+        if outcome == "approved" and thesis.author and thesis.author.user_id:
             NotificationService.send(
                 thesis.author.user_id,
-                f"Su tesis '{thesis.title}' fue evaluada como: {result} (etapa {evaluation.eval_stage})"
+                f"Los jurados aprobaron la etapa {evaluation.eval_stage} de "
+                f"'{thesis.title}'. La siguiente etapa ya está habilitada."
             )
+        elif outcome == "secretaria":
+            EvaluationService._notify_secretaria(
+                f"Los jurados concluyeron la revisión de '{thesis.title}' "
+                f"({evaluation.eval_stage}) con observaciones o rechazo. "
+                "Revise el dictamen y derive la subsanación al tesista."
+            )
+            if thesis.author and thesis.author.user_id:
+                NotificationService.send(
+                    thesis.author.user_id,
+                    f"Su tesis '{thesis.title}' fue evaluada como: {result} "
+                    f"(etapa {evaluation.eval_stage}). Secretaría revisará el dictamen."
+                )
 
         return evaluation, None
 
@@ -197,10 +251,13 @@ class EvaluationService:
             Si era la etapa actual, avanza a la siguiente.
           * En cualquier otro caso → OBSERVADO (revisiones pendientes).
         """
-        evaluations = EvaluationService.get_by_thesis(thesis.id, stage=eval_stage)
+        evaluations = EvaluationService.effective_voting_evaluations(thesis.id, eval_stage)
         statuses = [e.status for e in evaluations]
-        any_rejected = any(s == "RECHAZADO" for s in statuses)
         all_done = bool(statuses) and all(s in TERMINAL_EVAL_STATUSES for s in statuses)
+        if not all_done:
+            thesis.stage_status = "EN_REVISION"
+            return "pending"
+        requires_correction = any(s in ("OBSERVADO", "RECHAZADO") for s in statuses)
 
         def go(target):
             if ThesisStateMachine.can_transition(thesis, target):
@@ -208,27 +265,63 @@ class EvaluationService:
 
         # Solo actualizar si la evaluación es de la etapa actual
         if eval_stage == (thesis.current_stage or 'PROYECTO'):
-            if any_rejected:
-                thesis.stage_status = "RECHAZADO"
-                go(THESIS_STATUS_RECHAZADO)
-            elif all_done:
-                thesis.stage_status = "APROBADO"
-                # Avanzar a la siguiente etapa
-                next_stage = _next_stage(eval_stage)
-                if next_stage:
-                    thesis.current_stage = next_stage
-                    thesis.stage_status = "EN_REVISION"
-                    # Crear evaluaciones para la siguiente etapa
-                    EvaluationService._create_stage_evaluations(thesis, next_stage)
-                else:
-                    # Última etapa completada
-                    go(THESIS_STATUS_APROBADO)
-            elif last_result == "OBSERVADO":
+            stage_row = ThesisStage.query.filter_by(
+                thesis_id=thesis.id, code=eval_stage).first()
+            if requires_correction:
                 thesis.stage_status = "OBSERVADO"
                 go(THESIS_STATUS_OBSERVADO)
+                if stage_row:
+                    stage_row.status = "observado_secretaria"
+                    stage_row.subsanacion_due_date = None
+                    for evaluation in evaluations:
+                        jury = Jury.query.get(evaluation.jury_id)
+                        teacher = jury.teacher if jury else None
+                        author_id = teacher.user_id if teacher else None
+                        if not author_id:
+                            continue
+                        recent = [
+                            obs for obs in evaluation.observations
+                            if not stage_row.submitted_at
+                            or not obs.created_at
+                            or obs.created_at >= stage_row.submitted_at
+                        ]
+                        for obs in recent:
+                            detail = obs.description
+                            if obs.page_number:
+                                detail += f" (pág. {obs.page_number})"
+                            db.session.add(StageObservation(
+                                thesis_stage_id=stage_row.id,
+                                author_user_id=author_id,
+                                author_role="JURADO",
+                                category="dictamen",
+                                content=detail,
+                            ))
+                        if evaluation.comments and not recent:
+                            db.session.add(StageObservation(
+                                thesis_stage_id=stage_row.id,
+                                author_user_id=author_id,
+                                author_role="JURADO",
+                                category="dictamen",
+                                content=evaluation.comments,
+                            ))
+                return "secretaria"
+
+            thesis.stage_status = "APROBADO"
+            if stage_row:
+                stage_row.status = "completado"
+                stage_row.completed_at = datetime.utcnow()
+            next_stage = _next_stage(eval_stage)
+            if next_stage:
+                thesis.current_stage = next_stage
+                thesis.stage_status = "EN_PROCESO"
+                next_row = ThesisStage.query.filter_by(
+                    thesis_id=thesis.id, code=next_stage).first()
+                if next_row and next_row.status == "pendiente":
+                    next_row.status = "en_proceso"
             else:
-                # Evaluación parcial: mantener en revisión
-                thesis.stage_status = "EN_REVISION"
+                go(THESIS_STATUS_APROBADO)
+            return "approved"
+        return "pending"
 
     @staticmethod
     def _create_stage_evaluations(thesis, stage: str):
@@ -237,7 +330,10 @@ class EvaluationService:
         due_date = BusinessDaysService.calculate_due_date(date.today(), days)
         due_datetime = datetime.combine(due_date, datetime.max.time())
 
-        active_juries = [j for j in thesis.juries if is_active_jury(j)]
+        voting = EvaluationService.voting_juries(thesis.id)
+        active_juries = voting if len(voting) >= REQUIRED_VOTES else [
+            j for j in thesis.juries if is_active_jury(j)
+        ]
         for jury in active_juries:
             existing = Evaluation.query.filter_by(jury_id=jury.id, eval_stage=stage).first()
             if existing:
@@ -292,7 +388,17 @@ class EvaluationService:
         if idx == 0:
             return True  # PROYECTO siempre se puede evaluar
         prev_stage = EVAL_STAGES[idx - 1]
-        prev_evals = EvaluationService.get_by_thesis(thesis.id, stage=prev_stage)
+        prev_evals = EvaluationService.effective_voting_evaluations(thesis.id, prev_stage)
         if not prev_evals:
             return False
         return all(e.status == "APROBADO" for e in prev_evals)
+
+    @staticmethod
+    def _notify_secretaria(message: str):
+        from backend.models.role import Role
+        from backend.models.user import User
+        role = Role.query.filter_by(name="SECRETARIA").first()
+        if not role:
+            return
+        for user in User.query.filter_by(role_id=role.id, is_active=True).all():
+            NotificationService.send(user.id, message)

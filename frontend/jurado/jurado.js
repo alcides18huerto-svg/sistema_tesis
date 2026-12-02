@@ -303,7 +303,7 @@ async function loadThesisDetail() {
     renderThesisHeader(thesis);
     renderThesisMeta(thesis);
     renderStageTabs(thesis, activeStage);
-    renderJuries(thesis.juries || []);
+    renderJuries(thesis.juries || [], thesis.my_jury);
 
     // Plantilla Word + justificación del dictamen, dentro de la pestaña activa.
     const evalLink = document.getElementById('justificacionEvalLink');
@@ -383,9 +383,10 @@ function renderThesisMeta(t) {
     if (stageInfo) stageInfo.innerHTML = renderStageBadge(t.current_stage || 'PROYECTO');
 }
 
-function renderJuries(juries) {
+function renderJuries(juries, myJury) {
     const list = document.getElementById('juriesList');
     if (!list) return;
+    const myJuryId = Number(myJury?.jury_id || myJury?.id || 0);
 
     // Orden del procedimiento, no el orden de llegada de la API.
     const ORDER = { PRESIDENTE: 1, SECRETARIO: 2, VOCAL: 3, AUXILIAR: 4, AUDITOR: 5, ACCESITARIO: 6, ASESOR: 7 };

@@ -1,6 +1,9 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import get_jwt_identity, get_jwt
 from datetime import datetime
+import base64
+import binascii
+import re
 from sqlalchemy.exc import IntegrityError
 from backend.models.thesis import Thesis
 from backend.models.thesis_member import ThesisMember
@@ -62,6 +65,58 @@ def _is_truthy(value):
     if isinstance(value, bool):
         return value
     return str(value or "").strip().lower() in ("1", "true", "yes", "si", "sí")
+
+
+def _fut_text(value, limit):
+    """Normaliza un campo de texto del FUT y respeta el largo de la columna."""
+    return str(value or '').strip()[:limit]
+
+
+def _fut_signature(value):
+    """Acepta una firma PNG/JPEG en data URL, con un máximo de 2 MB."""
+    value = str(value or '').strip()
+    if not value:
+        return None
+    match = re.fullmatch(r'data:image/(png|jpeg);base64,([A-Za-z0-9+/=]+)', value)
+    if not match:
+        return None
+    try:
+        raw = base64.b64decode(match.group(2), validate=True)
+    except (ValueError, binascii.Error):
+        return None
+    return value if len(raw) <= 2 * 1024 * 1024 else None
+
+
+def _extract_fut(data):
+    """Traduce el bloque `fut` del cuerpo a columnas del expediente."""
+    raw = data.get('fut')
+    if not isinstance(raw, dict):
+        return None
+    declared = bool(raw.get('declaration'))
+    return {
+        'fut_request': _fut_text(raw.get('request'), 255),
+        'fut_authority': _fut_text(raw.get('authority'), 255),
+        'fut_applicant_type': _fut_text(raw.get('applicant_type'), 30).upper(),
+        'fut_applicant_type_other': _fut_text(raw.get('applicant_type_other'), 120),
+        'fut_dni': _fut_text(raw.get('dni'), 15),
+        'fut_phone': _fut_text(raw.get('phone'), 30),
+        'fut_address': _fut_text(raw.get('address'), 255),
+        'fut_email': _fut_text(raw.get('email'), 120),
+        'fut_grounds': _fut_text(raw.get('grounds'), 4000),
+        'fut_place_date': _fut_text(raw.get('place_date'), 150),
+        'fut_signature_name': _fut_text(raw.get('signature_name'), 150),
+        'fut_signature_data': _fut_signature(raw.get('signature_data')),
+        'fut_declaration': declared,
+        'fut_signed_at': datetime.utcnow() if declared else None,
+    }
+
+
+def _apply_fut(thesis, fut):
+    """Copia los campos del FUT al expediente (solo si el cliente los envió)."""
+    if not fut:
+        return
+    for column, value in fut.items():
+        setattr(thesis, column, value)
 
 
 # Roles que pueden registrar actos institucionales del expediente
@@ -253,6 +308,7 @@ def list_theses():
             "formal_review_note": getattr(t, 'formal_review_note', None),
             "expediente_code": t.expediente_code or cut or f"EXP-{t.submission_date.year if t.submission_date else ''}-{str(t.id).zfill(3)}",
             "letter_number": t.letter_number,
+            "fut": t.fut_to_dict(),
             "members": _thesis_members_payload(t),
             "modality": "GRUPAL" if (t.extra_members or []) else "INDIVIDUAL",
             "submission_date": t.submission_date.strftime("%Y-%m-%d %H:%M") if t.submission_date else None,
@@ -407,6 +463,7 @@ def get_thesis(thesis_id):
         "advisor_teacher_id": t.advisor_teacher_id,
         "expediente_code": t.expediente_code or cut or f"EXP-{t.submission_date.year if t.submission_date else ''}-{str(t.id).zfill(3)}",
         "letter_number": t.letter_number,
+        "fut": t.fut_to_dict(),
         "members": _thesis_members_payload(t),
         "modality": "GRUPAL" if (t.extra_members or []) else "INDIVIDUAL",
         "submission_date": t.submission_date.strftime("%Y-%m-%d %H:%M") if t.submission_date else None,
@@ -630,6 +687,7 @@ def _resolve_coauthor(data, requesting_student):
 @role_required(ROLE_TESISTA, ROLE_SECRETARIA)
 def create_thesis():
     data = request.get_json() or {}
+    fut = _extract_fut(data)
     title = data.get('title')
     student_code = data.get('student_code')
     student_user_id = data.get('student_user_id')
@@ -723,6 +781,7 @@ def create_thesis():
         resume_thesis.advisor_name = (
             advisor_name or (_teacher_display_name(advisor_teacher) if advisor_teacher else None)
         )
+        _apply_fut(resume_thesis, fut)
         try:
             db.session.commit()
         except IntegrityError:
@@ -740,6 +799,7 @@ def create_thesis():
             "reused": True,
             "modality": "INDIVIDUAL",
             "members": _thesis_members_payload(resume_thesis),
+            "fut": resume_thesis.fut_to_dict(),
         }), 200
 
     new_thesis = Thesis(
@@ -756,6 +816,7 @@ def create_thesis():
         expediente_code=expediente_code or cut_code or None,
         letter_number=letter_number or None,
     )
+    _apply_fut(new_thesis, fut)
     db.session.add(new_thesis)
     try:
         db.session.flush()
@@ -789,6 +850,7 @@ def create_thesis():
     return jsonify({
         "message": "Tesis registrada exitosamente",
         "id": new_thesis.id,
+        "fut": new_thesis.fut_to_dict(),
         "modality": "GRUPAL" if coauthor else "INDIVIDUAL",
         "members": [
             {"student_id": student.id, "student_code": student.student_code, "position": 1},
@@ -812,10 +874,10 @@ def update_thesis(thesis_id):
         # alterar el número de expediente ni los datos de control de Secretaría.
         if not can_access_thesis(get_request_user(), role, thesis):
             return jsonify({"error": "No tiene permiso para editar este expediente"}), 403
-        permitidos = {'title', 'advisor_name', 'advisor_teacher_id'}
+        permitidos = {'title', 'advisor_name', 'advisor_teacher_id', 'fut'}
         extra = set(data) - permitidos
         if extra:
-            return jsonify({"error": "El tesista solo puede editar título y asesor propuesto"}), 403
+            return jsonify({"error": "El tesista solo puede editar título, asesor propuesto y FUT"}), 403
 
     # El asesor se cambia por ID; `advisor_name` queda como etiqueta derivada.
     if 'advisor_teacher_id' in data:
@@ -844,6 +906,7 @@ def update_thesis(thesis_id):
         thesis.letter_number = sanitize_string(data.get('letter_number')) or None
     if data.get('title'):
         thesis.title = sanitize_string(data.get('title'))
+    _apply_fut(thesis, _extract_fut(data))
 
     db.session.commit()
     AuditService.log(f"Expediente ID {thesis_id} actualizado", entity_type="THESIS", entity_id=thesis_id)
@@ -854,7 +917,8 @@ def update_thesis(thesis_id):
         "advisor_name": thesis.advisor_name,
         "advisor_teacher_id": thesis.advisor_teacher_id,
         "expediente_code": thesis.expediente_code,
-        "letter_number": thesis.letter_number
+        "letter_number": thesis.letter_number,
+        "fut": thesis.fut_to_dict()
     }), 200
 
 

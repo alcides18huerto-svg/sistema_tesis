@@ -385,7 +385,7 @@ const Etapa1Proyecto = (() => {
     async function renderStep5Form() {
         let teachers = [];
         try {
-            const data = await api.get('/teachers-matrix');
+            const data = await api.get('/theses/teachers-matrix');
             if (!data.error && Array.isArray(data)) teachers = data.filter(t => t.availability_status === 'DISPONIBLE');
         } catch (e) { /* silencioso */ }
 
