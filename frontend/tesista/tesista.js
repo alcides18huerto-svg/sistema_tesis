@@ -867,6 +867,52 @@ async function submitRequest(event) {
         UI.notify('Debe aceptar la declaración jurada para enviar la solicitud.', 'error'); return;
     }
 
+    // Obtener información de los jurados y su aceptación
+    let juryAcceptedCount = 0;
+    let juryPendingCount = 0;
+    let juryAcceptedNames = [];
+    let juryPendingNames = [];
+
+    try {
+        const thesisData = await api.get(`/theses/${thesisId}`);
+        const juries = Array.isArray(thesisData.juries) ? thesisData.juries : [];
+        juries.forEach(j => {
+            const role = (j.role || '').toUpperCase();
+            const status = (j.status || '').toUpperCase();
+            const teacherName = j.teacher_name || (j.teacher ? (j.teacher.first_name + ' ' + j.teacher.last_name || '').trim() : 'Sin nombre');
+            if (status === 'ACEPTADO') {
+                juryAcceptedCount++;
+                juryAcceptedNames.push(teacherName);
+            } else if (status === 'ASIGNADO' || !status) {
+                juryPendingCount++;
+                juryPendingNames.push(teacherName);
+            }
+        });
+    } catch (e) {
+        // Si no se puede obtener la información, continuar sin mostrar detalles
+    }
+
+    // Mostrar pantalla de confirmación final
+    const attachmentsSummary = attached.map(a => `${a.field.title}: ${a.file.name}`).join(', ');
+    const juryInfo = [];
+    if (juryAcceptedCount > 0) juryInfo.push(`<span class="text-emerald-600"><strong>${juryAcceptedCount}</strong> jurado(s) aceptado(s): ${juryAcceptedNames.join(', ')}</span>`);
+    if (juryPendingCount > 0) juryInfo.push(`<span class="text-amber-600"><strong>${juryPendingCount}</strong> jurado(s) pendiente(s): ${juryPendingNames.join(', ')}</span>`);
+    if (juryAcceptedCount === 0 && juryPendingCount === 0) juryInfo.push('<span class="text-slate-500">No se pudo determinar el estado de los jurados</span>');
+
+    const confirmationMsg = `
+        <strong>Título:</strong> ${title}<br>
+        <strong>Etapa:</strong> ${modality === 'GRUPAL' ? 'Grupal (2 tesistas)' : 'Individual'}<br>
+        <strong>Documentos adjuntos:</strong> ${attachmentsSummary}<br>
+        <strong>FUT:</strong> ${solicito}<br>
+        ${juryInfo.length > 0 ? juryInfo.join('<br>') : ''}<br><br>
+        <span class="text-sm text-red-600"><strong>Después del envío no podrá modificar documentos</strong> hasta que Secretaría derive una subsanación.</span>
+    `;
+    const confirmed = await UI.confirm('Confirmar envío de solicitud', confirmationMsg);
+    if (!confirmed) {
+        UI.setLoading(button, false);
+        return;
+    }
+
     saveRequestProfile(email, { dni, phone, address });
 
     UI.setLoading(button, true, 'Enviando…');
@@ -898,7 +944,25 @@ async function submitRequest(event) {
         return;
     }
 
-    // 2) Adjunta los cuatro documentos a la solicitud recién creada.
+    // Mostrar constancia de envío
+    const thesisId = response.id;
+    const submissionDate = new Date().toLocaleString('es-PE', {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+    });
+    const receiptMsg = `
+        <strong>Constancia de envío</strong><br><br>
+        <strong>Número de expediente:</strong> EXP-${thesisId}<br>
+        <strong>Fecha y hora:</strong> ${submissionDate}<br>
+        <strong>Título:</strong> ${title}<br>
+        <strong>Documentos registrados:</strong> ${attached.length} documento(s)<br>
+        <strong>Etapa actual:</strong> ${modality === 'GRUPAL' ? 'Grupal (2 tesistas)' : 'Individual'}<br>
+        <strong>Plazo estimado de revisión:</strong> ${STAGE_DEADLINE_DAYS[modality || 'PROYECTO'] || 15} días hábiles<br><br>
+        <span class="text-sm text-slate-500">La solicitud ahora está en revisión por parte del jurado. Puede consultar el estado desde el historial.</span>
+    `;
+    UI.notify(receiptMsg, 'success');
+
+    // 3) Adjunta los cuatro documentos a la solicitud recién creada.
     const failed = [];
     for (const { file, field } of attached) {
         const formData = new FormData();
@@ -1324,6 +1388,7 @@ function renderHistoryObservations(observations) {
 
     list.innerHTML = observations.map(o => {
         const active = String(o.status || '').toUpperCase() === 'ACTIVA';
+        const obsId = o.id || 0;
         return `
         <li class="list-item">
             <div class="min-w-0">
@@ -1336,6 +1401,10 @@ function renderHistoryObservations(observations) {
             <span class="badge ${active ? 'badge-warning' : 'badge-success'} shrink-0">
                 ${UI.escapeHTML(o.status || 'ACTIVA')}
             </span>
+            <input type="text" class="input input-sm observation-correction" 
+                   data-obs-id="${obsId}" 
+                   placeholder="Corrección realizada"
+                   value="${o.correction || ''}">
         </li>`;
     }).join('');
 }

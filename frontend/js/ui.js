@@ -104,6 +104,43 @@
         }, duration);
     }
 
+    /**
+     * Muestra un cuadro de confirmación y devuelve true/false.
+     * @param {string} title   Título del mensaje.
+     * @param {string} message Mensaje detallado.
+     * @returns {boolean}
+     */
+    function confirm(title, message) {
+        const modal = document.createElement('div');
+        modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-8';
+        modal.innerHTML = `
+            <div class="bg-white rounded-lg p-8 max-w-md w-full shadow-xl transform scale-100">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-bold">${escapeHTML(title)}</h3>
+                    <button type="button" class="p-2 rounded-lg hover:bg-slate-100" onclick="document.body.removeChild(modal)">
+                        <i data-lucide="x" width="20" height="20"></i>
+                    </button>
+                </div>
+                <p class="text-slate-600 mb-6">${escapeHTML(message)}</p>
+                <div class="flex gap-3">
+                    <button id="confirm-yes" class="btn btn-primary flex-1">Confirmar</button>
+                    <button id="confirm-no" class="btn btn-outline flex-1">Cancelar</button>
+                </div>
+            </div>`;
+        document.body.appendChild(modal);
+
+        return new Promise(resolve => {
+            document.getElementById('confirm-yes').onclick = () => {
+                document.body.removeChild(modal);
+                resolve(true);
+            };
+            document.getElementById('confirm-no').onclick = () => {
+                document.body.removeChild(modal);
+                resolve(false);
+            };
+        });
+    }
+
     /* ------------------------------------------------------------------ */
     /* Estados y plazos                                                   */
     /* ------------------------------------------------------------------ */

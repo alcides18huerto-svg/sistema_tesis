@@ -258,6 +258,28 @@ class EvaluationService:
         all_done = bool(statuses) and all(s in TERMINAL_EVAL_STATUSES for s in statuses)
         if not all_done:
             thesis.stage_status = "EN_REVISION"
+            # El aviso inicial se envía al crear las evaluaciones. Cuando un
+            # dictamen llega antes que los demás, solo se recuerda a quienes
+            # aún tienen una evaluación pendiente; el jurado que ya concluyó
+            # no debe recibir un aviso contradictorio.
+            notified_user_ids = set()
+            for pending in evaluations:
+                if pending.status not in ("PENDIENTE", "EN_CURSO"):
+                    continue
+                jury = Jury.query.get(pending.jury_id)
+                teacher = jury.teacher if jury else None
+                if not jury or not is_active_jury(jury) or not teacher or not teacher.user_id:
+                    continue
+                if teacher.user_id in notified_user_ids:
+                    continue
+                notified_user_ids.add(teacher.user_id)
+                due = pending.due_date
+                NotificationService.send(
+                    teacher.user_id,
+                    f"Evaluación pendiente del expediente '{thesis.title}' "
+                    f"(etapa {eval_stage}). Plazo: "
+                    f"{due.strftime('%d/%m/%Y') if due else 'por definir'}.",
+                )
             return "pending"
         requires_correction = any(s in ("OBSERVADO", "RECHAZADO") for s in statuses)
 

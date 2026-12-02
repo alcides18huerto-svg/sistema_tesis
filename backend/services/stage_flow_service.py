@@ -340,6 +340,23 @@ class StageFlowService:
                                 f"Tesista envió '{stage.name}' a revisión")
         advisor_uid = thesis.advisor.user_id if getattr(thesis, "advisor", None) else None
         StageFlowService._notify([advisor_uid], f"Nuevo envío a revisión: {stage.name} ({thesis.title[:60]})")
+        # El jurado recibe el aviso al crearse o reiniciarse sus evaluaciones.
+        # Secretaría también debe conocer el envío sin depender de que consulte
+        # manualmente la bandeja de expedientes.
+        from backend.models.role import Role
+        from backend.models.user import User
+        secretaria_role = Role.query.filter_by(name="SECRETARIA").first()
+        secretaria_ids = (
+            [staff.id for staff in User.query.filter_by(
+                role_id=secretaria_role.id, is_active=True
+            ).all()]
+            if secretaria_role else []
+        )
+        StageFlowService._notify(
+            secretaria_ids,
+            f"Nuevo envío del tesista: '{thesis.title[:80]}' · {stage.name}. "
+            "El expediente está listo para seguimiento.",
+        )
         AuditService.log(f"Etapa '{stage.name}' enviada a revisión (tesis {thesis.id})",
                          entity_type="THESIS_STAGE", entity_id=stage.id)
         db.session.commit()

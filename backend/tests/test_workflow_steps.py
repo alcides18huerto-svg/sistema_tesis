@@ -12,6 +12,7 @@ from backend.models.thesis import Thesis
 from backend.models.jury import Jury
 from backend.models.document import Document
 from backend.models.evaluation import Evaluation
+from backend.models.notification import Notification
 from backend.models.thesis_stage import ThesisStage, StageEvent, StageObservation
 from backend.models.stage_step import StageStep
 from backend.services.evaluation_service import EvaluationService
@@ -155,6 +156,29 @@ def test_three_votes_with_one_observation_wait_for_secretaria(app):
         assert stage.status == 'observado_secretaria'
 
 
+def test_pending_jurors_receive_reminder_without_notifying_completed_jury(app):
+    t_id = _new_thesis(app)
+    _prepare_three_votes(app, t_id, ['APROBADO', 'PENDIENTE', 'PENDIENTE'])
+    with app.app_context():
+        Notification.query.delete()
+        db.session.commit()
+        thesis = db.session.get(Thesis, t_id)
+        assert EvaluationService._advance_thesis_stage(thesis, 'PROYECTO', 'APROBADO') == 'pending'
+
+        completed_user = User.query.filter_by(email='doc1@unheval.edu.pe').one()
+        pending_users = User.query.filter(
+            User.email.in_(['doc2@unheval.edu.pe', 'doc3@unheval.edu.pe'])
+        ).all()
+        notified_ids = {
+            notification.user_id
+            for notification in Notification.query.filter(
+                Notification.message.contains('Evaluación pendiente')
+            ).all()
+        }
+        assert completed_user.id not in notified_ids
+        assert {user.id for user in pending_users}.issubset(notified_ids)
+
+
 def test_workflow_starts_at_project_presentation(app, client):
     t_id = _new_thesis(app)
     data = client.get(f'/api/stages/thesis/{t_id}/workflow', headers=_h(app, EST)).get_json()
@@ -287,6 +311,32 @@ def test_tesista_cannot_withdraw_submitted_stage(app, client):
         stage = db.session.get(ThesisStage, stage_id)
         assert stage.status == 'en_revision'
         assert stage.submitted_at is not None
+
+
+def test_stage_submission_notifies_secretaria(app):
+    """Cada envío del tesista debe aparecer de inmediato a Secretaría."""
+    t_id = _new_thesis(app)
+    with app.app_context():
+        thesis = db.session.get(Thesis, t_id)
+        stage = StageFlowService.ensure_stages(thesis)[0]
+        for doc_type in (
+            'FUT', 'PROYECTO', 'CARTA_APROBACION', 'REPORTE_SIMILITUD', 'BOLETA_PAGO',
+        ):
+            db.session.add(Document(
+                thesis_id=t_id,
+                thesis_stage_id=stage.id,
+                name=f'{doc_type}.pdf',
+                type=doc_type,
+                file_path=f'{doc_type}.pdf',
+            ))
+        db.session.flush()
+
+        tesista = User.query.filter_by(email=EST).one()
+        secretaria = User.query.filter_by(email=SEC).one()
+        StageFlowService.submit(thesis, stage, tesista, 'TESISTA')
+
+        notices = Notification.query.filter_by(user_id=secretaria.id).all()
+        assert any('Nuevo envío del tesista' in notice.message for notice in notices)
 
 
 def test_tesista_cannot_withdraw_stage_after_new_jury_observation(app, client):

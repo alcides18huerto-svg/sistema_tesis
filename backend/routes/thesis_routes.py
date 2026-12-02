@@ -1493,3 +1493,55 @@ def register_repository(thesis_id):
         "repository_status": t.repository_status,
         "repository_url": t.repository_url
     }), 200
+
+
+@thesis_bp.route('/<int:thesis_id>/withdraw', methods=['POST'])
+@role_required(ROLE_TESISTA)
+def withdraw_thesis(thesis_id):
+    """Retiro controlado de la solicitud de tesis.
+    
+    Permite retirar la solicitud solo mientras ningún jurado haya
+    iniciado su evaluación. Si algún jurado ya está evaluando, se
+    impedirá el retiro para evitar inconsistencias en el expediente.
+    """
+    t = Thesis.query.get_or_404(thesis_id)
+    user, role = get_request_user(), get_request_role()
+    
+    # Solo el titular de la tesis puede retirar su solicitud
+    if role == ROLE_TESISTA:
+        student = get_student_by_user(user.id)
+        if not student or student.id != t.student_id:
+            return jsonify({"error": "No tiene permiso para retirar este expediente."}), 403
+    
+    # Verificar que ningún jurado tenga una evaluación en curso
+    from backend.services.evaluation_service import EvaluationService
+    from backend.models.jury import Jury
+    from backend.models.evaluation import Evaluation
+    
+    active_evaluations = Evaluation.query.filter(
+        Evaluation.thesis_id == thesis_id,
+        ~Evaluation.status.in_(TERMINAL_EVAL_STATUSES)
+    ).all()
+    
+    if active_evaluations:
+        # Algun jurado ya está evaluando, no permitir el retiro
+        jury_names = [f"Jurado {e.jury_id}" for e in active_evaluations]
+        return jsonify({
+            "error": f"No se puede retirar el expediente porque ya hay evaluaciones en curso "
+                     f"({', '.join(jury_names)}). Espere a que terminen o contacte a Secretaría.",
+            "active_evaluations": len(active_evaluations)
+        }), 409
+    
+    # Permitir el retiro: regresar el estado a REGISTRADO
+    t.status = 'REGISTRADO'
+    t.stage = 1
+    t.current_stage = 'PROYECTO'
+    t.stage_status = 'EN_REVISION'
+    db.session.commit()
+    AuditService.log(f"Solicitud de tesis retirada por el tesista (ID {thesis_id})",
+                     entity_type="THESIS", entity_id=thesis_id)
+    return jsonify({
+        "message": "Solicitud retirada correctamente. El expediente vuelve a estado REGISTRADO.",
+        "status": t.status,
+        "stage": t.stage
+    }), 200
