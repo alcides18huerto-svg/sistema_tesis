@@ -83,6 +83,19 @@ class TestAccesitarioActivation(TestBase):
             403,
         )
 
+    def test_listing_does_not_inherit_previous_stage_evaluation(self):
+        """El jurado debe volver a revisar en Borrador, no heredar Proyecto."""
+        self._assign()
+        self.thesis.current_stage = 'BORRADOR'
+        self.thesis.stage_status = 'EN_PROCESO'
+        db.session.commit()
+
+        token = self.token_for(self.teachers[0].user, 'JURADO')
+        response = self.client.get('/api/theses/', headers=_auth(token))
+        self.assertEqual(response.status_code, 200)
+        row = next(t for t in response.get_json() if t['id'] == self.thesis.id)
+        self.assertIsNone(row['my_evaluation_status'])
+
     def test_inactive_reserve_cannot_edit_an_erroneously_created_evaluation(self):
         self._assign()
         reserve = Jury.query.filter_by(

@@ -15,7 +15,7 @@
 
 const STAGES = {
     PROYECTO: { order: 0, label: '1. Proyecto', fullLabel: 'Proyecto de Trabajo', days: 15, mode: 'observations', icon: 'file-edit' },
-    BORRADOR: { order: 1, label: '2. Borrador', fullLabel: 'Borrador de Tesis', days: 15, mode: 'observations', icon: 'book-open' },
+    BORRADOR: { order: 1, label: '2. Borrador', fullLabel: 'Borrador de Tesis', days: 15, mode: 'observations', icon: 'book-open', duration: '18 meses' },
     SUSTENTACION: { order: 2, label: '3. Sustentación', fullLabel: 'Sustentación', days: 5, mode: 'rubric', icon: 'presentation' },
 };
 const STAGE_KEYS = Object.keys(STAGES);
@@ -263,7 +263,8 @@ function renderStageBadge(stage) {
     const cfg = STAGES[stage] || STAGES.PROYECTO;
     const tones = { PROYECTO: 'badge-primary', BORRADOR: 'badge-warning', SUSTENTACION: 'badge-success' };
     const tone = tones[stage] || 'badge-neutral';
-    return `<span class="badge ${tone}"><i data-lucide="${cfg.icon}" width="12" height="12"></i> ${UI.escapeHTML(cfg.label)}</span>`;
+    const duration = cfg.duration ? ` · ${UI.escapeHTML(cfg.duration)}` : '';
+    return `<span class="badge ${tone}"><i data-lucide="${cfg.icon}" width="12" height="12"></i> ${UI.escapeHTML(cfg.label)}${duration}</span>`;
 }
 
 function updateJuryKpis() {

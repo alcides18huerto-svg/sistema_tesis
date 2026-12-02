@@ -297,15 +297,15 @@ def list_theses():
                     my_role = j.effective_role
                     my_jury_id = j.id
                     my_jury_status = j.status
-                    # Buscar la evaluaci??n de la etapa actual
+                    # El dictamen es por etapa: no se hereda el estado de una
+                    # etapa anterior. Si aún no hay evaluación de la etapa
+                    # actual (p. ej. Borrador sin habilitar), queda pendiente.
                     stage_eval = next(
-                        (e for e in j.evaluations if getattr(e, 'eval_stage', 'PROYECTO') == current_stage),
+                        (e for e in j.evaluations
+                         if getattr(e, 'eval_stage', 'PROYECTO') == current_stage),
                         None
                     )
-                    if stage_eval:
-                        my_eval_status = stage_eval.status
-                    elif j.evaluations:
-                        my_eval_status = j.evaluations[0].status
+                    my_eval_status = stage_eval.status if stage_eval else None
                     break
             if not my_role and t.advisor_teacher_id == teacher.id:
                 my_role = "DOCENTE ASESOR"

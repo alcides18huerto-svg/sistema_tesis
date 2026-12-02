@@ -31,6 +31,12 @@
         SUSTENTACION: 'Sustentación'
     };
 
+    // Duración normativa de la etapa cuando la norma lo establece (informativa).
+    // No reemplaza el plazo de 15 días hábiles de revisión del jurado.
+    const STAGE_DURATION = {
+        BORRADOR: '18 meses'
+    };
+
     const STATUS = {
         pendiente: {
             label: 'Bloqueada',
@@ -371,6 +377,7 @@
         const info = allDone ? STATUS.completado : statusInfo(stage && stage.status);
         const pct = Math.max(0, Math.min(100, Number(flow && flow.progress_percent || 0)));
         const order = stage ? (stage.order || 1) : 1;
+        const duration = STAGE_DURATION[stage && stage.code];
 
         return `<section class="exp-header card">
             <div class="exp-header-top">
@@ -383,6 +390,9 @@
                     </p>
                 </div>
                 <div class="exp-header-actions">
+                    ${duration ? `<span class="badge badge-neutral exp-header-badge">
+                        <i data-lucide="calendar-clock" class="w-3 h-3 mr-1"></i>Duración de la etapa: ${esc(duration)}
+                    </span>` : ''}
                     <span class="badge ${info.badge} exp-header-badge">
                         <i data-lucide="${info.icon}" class="w-3 h-3 mr-1"></i>${esc(info.long)}
                     </span>
