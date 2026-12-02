@@ -250,7 +250,7 @@ const Etapa2Borrador = (() => {
     function computeStepStates() {
         const states = {};
         const status = String((thesis && thesis.status) || '').toUpperCase();
-        const docs = getThesisDocs();
+        const docs = documentsForStage(stage2);
         const obs = getObservations();
         const stageStatus = stage2 ? stage2.status : 'pendiente';
         const hasProjectApproved = status === 'APROBADO' || stageStatus !== 'pendiente';
@@ -320,8 +320,8 @@ const Etapa2Borrador = (() => {
     }
 
     function documentsForStage(stage) {
-        const stageDocs = stage && Array.isArray(stage.documents) ? stage.documents : [];
-        return stageDocs.length ? stageDocs : ((thesis && thesis.documents) || []);
+        if (window.StageDocuments) return window.StageDocuments.documentsForStage(stage, thesis);
+        return stage && Array.isArray(stage.documents) ? stage.documents : [];
     }
 
     function renderStep1Info() {
@@ -445,6 +445,7 @@ const Etapa2Borrador = (() => {
 
     function renderStep9Action() {
         const docsList = [
+            ['FUT', 'FUT completado y firmado adjunto'],
             ['BORRADOR', 'Borrador completo adjunto'],
             ['CONFORMIDAD_ASESOR', 'Conformidad del asesor adjunta'],
             ['REPORTE_SIMILITUD', 'Reporte de similitud adjunto'],
@@ -603,12 +604,8 @@ const Etapa2Borrador = (() => {
         </div>`;
     }
 
-    function getThesisDocs() {
-        return Array.isArray(thesis ? thesis.documents : []) ? thesis.documents : [];
-    }
-
     function findDoc(key) {
-        const docs = getThesisDocs();
+        const docs = documentsForStage(stage2);
         const k = String(key).toUpperCase();
         return docs.find(d => (d.type || '').toUpperCase() === k)
             || docs.find(d => (d.name || '').toUpperCase().includes(k));
@@ -648,7 +645,7 @@ const Etapa2Borrador = (() => {
         const list = document.getElementById('e2DocsList');
         if (!section || !list) return;
 
-        const docs = getThesisDocs();
+        const docs = documentsForStage(stage2);
         if (docs.length) {
             section.classList.remove('hidden');
             list.innerHTML = docs.map(d => `

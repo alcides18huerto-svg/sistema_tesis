@@ -30,9 +30,11 @@
 
   function stageCardHTML(s, role, thesisDocs, thesis, session) {
     const st = STATUS[s.status] || STATUS.pendiente;
-    // Documentos de la etapa; si el expediente es antiguo y aún no tiene
-    // documentos vinculados a la etapa, se usan los del expediente completo.
-    const stageDocs = (s.documents && s.documents.length) ? s.documents : (thesisDocs || []);
+    // Documentos propios de la etapa (más los legados sin etapa). No se
+    // mezclan los archivos de otras etapas.
+    const stageDocs = window.StageDocuments
+      ? window.StageDocuments.documentsForStage(s, thesis)
+      : ((s.documents && s.documents.length) ? s.documents : (thesisDocs || []));
     const obs = (s.observations || []).map(o =>
       `<li class="list-item"><div><span class="badge badge-warning">${esc(o.category)}</span>
        <p class="text-xs mt-1">${esc(o.content)}</p><p class="text-[11px] text-slate-400">${esc(o.author_role)} · ${esc(o.created_at)}</p></div></li>`).join("");

@@ -319,7 +319,9 @@
         const info = subsanacionInfo(stage);
         if (!info) return '';
         const thesisDocs = (flow && flow.thesis && Array.isArray(flow.thesis.documents)) ? flow.thesis.documents : [];
-        const docs = Array.isArray(stage.documents) && stage.documents.length ? stage.documents : thesisDocs;
+        const docs = (window.StageDocuments && typeof window.StageDocuments.documentsForStage === 'function')
+            ? window.StageDocuments.documentsForStage(stage, flow && flow.thesis)
+            : (Array.isArray(stage.documents) ? stage.documents : thesisDocs);
         const submitId = `${prefix}SubsanacionSubmitBtn`;
         const submitHtml = `<button type="button" class="btn btn-primary w-full" id="${submitId}" data-subsanacion-submit="1">
             <i data-lucide="send" class="w-4 h-4"></i>

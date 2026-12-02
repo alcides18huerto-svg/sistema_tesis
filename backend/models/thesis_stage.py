@@ -23,6 +23,7 @@ STAGE_REQUIRED_DOCS = {
     ],
     # Etapa 2 — Segundo Borrador
     "BORRADOR": [
+        ("FUT", "FUT completado y firmado", False),
         ("BORRADOR", "Borrador completo de la tesis", False),
         ("CONFORMIDAD_ASESOR", "Conformidad del asesor", False),
         ("REPORTE_SIMILITUD", "Reporte de similitud", False),
@@ -32,7 +33,7 @@ STAGE_REQUIRED_DOCS = {
     ],
     # Etapa 3 — Sustentación
     "SUSTENTACION": [
-        ("SOLICITUD_SUSTENTACION", "Solicitud de sustentación", False),
+        ("SOLICITUD_SUSTENTACION", "FUT completado y firmado", False),
         ("RECIBO_SUSTENTACION", "Recibo final de pago por sustentación", False),
         ("TESIS_FINAL", "Ejemplar listo para defensa (PDF final)", False),
         ("DIAPOSITIVAS", "Diapositivas de exposición (opcional)", True),

@@ -3,7 +3,7 @@ from backend.models.evaluation import Evaluation, EVAL_STAGES, EVAL_STAGE_ORDER
 from backend.models.jury import Jury
 from backend.models.observation import Observation
 from backend.models.thesis import Thesis
-from backend.models.thesis_stage import ThesisStage, StageObservation
+from backend.models.thesis_stage import STAGE_DEFS, ThesisStage, StageObservation
 from backend.services.notification_service import NotificationService
 from backend.services.business_days_service import BusinessDaysService
 from backend.services.thesis_state_machine import ThesisStateMachine
@@ -20,6 +20,8 @@ from backend.extensions import db
 # Estados terminales: una evaluación en estos estados no se reescribe.
 TERMINAL_EVAL_STATUSES = ("APROBADO", "OBSERVADO", "RECHAZADO")
 REQUIRED_VOTES = 3
+# Etapa legada (theses.stage) que corresponde a cada etapa del flujo.
+LEGACY_STAGE_NUMBER = {code: legacy for _order, code, _name, legacy in STAGE_DEFS}
 
 # STAGE_DEADLINE_DAYS se importa desde constants (15 días hábiles en todas las etapas).
 
@@ -314,11 +316,14 @@ class EvaluationService:
             if next_stage:
                 thesis.current_stage = next_stage
                 thesis.stage_status = "EN_PROCESO"
+                # Mantener sincronizada la etapa legada (remove legacy stage labels).
+                thesis.stage = LEGACY_STAGE_NUMBER.get(next_stage, thesis.stage)
                 next_row = ThesisStage.query.filter_by(
                     thesis_id=thesis.id, code=next_stage).first()
                 if next_row and next_row.status == "pendiente":
                     next_row.status = "en_proceso"
             else:
+                thesis.stage = LEGACY_STAGE_NUMBER.get(eval_stage, thesis.stage)
                 go(THESIS_STATUS_APROBADO)
             return "approved"
         return "pending"

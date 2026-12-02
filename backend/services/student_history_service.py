@@ -36,7 +36,12 @@ STAGE_LABELS = {
     "RECHAZADO": "Rechazada",
 }
 
-THESIS_PDF_TYPES = ("PDF_TESIS", "WORD_TESIS")
+THESIS_PDF_TYPES = (
+    "PDF_TESIS", "WORD_TESIS",
+    "PROYECTO", "PROYECTO_CORREGIDO",
+    "BORRADOR", "BORRADOR_CORREGIDO",
+    "TESIS_FINAL",
+)
 
 DOCUMENT_LABELS = {
     "PDF_TESIS": "Documento de tesis (PDF)",
@@ -205,7 +210,7 @@ class StudentHistoryService:
                 "detail": f"Expediente {thesis.expediente_code or 'sin código'}",
             })
 
-        pdf = next((d for d in thesis.documents if d.type == "PDF_TESIS"), None)
+        pdf = next((d for d in thesis.documents if d.type in THESIS_PDF_TYPES), None)
         if pdf and pdf.uploaded_at:
             events.append({
                 "date": _fmt(pdf.uploaded_at),

@@ -31,7 +31,7 @@ const Etapa3Sustentacion = (() => {
 
     // Referencia documental de la etapa (la fuente de verdad es stage-documents.js).
     const REQUIRED_DOCS = [
-        { key: 'SOLICITUD_SUSTENTACION', label: 'Solicitud de sustentación', step: 6 },
+        { key: 'SOLICITUD_SUSTENTACION', label: 'FUT completado y firmado', step: 6 },
         { key: 'RECIBO_SUSTENTACION',    label: 'Recibo final de pago',       step: 8 },
         { key: 'TESIS_FINAL',            label: 'Ejemplar listo para defensa', step: 4 },
         { key: 'DIAPOSITIVAS',           label: 'Diapositivas (opcional)',    step: 5 },
@@ -253,7 +253,7 @@ const Etapa3Sustentacion = (() => {
     function computeStepStates() {
         const states = {};
         const status = String((thesis && thesis.status) || '').toUpperCase();
-        const docs = getThesisDocs();
+        const docs = documentsForStage(stage3);
         const stageStatus = stage3 ? stage3.status : 'pendiente';
         const hasDefenseDate = !!thesis.defense_date;
         const hasDefenseResult = !!thesis.defense_result && thesis.defense_result !== 'PENDIENTE';
@@ -314,8 +314,8 @@ const Etapa3Sustentacion = (() => {
     }
 
     function documentsForStage(stage) {
-        const stageDocs = stage && Array.isArray(stage.documents) ? stage.documents : [];
-        return stageDocs.length ? stageDocs : ((thesis && thesis.documents) || []);
+        if (window.StageDocuments) return window.StageDocuments.documentsForStage(stage, thesis);
+        return stage && Array.isArray(stage.documents) ? stage.documents : [];
     }
 
     function renderStep1Info() {
@@ -396,7 +396,7 @@ const Etapa3Sustentacion = (() => {
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-signature" class="w-5 h-5 text-[#14532d]"></i></div>
-                    <p class="dropzone-title">Solicitud de sustentación</p>
+                    <p class="dropzone-title">FUT completado y firmado para sustentación</p>
                     <p class="dropzone-hint">PDF o DOCX · Máx. 150 MB</p>
                     <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="SOLICITUD_SUSTENTACION">
                 </label>
@@ -655,12 +655,8 @@ const Etapa3Sustentacion = (() => {
         }
     }
 
-    function getThesisDocs() {
-        return Array.isArray(thesis ? thesis.documents : []) ? thesis.documents : [];
-    }
-
     function findDoc(key) {
-        const docs = getThesisDocs();
+        const docs = documentsForStage(stage3);
         const k = String(key).toUpperCase();
         return docs.find(d => (d.type || '').toUpperCase() === k)
             || docs.find(d => (d.name || '').toUpperCase().includes(k));
@@ -700,7 +696,7 @@ const Etapa3Sustentacion = (() => {
         const list = document.getElementById('e3DocsList');
         if (!section || !list) return;
 
-        const docs = getThesisDocs();
+        const docs = documentsForStage(stage3);
         if (docs.length) {
             section.classList.remove('hidden');
             list.innerHTML = docs.map(d => `

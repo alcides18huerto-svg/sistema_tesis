@@ -127,20 +127,37 @@ class StageFlowService:
 
     @staticmethod
     def _stage_documents(thesis, stage):
-        """Documentos vinculados a la etapa evaluada (por tipo)."""
+        """Documentos que pertenecen a la etapa evaluada.
+
+        Solo se consideran los documentos vinculados explícitamente a esta
+        etapa y, por compatibilidad, los antiguos que no tienen etapa asignada
+        (``thesis_stage_id`` nulo). Nunca se mezclan documentos de otras etapas:
+        cada etapa exige sus propias cargas.
+        """
         if stage is None:
             return None
         docs = list(stage.documents or [])
-        return docs if docs else None
+        allowed_types = {(t or '').upper() for t, _label, _optional
+                         in STAGE_REQUIRED_DOCS.get(stage.code, [])}
+        if stage.code == "PROYECTO":
+            allowed_types.update({"PDF_TESIS", "WORD_TESIS"})
+        legacy = [
+            d for d in Document.query.filter_by(
+                thesis_id=thesis.id, thesis_stage_id=None).all()
+            if (d.type or '').upper() in allowed_types
+            and (stage.code == "PROYECTO" or (d.type or '').upper() != "FUT")
+        ]
+        return docs + legacy
 
     @staticmethod
     def _checklist(thesis, stage):
         """Checklist de documentos requeridos de la etapa según los documentos
         ya subidos al expediente (por tipo). Los opcionales no bloquean."""
         required = STAGE_REQUIRED_DOCS.get(stage.code, [])
-        # Se evalúa contra los documentos de la propia etapa; si esta aún no
-        # tiene relación explícita, se usan los del expediente completo.
-        docs = StageFlowService._stage_documents(thesis, stage) or StageFlowService._thesis_documents(thesis)
+        # Cada etapa evalúa únicamente sus propios documentos (más los legados
+        # sin etapa asignada), evitando que los archivos de la Etapa 1 cuenten
+        # como cargados en la Etapa 2 o 3.
+        docs = StageFlowService._stage_documents(thesis, stage)
         types_present = {(d.type or '').upper() for d in docs}
         items = []
         missing = []
@@ -161,6 +178,7 @@ class StageFlowService:
     def _doc_payload(d):
         return {"id": d.id, "name": d.name, "type": d.type,
                 "file_path": (d.file_path or "").replace("\\", "/").split("/")[-1],
+                "thesis_stage_id": d.thesis_stage_id,
                 "uploaded_at": d.uploaded_at.strftime("%Y-%m-%d %H:%M") if d.uploaded_at else None}
 
     @staticmethod
@@ -189,10 +207,18 @@ class StageFlowService:
 
     @staticmethod
     def _stage_deadline(thesis, stage_code):
-        """Plazo normativo de 15 días hábiles de la etapa (para la UI)."""
+        """Plazo normativo de 15 días hábiles de la etapa (para la UI).
+
+        El semáforo solo aplica cuando el tesista ya envió la etapa a
+        revisión: una terna designada antes de la presentación no debe
+        arrancar el conteo de días hábiles.
+        """
         from backend.models.evaluation import Evaluation
         from backend.services.evaluation_service import EvaluationService
         from backend.services.business_days_service import BusinessDaysService
+        stage = ThesisStage.query.filter_by(thesis_id=thesis.id, code=stage_code).first()
+        if stage is None or stage.submitted_at is None:
+            return None
         evaluations = EvaluationService.get_by_thesis(thesis.id, stage=stage_code)
         if not evaluations:
             return None

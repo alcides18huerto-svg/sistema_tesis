@@ -40,6 +40,7 @@
             { type: 'MATRIZ_LEVANTAMIENTO', label: 'Matriz / carta de levantamiento de observaciones', when: 'observado', ...OFIMATICA },
         ],
         BORRADOR: [
+            { type: 'FUT', label: 'FUT completado y firmado', ...OFIMATICA, hint: 'Complete y adjunte el FUT correspondiente al borrador de tesis' },
             { type: 'BORRADOR', label: 'Borrador completo de la tesis', ...OFIMATICA, hint: 'Resultados, discusión, conclusiones y recomendaciones' },
             { type: 'CONFORMIDAD_ASESOR', label: 'Conformidad del asesor', ...OFIMATICA },
             { type: 'REPORTE_SIMILITUD', label: 'Reporte de similitud', ...PDF },
@@ -48,7 +49,7 @@
             { type: 'MATRIZ_LEVANTAMIENTO', label: 'Matriz / carta de levantamiento de observaciones', when: 'observado', ...OFIMATICA },
         ],
         SUSTENTACION: [
-            { type: 'SOLICITUD_SUSTENTACION', label: 'Solicitud de sustentación', ...OFIMATICA },
+            { type: 'SOLICITUD_SUSTENTACION', label: 'FUT completado y firmado', ...OFIMATICA, hint: 'Complete y adjunte el FUT correspondiente a la sustentación de tesis' },
             { type: 'RECIBO_SUSTENTACION', label: 'Recibo final de pago por sustentación', ...OFIMATICA },
             { type: 'TESIS_FINAL', label: 'Ejemplar listo para defensa (PDF final)', ...PDF, hint: 'Versión definitiva aprobada con firmas y hojas preliminares' },
             { type: 'DIAPOSITIVAS', label: 'Diapositivas de exposición (opcional)', optional: true, ...PDF },
@@ -140,6 +141,30 @@
         return (STAGES[stageCode] || []).filter(f =>
             !f.when || (f.when === 'observado' && opts.observado)
         );
+    }
+
+    /**
+     * Documentos que pertenecen a una etapa: los vinculados a ella más los
+     * heredados de expedientes antiguos (sin `thesis_stage_id`). No se mezclan
+     * documentos de otras etapas: cada etapa muestra y exige sus propias cargas.
+     */
+    function documentsForStage(stage, thesis) {
+        const stageDocs = Array.isArray(stage && stage.documents) ? stage.documents : [];
+        const thesisDocs = Array.isArray(thesis && thesis.documents) ? thesis.documents : [];
+        const stageCode = String(stage && stage.code || '').trim().toUpperCase();
+        const allowed = new Set((STAGES[stageCode] || []).map(f => normalizeType(f.type)));
+        if (stageCode === 'PROYECTO') {
+            allowed.add('PDF_TESIS');
+            allowed.add('WORD_TESIS');
+        }
+        // Solo se heredan documentos antiguos (sin etapa) cuyo tipo pertenece a
+        // esta etapa. Así no aparecen informes de jurado ni archivos de otras
+        // etapas en la tabla de "Archivo actual".
+        const legacy = thesisDocs.filter(d =>
+            !d.thesis_stage_id && allowed.has(normalizeType(d.type))
+            && (stageCode === 'PROYECTO' || normalizeType(d.type) !== 'FUT')
+        );
+        return stageDocs.concat(legacy);
     }
 
     function docStatus(doc, stageStatus, conditional) {
@@ -302,8 +327,10 @@
         </div>`;
     }
 
-    function requestDetailsHtml(thesis, session, canEdit) {
-        if (!thesis) return '';
+    function requestDetailsHtml(thesis, session, canEdit, stageCode) {
+        if (String(stageCode || '').trim().toUpperCase() !== 'PROYECTO') return '';
+        // El FUT se llena fuera del sistema: en la primera etapa solo se ofrece
+        // el formato editable y luego se adjunta como archivo en la tabla.
         return `<div class="mb-5 rounded-xl border border-green-200 bg-green-50 p-4">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="min-w-0">
@@ -315,146 +342,6 @@
                     <i data-lucide="download" class="h-4 w-4"></i>
                     <span>Descargar FUT en Word</span>
                 </a>
-            </div>
-        </div>${requestBasicsHtml(thesis)}`;
-        const fut = thesis.fut || {};
-        const members = Array.isArray(thesis.members) ? thesis.members : [];
-        const studentCode = String(session && session.student_code || '').toUpperCase();
-        const student = members.find(member =>
-            String(member.student_code || '').toUpperCase() === studentCode
-        ) || members[0] || {};
-        const coauthor = members.find(member => member !== student) || {};
-        const modality = String(thesis.modality || (members.length > 1 ? 'GRUPAL' : 'INDIVIDUAL')).toUpperCase();
-        const isGroup = modality === 'GRUPAL';
-        const defaultAuthority = 'Dirección de la Escuela de Posgrado – Facultad de Psicología';
-        const placeDate = fut.place_date || new Intl.DateTimeFormat('es-PE', {
-            day: 'numeric', month: 'long', year: 'numeric'
-        }).format(new Date());
-        const locked = canEdit ? '' : 'readonly';
-        const disabled = canEdit ? '' : 'disabled';
-        return `<div class="mb-5 overflow-hidden rounded-xl border border-slate-200" aria-label="Formulario Único de Trámite">
-            <div class="border-b-2 border-[#14532d] bg-slate-50 p-4">
-                <p class="text-sm font-bold uppercase tracking-wide text-[#14532d]">Universidad Nacional Hermilio Valdizán</p>
-                <p class="text-xs font-semibold text-slate-600">Formulario Único de Trámite Virtual (FUT)</p>
-            </div>
-            <div class="stack p-4 sm:p-5">
-                <div class="field">
-                    <label for="stageReqRequest" class="label">Solicito *</label>
-                    <input type="text" id="stageReqRequest" class="input" required ${locked}
-                           value="${esc(fut.request || 'Inscripción y aprobación del proyecto de tesis')}">
-                </div>
-                <div class="field">
-                    <label for="stageReqAuthority" class="label">Autoridad a quien se dirige *</label>
-                    <input type="text" id="stageReqAuthority" class="input" required ${locked}
-                           value="${esc(fut.authority || defaultAuthority)}"
-                           placeholder="Escriba la autoridad a quien dirige la solicitud">
-                </div>
-                <div class="form-grid">
-                    <div class="field">
-                        <label for="stageReqFullName" class="label">Nombres y apellidos *</label>
-                        <input type="text" id="stageReqFullName" class="input bg-slate-100 text-slate-500"
-                               value="${esc(session && session.name || student.name || '')}" readonly>
-                    </div>
-                    <div class="field">
-                        <label for="stageReqStudentCode" class="label">Código universitario *</label>
-                        <input type="text" id="stageReqStudentCode" class="input bg-slate-100 text-slate-500"
-                               value="${esc(student.student_code || studentCode)}" readonly>
-                    </div>
-                </div>
-                <div class="form-grid">
-                    <div class="field">
-                        <label for="stageReqDni" class="label">DNI *</label>
-                        <input type="text" id="stageReqDni" class="input" inputmode="numeric" maxlength="8"
-                               pattern="[0-9]{8}" required value="${esc(fut.dni || '')}" ${locked}>
-                    </div>
-                    <div class="field">
-                        <label for="stageReqPhone" class="label">Teléfono / celular *</label>
-                        <input type="tel" id="stageReqPhone" class="input" maxlength="20" required
-                               value="${esc(fut.phone || '')}" ${locked}>
-                    </div>
-                </div>
-                <div class="field">
-                    <label for="stageReqAddress" class="label">Domicilio *</label>
-                    <input type="text" id="stageReqAddress" class="input" required
-                           value="${esc(fut.address || '')}" ${locked}>
-                </div>
-                <div class="field">
-                    <label for="stageReqEmail" class="label">Correo electrónico *</label>
-                    <input type="email" id="stageReqEmail" class="input bg-slate-100 text-slate-500" required readonly
-                           value="${esc(fut.email || (session && session.email) || '')}">
-                </div>
-                <div class="field">
-                    <label for="stageReqGrounds" class="label">Fundamento del pedido *</label>
-                    <textarea id="stageReqGrounds" class="input" rows="3" required ${locked}>${esc(fut.grounds || '')}</textarea>
-                </div>
-                <div class="rounded-lg border border-green-200 bg-green-50/60 p-4 stack">
-                    <p class="text-xs font-bold uppercase tracking-wide text-[#14532d]">Datos del proyecto de tesis</p>
-                    <div class="field">
-                        <label for="stageReqTitle" class="label">Título propuesto de la tesis *</label>
-                        <input type="text" id="stageReqTitle" class="input" value="${esc(thesis.title || '')}"
-                               maxlength="255" required ${locked}>
-                    </div>
-                    <div class="form-grid">
-                        <div class="field">
-                            <span class="label">Modalidad de presentación *</span>
-                            <div class="flex flex-wrap gap-5 pt-2">
-                                <label class="flex items-center gap-2 text-sm"><input type="radio" name="stageReqModality"
-                                    value="INDIVIDUAL" ${!isGroup ? 'checked' : ''} disabled> Individual</label>
-                                <label class="flex items-center gap-2 text-sm"><input type="radio" name="stageReqModality"
-                                    value="GRUPAL" ${isGroup ? 'checked' : ''} disabled> Grupal</label>
-                            </div>
-                        </div>
-                        <div class="field">
-                            <label for="stageReqSchool" class="label">Escuela profesional</label>
-                            <input type="text" id="stageReqSchool" class="input bg-slate-100 text-slate-500"
-                                   value="${esc(student.school || '')}" readonly>
-                        </div>
-                    </div>
-                    ${isGroup ? `<div class="form-grid">
-                        <div class="field">
-                            <label for="stageReqCoauthorCode" class="label">Código del segundo tesista</label>
-                            <input type="text" id="stageReqCoauthorCode" class="input" value="${esc(coauthor.student_code || '')}" readonly>
-                        </div>
-                        <div class="field">
-                            <label for="stageReqCoauthorName" class="label">Nombre del segundo tesista</label>
-                            <input type="text" id="stageReqCoauthorName" class="input" value="${esc(coauthor.name || '')}" readonly>
-                        </div>
-                    </div>` : ''}
-                </div>
-                <div class="form-grid">
-                    <div class="field">
-                        <label for="stageReqPlaceDate" class="label">Lugar y fecha *</label>
-                        <input type="text" id="stageReqPlaceDate" class="input" required
-                               value="${esc(placeDate)}" ${locked}>
-                    </div>
-                </div>
-                <div class="field">
-                    <label for="stageReqSignature" class="label">Firma del usuario *</label>
-                    <input type="text" id="stageReqSignature" class="input" required
-                           value="${esc(fut.signature_name || '')}" placeholder="Nombres y apellidos" ${locked}>
-                    <div class="mt-2 overflow-hidden rounded-lg border border-slate-300 bg-white">
-                        <canvas data-signature-canvas width="900" height="220"
-                                class="block h-36 w-full touch-none ${canEdit ? 'cursor-crosshair' : ''}"
-                                aria-label="Área para dibujar la firma"></canvas>
-                    </div>
-                    <textarea data-signature-value class="hidden">${esc(fut.signature_data || '')}</textarea>
-                    ${canEdit ? `<div class="mt-2 flex flex-wrap gap-2">
-                        <label class="btn btn-outline btn-sm">
-                            <i data-lucide="upload" class="h-4 w-4"></i>
-                            <span>Subir firma PNG/JPG</span>
-                            <input type="file" class="hidden" data-signature-upload accept="image/png,image/jpeg">
-                        </label>
-                        <button type="button" class="btn btn-ghost btn-sm" data-signature-clear>
-                            <i data-lucide="eraser" class="h-4 w-4"></i><span>Limpiar firma</span>
-                        </button>
-                    </div>
-                    <p class="mt-1 text-xs text-slate-500">Dibuje con el mouse o el dedo, o suba una imagen.</p>` : ''}
-                </div>
-                <label class="flex items-start gap-2 text-xs leading-relaxed text-slate-600">
-                    <input type="checkbox" id="stageReqDeclaration" class="mt-0.5"
-                           ${fut.declaration ? 'checked' : ''} ${disabled}>
-                    Declaro bajo juramento que la información consignada es veraz y los documentos adjuntos son auténticos.
-                </label>
             </div>
         </div>`;
     }
@@ -501,6 +388,15 @@
         const extrasHtml = extras.map(extraDocRowHtml).join('');
         const requestKey = String(opts.requestKey || stageCode);
         const stageLabel = STAGE_LABELS[stageCode] || stageCode;
+        const requestTitle = {
+            PROYECTO: 'Solicitud de inscripción del proyecto',
+            BORRADOR: 'Solicitud de revisión del borrador',
+            SUSTENTACION: 'Solicitud de sustentación',
+        }[stageCode] || 'Solicitud del tesista';
+        const isProjectStage = String(stageCode || '').trim().toUpperCase() === 'PROYECTO';
+        const requestHint = isProjectStage
+            ? 'Descargue, complete y adjunte el FUT'
+            : 'Adjunte los documentos solicitados para esta etapa';
         const footerHtml = opts.footerHtml || '';
         const canWithdraw = false;
 
@@ -525,8 +421,8 @@
                 <div class="p-5 sm:p-6">
                     <div class="mb-4 flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
                         <div>
-                            <h2 id="stage-request-title-${esc(requestKey)}" class="text-lg font-bold text-slate-900">Solicitud de ingreso de expediente</h2>
-                            <p class="mt-1 text-sm text-slate-500">${esc(stageLabel)} · Descargue, complete y adjunte el FUT</p>
+                            <h2 id="stage-request-title-${esc(requestKey)}" class="text-lg font-bold text-slate-900">${esc(requestTitle)}</h2>
+                            <p class="mt-1 text-sm text-slate-500">${esc(stageLabel)} · ${esc(requestHint)}</p>
                         </div>
                         <button type="button" class="btn btn-ghost btn-sm shrink-0" data-close-stage-request aria-label="Cerrar solicitud">
                             <i data-lucide="x" class="w-4 h-4"></i>
@@ -538,7 +434,7 @@
                     </div>` : ''}
                     <form data-stage-request-form data-request-key="${esc(requestKey)}" data-stage-code="${esc(stageCode)}"
                           data-thesis-id="${esc(opts.thesisId || '')}" data-stage-id="${esc(opts.stageId || '')}">
-                        ${requestDetailsHtml(opts.thesis, opts.session, canUpload)}
+                        ${requestDetailsHtml(opts.thesis, opts.session, canUpload, stageCode)}
                         <div class="stage-request-table-wrap" tabindex="0" role="region"
                              aria-label="Documentos requeridos para esta etapa">
                             <table class="stage-request-table">
@@ -593,7 +489,6 @@
         }
 
         const requestKey = form.dataset.requestKey;
-        const requestWasOpen = !!form.closest('[data-stage-request-modal]')?.open;
         const saveButton = form.querySelector('[data-save-stage-request]');
         window.UI.setLoading(saveButton, true, 'Guardando…');
         let uploadedCount = 0;
@@ -618,11 +513,11 @@
         } catch (error) {
             errorMessage = error && error.message ? error.message : 'Los archivos se guardaron, pero no se pudo actualizar la solicitud.';
         } finally {
-            if (requestWasOpen && requestKey) openRequest(requestKey);
             window.UI.setLoading(saveButton, false);
         }
 
         if (errorMessage) {
+            if (requestKey) openRequest(requestKey);
             const message = uploadedCount
                 ? `${uploadedCount} archivo(s) guardado(s). No se completó el resto: ${errorMessage}`
                 : errorMessage;
@@ -909,6 +804,7 @@
         field,
         validateFile,
         missingForStage,
+        documentsForStage,
         uploadFieldsHtml,
         bindUploadForms,
         openRequest,

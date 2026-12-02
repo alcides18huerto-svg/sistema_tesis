@@ -56,8 +56,18 @@ CLOSED_THESIS_STATUSES = ("APROBADO", "RECHAZADO")
 # (Secretaría ya no necesita volver a subirlo: solo designa la terna).
 AUTHORIZED_THESIS_STATUS = "REGISTRADO"
 
-# Tipos de documento que representan la tesis enviada por el tesista.
-THESIS_DOCUMENT_TYPES = ("PDF_TESIS", "WORD_TESIS")
+# Tipos de documento que representan la tesis/proyecto enviado por el tesista.
+# La Etapa 1 guarda el archivo como 'PROYECTO'; versiones previas usaban
+# 'PDF_TESIS'/'WORD_TESIS'. Todos cuentan como documento de tesis.
+THESIS_DOCUMENT_TYPES = (
+    "PDF_TESIS",
+    "WORD_TESIS",
+    "PROYECTO",
+    "PROYECTO_CORREGIDO",
+    "BORRADOR",
+    "BORRADOR_CORREGIDO",
+    "TESIS_FINAL",
+)
 
 
 def _is_truthy(value):
@@ -472,7 +482,10 @@ def get_thesis(thesis_id):
         "juries": juries_data,
         "documents": documents_data,
         "meetings": meetings_data,
-        "has_official_pdf": any(doc.type == 'PDF_TESIS' for doc in t.documents),
+        "has_official_pdf": any(
+            str(doc.type or '').strip().upper() in THESIS_DOCUMENT_TYPES
+            for doc in t.documents
+        ),
         "has_similarity_report": any(doc.type == 'INFORME_SIMILITUD' for doc in t.documents)
     }), 200
 

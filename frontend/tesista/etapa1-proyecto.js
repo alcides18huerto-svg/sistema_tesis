@@ -228,7 +228,7 @@ const Etapa1Proyecto = (() => {
     function computeStepStates() {
         const states = {};
         const status = String((thesis && thesis.status) || '').toUpperCase();
-        const docs = getThesisDocs();
+        const docs = documentsForStage(stage1);
         const obs = getObservations();
         const stageStatus = stage1 ? stage1.status : 'pendiente';
         const hasAdvisor = !!thesis.advisor_name;
@@ -298,8 +298,8 @@ const Etapa1Proyecto = (() => {
     }
 
     function documentsForStage(stage) {
-        const stageDocs = stage && Array.isArray(stage.documents) ? stage.documents : [];
-        return stageDocs.length ? stageDocs : ((thesis && thesis.documents) || []);
+        if (window.StageDocuments) return window.StageDocuments.documentsForStage(stage, thesis);
+        return stage && Array.isArray(stage.documents) ? stage.documents : [];
     }
 
     function renderStep2Form() {
@@ -645,12 +645,8 @@ const Etapa1Proyecto = (() => {
         </div>`;
     }
 
-    function getThesisDocs() {
-        return Array.isArray(thesis ? thesis.documents : []) ? thesis.documents : [];
-    }
-
     function findDoc(key) {
-        const docs = getThesisDocs();
+        const docs = documentsForStage(stage1);
         const k = String(key).toUpperCase();
         return docs.find(d => (d.type || '').toUpperCase() === k)
             || docs.find(d => (d.name || '').toUpperCase().includes(k));
@@ -690,7 +686,7 @@ const Etapa1Proyecto = (() => {
         const list = document.getElementById('e1DocsList');
         if (!section || !list) return;
 
-        const docs = getThesisDocs();
+        const docs = documentsForStage(stage1);
         if (docs.length) {
             section.classList.remove('hidden');
             list.innerHTML = docs.map(d => `
