@@ -19,6 +19,19 @@ include '../includes/sidebar.php';
             <!-- 1. En qué proceso está -->
             <div id="expedienteHeader"></div>
 
+            <!-- Duración informativa: no inicia un contador de vencimiento. -->
+            <section class="card card-pad" aria-labelledby="e2DuracionTitulo"
+                     style="border-left:4px solid #15803d">
+                <div class="flex items-center gap-3">
+                    <i data-lucide="calendar-clock" class="w-6 h-6 text-green-700 shrink-0"></i>
+                    <div>
+                        <h2 id="e2DuracionTitulo" class="text-sm font-bold text-slate-800">Etapa 2 · Borrador de Tesis</h2>
+                        <p class="text-sm text-slate-600">Duración de la etapa: <strong class="text-green-700" style="font-size:1.5rem">18 meses</strong></p>
+                        <p class="text-xs text-slate-500">Información referencial, sin contador automático. La revisión del jurado mantiene su plazo de 15 días hábiles.</p>
+                    </div>
+                </div>
+            </section>
+
             <!-- Mensaje de la etapa -->
             <section id="e2Continuidad" class="hidden card card-pad">
                 <div class="card-body">
