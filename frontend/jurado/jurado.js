@@ -30,8 +30,8 @@ function getActiveStage() {
     return null; // null = no stage filter (bandeja)
 }
 
-/** Estado local de la bandeja (usado por el buscador y el filtro). */
-const JuryState = { theses: [], filtered: [], juries: {}, docs: {} };
+/** Estado local de la bandeja (usado por el buscador y los filtros). */
+const JuryState = { theses: [], filtered: [], juries: {} };
 
 document.addEventListener('DOMContentLoaded', () => {
     if (typeof checkSession === 'function') checkSession();
@@ -75,11 +75,9 @@ function initJuryList() {
     loadAssignedTheses();
 
     const search = document.getElementById('searchInput');
-    const filter = document.getElementById('statusFilter');
     const stageFilter = document.getElementById('stageFilter');
     const lineFilter = document.getElementById('lineFilter');
     if (search) search.addEventListener('input', applyJuryFilters);
-    if (filter) filter.addEventListener('change', applyJuryFilters);
     if (stageFilter) stageFilter.addEventListener('change', applyJuryFilters);
     if (lineFilter) lineFilter.addEventListener('change', applyJuryFilters);
 }
@@ -107,32 +105,26 @@ async function loadAssignedTheses() {
         } catch (_e) {
             JuryState.juries[t.id] = [];
         }
-        try {
-            const docs = await api.get(`/documents/thesis/${t.id}`);
-            JuryState.docs[t.id] = Array.isArray(docs) && docs.length ? docs[0] : null;
-        } catch (_e) {
-            JuryState.docs[t.id] = null;
-        }
     }));
 
     updateJuryKpis();
     applyJuryFilters();
 }
 
-/** Aplica el texto de búsqueda, filtro de estado y filtro de etapa. */
+/** Aplica búsqueda y filtros de etapa/línea académica. */
 function applyJuryFilters() {
     const term = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
-    const status = document.getElementById('statusFilter')?.value || '';
     const stageF = (document.getElementById('stageFilter')?.value || '').toUpperCase();
     const lineF = (document.getElementById('lineFilter')?.value || '').toUpperCase();
 
     JuryState.filtered = JuryState.theses.filter(t => {
-        const matchesTerm = !term
-            || String(t.author || '').toLowerCase().includes(term);
-        const matchesStatus = !status || (t.status || 'EN_REVISION') === status;
+        const searchable = [
+            t.author, t.title, t.expediente_code, t.cut_code, t.student_code, t.id,
+        ].some(value => String(value || '').toLowerCase().includes(term));
+        const matchesTerm = !term || searchable;
         const matchesStage = !stageF || (t.current_stage || 'PROYECTO') === stageF;
         const matchesLine = !lineF || (t.academic_line || 'M2.1') === lineF;
-        return matchesTerm && matchesStatus && matchesStage && matchesLine;
+        return matchesTerm && matchesStage && matchesLine;
     });
 
     renderThesesTable(JuryState.filtered);
@@ -158,6 +150,8 @@ function renderThesesTable(list) {
         const dl = UI.reviewDeadlineInfo(t);
         const code = UI.expedientCode(t.id);
         const evalDone = ['APROBADO', 'OBSERVADO', 'RECHAZADO'].includes(t.my_evaluation_status);
+        const hasStageEvaluation = t.my_evaluation_status != null;
+        const thesisFinished = String(t.status || '').toUpperCase() === 'SUSTENTADO';
         const stageBadge = renderStageBadge(t.current_stage);
 
         return `
@@ -175,7 +169,9 @@ function renderThesesTable(list) {
                 </div>
             </td>
             <td>${stageBadge}</td>
-            <td>${evalDone ? UI.statusBadge('REVISADO') : UI.statusBadge(t.stage_status || t.status)}</td>
+            <td>${thesisFinished
+                ? UI.statusBadge('SUSTENTADO')
+                : evalDone ? UI.statusBadge('REVISADO') : UI.statusBadge(t.stage_status || t.status)}</td>
             <td>
                 <div class="deadline-cell">
                     <span class="badge ${dl.badge}">
@@ -185,58 +181,24 @@ function renderThesesTable(list) {
                 </div>
             </td>
             <td class="col-actions is-wrap">
-                <button type="button" class="btn btn-outline btn-sm" onclick="juradoAbrirDocumento('${encodeURIComponent(t.id)}')"
-                        title="Abrir el PDF o Word asignado">
-                    <i data-lucide="file-text" width="14" height="14"></i>
-                    <span>Abrir</span>
-                </button>
-                <button type="button" class="btn btn-outline btn-sm !text-indigo-600 !border-indigo-200 hover:!bg-indigo-50"
-                        onclick="openAiModalForThesis('${encodeURIComponent(t.id)}', '', '', '${encodeURIComponent(t.current_stage || 'PROYECTO')}')"
-                        title="Revisión con IA (ayuda a la revisión)">
-                    <i data-lucide="sparkles" width="14" height="14"></i>
-                    <span>IA</span>
-                </button>
                 <a href="detalle.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(t.current_stage || 'PROYECTO')}" class="btn btn-outline btn-sm">
                     <i data-lucide="eye" width="14" height="14"></i>
                     <span>Detalle</span>
                 </a>
-                <a href="evaluacion.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(t.current_stage || 'PROYECTO')}"
-                   class="btn ${evalDone ? 'btn-outline' : 'btn-primary'} btn-sm"
-                   ${evalDone ? 'title="Dictamen registrado · vista de solo lectura"' : 'title="Registrar dictamen"'}>
-                    <i data-lucide="${evalDone ? 'file-check-2' : 'edit-3'}" width="14" height="14"></i>
-                    <span>Evaluar</span>
-                </a>
+                ${hasStageEvaluation && !thesisFinished
+                    ? `<a href="evaluacion.php?id=${encodeURIComponent(t.id)}&stage=${encodeURIComponent(t.current_stage || 'PROYECTO')}"
+                         class="btn ${evalDone ? 'btn-outline' : 'btn-primary'} btn-sm"
+                         ${evalDone ? 'title="Dictamen registrado · vista de solo lectura"' : 'title="Registrar dictamen"'}>
+                          <i data-lucide="${evalDone ? 'file-check-2' : 'edit-3'}" width="14" height="14"></i>
+                          <span>Evaluar</span>
+                       </a>`
+                    : ''}
             </td>
         </tr>`;
     }).join('');
 
     UI.refreshIcons();
 }
-
-/** Abre en una pestaña nueva el PDF/Word del expediente (descarga autenticada). */
-window.juradoAbrirDocumento = async function (thesisId) {
-    const id = decodeURIComponent(thesisId);
-    const doc = JuryState.docs[id];
-    if (!doc || !doc.id) {
-        UI.notify('Esta tesis aún no tiene un documento adjunto.', 'warning');
-        return;
-    }
-    try {
-        const blob = await api.getBlob(`/documents/file/${doc.id}`);
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.target = '_blank';
-        a.rel = 'noopener';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 2000);
-    } catch (err) {
-        console.error('[Jurado] No se pudo abrir el documento:', err);
-        UI.notify('No se pudo abrir el documento.', 'error');
-    }
-};
 
 /** Descarga autenticada usada por document-viewer.js en el panel del jurado. */
 window.downloadDocument = async function (documentId, fileName) {

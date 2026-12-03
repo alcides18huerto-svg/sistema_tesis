@@ -243,15 +243,21 @@
             'EN REVISION': 'badge-primary',
             'EN REVISIÓN': 'badge-primary',
             'PENDIENTE': 'badge-warning',
+            'PENDIENTE SECRETARIA': 'badge-warning',
             'EN CURSO': 'badge-primary',
+            'EN PROCESO': 'badge-primary',
             'APROBADO': 'badge-success',
             'OBSERVADO': 'badge-warning',
+            'OBSERVADO SECRETARIA': 'badge-warning',
             'RECHAZADO': 'badge-danger',
             'REVISADO': 'badge-success',
+            'FINALIZADO': 'badge-success',
             'REGISTRADO': 'badge-neutral',
             'SUBSANADO': 'badge-success'
         };
-        return `<span class="badge ${map[clean.toUpperCase()] || 'badge-neutral'}">${escapeHTML(clean)}</span>`;
+        const normalized = clean.toUpperCase();
+        const label = normalized === 'SUSTENTADO' ? 'FINALIZADO' : clean;
+        return `<span class="badge ${map[normalized] || map[label.toUpperCase()] || 'badge-neutral'}">${escapeHTML(label)}</span>`;
     }
 
     /* ------------------------------------------------------------------ */

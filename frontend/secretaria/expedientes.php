@@ -41,10 +41,13 @@ include '../includes/sidebar.php';
                         <select id="expStatusFilter" class="select" style="width:auto" aria-label="Filtrar por estado">
                             <option value="">Todos los estados</option>
                             <option value="REGISTRADO">Registrado</option>
+                            <option value="PENDIENTE_SECRETARIA">Pendiente de Secretaría</option>
+                            <option value="EN_PROCESO">En proceso</option>
                             <option value="EN_REVISION">En revisión</option>
                             <option value="OBSERVADO">Observado</option>
                             <option value="APROBADO">Aprobado</option>
                             <option value="RECHAZADO">Rechazado</option>
+                            <option value="SUSTENTADO">Finalizado</option>
                         </select>
                         <button type="button" id="expReloadBtn" class="btn btn-outline btn-sm"
                                 onclick="loadExpedientes()" title="Volver a cargar los expedientes">

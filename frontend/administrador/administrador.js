@@ -915,7 +915,9 @@ function applySupervisionFilters() {
                 </div>
             </td>
             <td><span class="badge badge-neutral">${UI.escapeHTML(SUPERVISION_STAGES[t.current_stage] || 'Etapa ' + (t.stage || 1))}</span></td>
-            <td>${UI.statusBadge(t.status)}</td>
+            <td>${String(t.status || '').toUpperCase() === 'SUSTENTADO'
+                ? '<span class="badge badge-success" title="Acta aprobatoria de sustentación registrada">🎉 ¡Felicidades!</span>'
+                : UI.statusBadge(t.status)}</td>
             <td>
                 <div class="deadline-cell">
                     <span class="badge ${dl.badge}"><span class="status-dot"></span> ${UI.escapeHTML(dl.label)}</span>
