@@ -1,0 +1,23 @@
+{
+  "proyecto": "SISTEMA-TESIS-UNHEVAL",
+  "generado_utc": "2026-12-03T05:59:40.280074+00:00",
+  "revision_git_referencia": "e4a5f37c6d3943ce2c3b0d381e1758f24fc3e399",
+  "estado_git_al_generar": "M flask_err.log\n?? backend/ai/data/cache/thesis_22.json\n?? entregables/\n?? tools/crear_administrador_inicial.py\n?? tools/generar_entregables.py\n?? tools/requirements-entregables.txt",
+  "tablas": 23,
+  "campos": 218,
+  "archivos_codigo_fuente": 299,
+  "origen": "Modelos SQLAlchemy actuales; sin conexión a la base de datos.",
+  "sha256": {
+    "README.md": "aa57b4979ec65d3dbd70cdd030c6622feac54030268f4c55c62fa1b247dffe1b",
+    "01_MANUAL_INSTALACION_CONFIGURACION.md": "20a526c0e46d976138d4fcc11d929617177669db39ba4b5e81000f085e9744cf",
+    "02_GUIA_CODIGO_FUENTE.md": "5be5669329037bbc312060b0677f96db8761b43cb77e04520ef2b331ad3fedea",
+    "02_CODIGO_FUENTE.zip": "10949b94e695e13847bf8616b7caa40ba83ba7e9028bb763844e07000ad9c597",
+    "03_DICCIONARIO_DATOS.md": "06f61c238ca41f944950e51118486b7f462a525158ba365d7204e87c09ca066b",
+    "03_DICCIONARIO_DATOS.csv": "8f51e69dbc714ed6397883895af179ef569aa69f6d19c0f7d865c524a8c57a94",
+    "04_BASE_DATOS_POSTGRESQL.sql": "77c640b6512dbf21e29cc91e87abf339d0606f6540e0cff71c060ec2ed11d0ef",
+    "01_MANUAL_INSTALACION_CONFIGURACION.docx": "a8e9bcd6189b9eb8a875dd13894c4f66ea552a7091673346312833d1ad24e8e9",
+    "02_GUIA_CODIGO_FUENTE.docx": "d5ba780f749048f779c734c960ead677a3f633c3d96351af076041ad60d856fe",
+    "03_DICCIONARIO_DATOS.docx": "793bb6a8e34d414740d69b292880bc8645426c422d879b3fc91cea4fe50b6259"
+  },
+  "cambios_fuente_al_generar": []
+}

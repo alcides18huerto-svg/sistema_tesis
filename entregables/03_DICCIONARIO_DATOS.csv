@@ -1,0 +1,219 @@
+﻿tabla;campo;tipo_postgresql;admite_null;clave_referencia;default_sql;default_orm;descripcion
+ai_llm_config;id;INTEGER;No;PK;Secuencia SERIAL (ai_llm_config_id_seq);—;Identificador primario del registro.
+ai_llm_config;base_url;VARCHAR(255);No;—;—;https://api.openai.com/v1;URL base del proveedor de IA compatible con OpenAI.
+ai_llm_config;api_key_enc;TEXT;Sí;—;—;—;"Clave API cifrada con Fernet; secreto, no publicar."
+ai_llm_config;model_name;VARCHAR(120);No;—;—;gpt-4o-mini;Identificador del modelo IA.
+ai_llm_config;enabled;BOOLEAN;No;—;—;False;Habilita o deshabilita el asistente IA.
+ai_llm_config;updated_at;TIMESTAMP WITHOUT TIME ZONE;No;—;—;utcnow();"Fecha y hora de última actualización; ORM actualiza al modificar."
+ai_llm_config;updated_by;INTEGER;Sí;—;—;—;"Identificador lógico del último responsable; sin FK declarada."
+holidays;id;INTEGER;No;PK;Secuencia SERIAL (holidays_id_seq);—;Identificador primario del registro.
+holidays;date;DATE;No;UNIQUE;—;—;Fecha calendario del feriado.
+holidays;description;VARCHAR(100);No;—;—;—;Descripción del registro.
+holidays;scope;VARCHAR(20);No;—;NACIONAL;NACIONAL;Ámbito del feriado: nacional, regional o institucional.
+revoked_tokens;jti;VARCHAR(64);No;PK;—;—;"Identificador único del JWT revocado; clave primaria."
+revoked_tokens;revoked_at;TIMESTAMP WITHOUT TIME ZONE;No;—;—;utcnow();Fecha y hora de revocación del JWT.
+revoked_tokens;expires_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Fecha y hora de expiración informativa del JWT.
+roles;id;INTEGER;No;PK;Secuencia SERIAL (roles_id_seq);—;Identificador primario del registro.
+roles;name;VARCHAR(50);No;UNIQUE;—;—;Nombre del registro o elemento.
+roles;description;VARCHAR(255);Sí;—;—;—;Descripción del registro.
+system_settings;id;INTEGER;No;PK;Secuencia SERIAL (system_settings_id_seq);—;Identificador primario del registro.
+system_settings;key;VARCHAR(80);No;UNIQUE;—;—;Clave única del parámetro de configuración.
+system_settings;value;TEXT;Sí;—;—;—;"Valor textual del parámetro; interpretar según su clave."
+users;id;INTEGER;No;PK;Secuencia SERIAL (users_id_seq);—;Identificador primario del registro.
+users;email;VARCHAR(120);No;UNIQUE;—;—;"Correo electrónico de acceso; debe ser único."
+users;password_hash;VARCHAR(256);No;—;—;—;"Hash de contraseña generado por Werkzeug; nunca contraseña en texto plano."
+users;first_name;VARCHAR(50);No;—;—;—;Nombres del usuario.
+users;last_name;VARCHAR(50);No;—;—;—;Apellidos del usuario.
+users;role_id;INTEGER;No;FK → roles.id;—;—;Perfil de autorización asignado al usuario.
+users;is_active;BOOLEAN;Sí;—;—;True;Indica si la cuenta está habilitada.
+users;created_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de creación.
+users;failed_attempts;INTEGER;No;—;0;0;Intentos consecutivos fallidos de acceso.
+users;locked_until;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Fecha y hora hasta la cual se bloquea el acceso.
+users;suspended_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Fecha y hora de suspensión por política de seguridad.
+users;reset_code_hash;VARCHAR(256);Sí;—;—;—;"Hash del código de recuperación; dato sensible."
+users;reset_code_expires;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Caducidad del código de recuperación.
+users;reset_code_attempts;INTEGER;No;—;0;0;Intentos de validación del código de recuperación.
+users;reset_code_sent_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;"Último envío del código; controla la espera entre reenvíos."
+audit_logs;id;INTEGER;No;PK;Secuencia SERIAL (audit_logs_id_seq);—;Identificador primario del registro.
+audit_logs;user_id;INTEGER;Sí;FK → users.id;—;—;Usuario asociado al registro.
+audit_logs;action;VARCHAR(255);No;—;—;—;Descripción de la acción auditada.
+audit_logs;entity_type;VARCHAR(50);Sí;—;—;—;Tipo de entidad afectada.
+audit_logs;entity_id;INTEGER;Sí;—;—;—;"Identificador lógico de la entidad afectada; no es FK genérica."
+audit_logs;ip_address;VARCHAR(50);Sí;—;—;—;IP registrada para auditoría.
+audit_logs;timestamp;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de la acción auditada.
+notifications;id;INTEGER;No;PK;Secuencia SERIAL (notifications_id_seq);—;Identificador primario del registro.
+notifications;user_id;INTEGER;No;FK → users.id;—;—;Usuario asociado al registro.
+notifications;message;VARCHAR(255);No;—;—;—;Texto de la notificación al usuario.
+notifications;is_read;BOOLEAN;Sí;—;—;False;Indica si la notificación fue leída.
+notifications;created_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de creación.
+students;id;INTEGER;No;PK;Secuencia SERIAL (students_id_seq);—;Identificador primario del registro.
+students;user_id;INTEGER;No;"FK → users.id; UNIQUE";—;—;Usuario asociado al registro.
+students;student_code;VARCHAR(20);No;UNIQUE;—;—;Código académico único del tesista.
+students;faculty;VARCHAR(100);No;—;—;—;Facultad a la que pertenece el tesista.
+students;school;VARCHAR(100);No;—;—;—;Escuela o unidad académica.
+teachers;id;INTEGER;No;PK;Secuencia SERIAL (teachers_id_seq);—;Identificador primario del registro.
+teachers;user_id;INTEGER;No;"FK → users.id; UNIQUE";—;—;Usuario asociado al registro.
+teachers;teacher_code;VARCHAR(20);No;UNIQUE;—;—;Código institucional único del docente.
+teachers;department;VARCHAR(100);No;—;—;—;Departamento académico del docente.
+teachers;academic_degree;VARCHAR(50);Sí;—;—;—;Grado académico declarado.
+teachers;category;VARCHAR(20);Sí;—;AUXILIAR;—;"Categoría o clasificación del registro; ver reglas por tabla."
+teachers;research_line;VARCHAR(150);Sí;—;—;Psicología Clínica y de la Salud;Línea de investigación declarada.
+teachers;max_advising_capacity;INTEGER;Sí;—;—;5;Capacidad máxima configurada de asesorías.
+theses;id;INTEGER;No;PK;Secuencia SERIAL (theses_id_seq);—;Identificador primario del registro.
+theses;title;VARCHAR(255);No;—;—;—;Título de la tesis.
+theses;advisor_teacher_id;INTEGER;Sí;FK → teachers.id;—;—;"Asesor vinculado por identificador; fuente de autorización."
+theses;advisor_name;VARCHAR(255);Sí;—;—;—;"Nombre de asesor para presentación; no concede permisos por sí solo."
+theses;expediente_code;VARCHAR(100);Sí;—;—;—;Código del expediente académico.
+theses;letter_number;VARCHAR(100);Sí;—;—;—;Número de carta de aceptación del proyecto.
+theses;fut_request;VARCHAR(255);Sí;—;—;—;Petición formulada en el Formulario Único de Trámite.
+theses;fut_authority;VARCHAR(255);Sí;—;—;—;Autoridad a la que se dirige el FUT.
+theses;fut_applicant_type;VARCHAR(30);Sí;—;—;—;Tipo de solicitante del FUT.
+theses;fut_applicant_type_other;VARCHAR(120);Sí;—;—;—;Detalle de otro tipo de solicitante.
+theses;fut_dni;VARCHAR(15);Sí;—;—;—;"Documento de identidad declarado en el FUT; dato personal."
+theses;fut_phone;VARCHAR(30);Sí;—;—;—;"Teléfono declarado en el FUT; dato personal."
+theses;fut_address;VARCHAR(255);Sí;—;—;—;"Dirección declarada en el FUT; dato personal."
+theses;fut_email;VARCHAR(120);Sí;—;—;—;Correo de contacto declarado en el FUT.
+theses;fut_grounds;TEXT;Sí;—;—;—;Fundamentos de la solicitud del FUT.
+theses;fut_place_date;VARCHAR(150);Sí;—;—;—;Lugar y fecha declarados en el FUT.
+theses;fut_signature_name;VARCHAR(150);Sí;—;—;—;Nombre del firmante del FUT.
+theses;fut_signature_data;TEXT;Sí;—;—;—;"Contenido de la firma del FUT; dato sensible."
+theses;fut_declaration;BOOLEAN;No;—;false;False;Aceptación de la declaración del formulario.
+theses;fut_signed_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Fecha y hora de firma del FUT.
+theses;student_id;INTEGER;No;FK → students.id;—;—;Tesista relacionado con el registro.
+theses;status;VARCHAR(50);Sí;—;—;REGISTRADO;"Estado del registro; su dominio depende de la tabla y del servicio."
+theses;submission_date;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de presentación inicial del expediente.
+theses;approval_date;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Fecha y hora de aprobación del expediente.
+theses;file_path;VARCHAR(255);Sí;—;—;—;"Ruta del archivo físico; no contiene sus bytes."
+theses;stage;INTEGER;Sí;—;—;1;Número de etapa académica del expediente.
+theses;current_stage;VARCHAR(20);Sí;—;—;PROYECTO;Código de la etapa actual: PROYECTO, BORRADOR o SUSTENTACION.
+theses;stage_status;VARCHAR(20);Sí;—;—;EN_REVISION;Estado general de la etapa actual del expediente.
+theses;formal_review_status;VARCHAR(20);Sí;—;—;PENDIENTE;Estado de la revisión formal por Secretaría.
+theses;formal_review_note;TEXT;Sí;—;—;—;Nota u observación de la revisión formal.
+theses;formal_review_by;INTEGER;Sí;—;—;—;Identificador de quien registró la revisión formal.
+theses;formal_review_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Fecha y hora de revisión formal.
+theses;cut_code;VARCHAR(50);Sí;—;—;—;Código Único de Trámite del expediente.
+theses;academic_line;VARCHAR(10);Sí;—;—;M2.1;Subproceso académico configurado (M2.1 / M2.2).
+theses;program_type;VARCHAR(150);Sí;—;—;Maestría en Psicología;Programa de posgrado del expediente.
+theses;research_line;VARCHAR(150);Sí;—;—;Psicología Clínica y de la Salud;Línea de investigación declarada.
+theses;turnitin_percentage;FLOAT;Sí;—;—;—;Porcentaje de similitud declarado o registrado.
+theses;turnitin_status;VARCHAR(50);Sí;—;—;PENDIENTE;Estado de validación del control de similitud.
+theses;turnitin_file_path;VARCHAR(255);Sí;—;—;—;Ruta del reporte físico de similitud.
+theses;ethics_approved;BOOLEAN;Sí;—;—;False;Indica conformidad de la revisión ética.
+theses;ethics_checklist;TEXT;Sí;—;—;—;Contenido del checklist ético almacenado como texto.
+theses;resolution_number;VARCHAR(100);Sí;—;—;—;Número de resolución académica.
+theses;resolution_date;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Fecha y hora de resolución.
+theses;defense_date;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Fecha y hora programada de sustentación.
+theses;defense_modality;VARCHAR(50);Sí;—;—;PRESENCIAL;Modalidad de sustentación.
+theses;defense_location;VARCHAR(255);Sí;—;—;—;Lugar o referencia de acceso a la sustentación.
+theses;defense_result;VARCHAR(50);Sí;—;—;—;Resultado final de sustentación.
+theses;defense_score;FLOAT;Sí;—;—;—;Calificación de sustentación.
+theses;defense_act_number;VARCHAR(100);Sí;—;—;—;Número del acta de sustentación.
+theses;defense_act_signed;BOOLEAN;Sí;—;—;False;Indica si se registró acta firmada.
+theses;repository_status;VARCHAR(50);Sí;—;—;PENDIENTE;Estado de publicación o depósito en repositorio.
+theses;repository_url;VARCHAR(255);Sí;—;—;—;Dirección de publicación institucional.
+ai_predictions;id;INTEGER;No;PK;Secuencia SERIAL (ai_predictions_id_seq);—;Identificador primario del registro.
+ai_predictions;thesis_id;INTEGER;No;FK → theses.id;—;—;Expediente de tesis al que pertenece el registro.
+ai_predictions;model_name;VARCHAR(100);No;—;—;—;Identificador del modelo IA.
+ai_predictions;prediction_result;TEXT;No;—;—;—;Resultado del análisis serializado como texto.
+ai_predictions;confidence_score;FLOAT;Sí;—;—;—;Valor de confianza del resultado, si corresponde.
+ai_predictions;created_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de creación.
+dictamenes;id;INTEGER;No;PK;Secuencia SERIAL (dictamenes_id_seq);—;Identificador primario del registro.
+dictamenes;thesis_id;INTEGER;No;"FK → theses.id; UNIQUE";—;—;Expediente de tesis al que pertenece el registro.
+dictamenes;document_path;VARCHAR(255);No;—;—;—;Ruta del documento de dictamen.
+dictamenes;issued_date;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de emisión.
+dictamenes;result;VARCHAR(50);No;—;—;—;Resultado consignado en el dictamen.
+stage_steps;id;INTEGER;No;PK;Secuencia SERIAL (stage_steps_id_seq);—;Identificador primario del registro.
+stage_steps;thesis_id;INTEGER;No;"FK → theses.id; ON DELETE CASCADE";—;—;Expediente de tesis al que pertenece el registro.
+stage_steps;stage_code;VARCHAR(30);No;—;—;—;Código de la etapa a la que pertenece el paso.
+stage_steps;step_code;VARCHAR(40);No;—;—;—;Código del paso en la definición de workflow.
+stage_steps;order_index;INTEGER;No;—;—;—;Orden del paso o etapa en el flujo.
+stage_steps;status;VARCHAR(20);No;—;—;pendiente;"Estado del registro; su dominio depende de la tabla y del servicio."
+stage_steps;cycles;INTEGER;No;—;—;0;Cantidad de ciclos de observaciones del paso.
+stage_steps;decision;VARCHAR(20);Sí;—;—;—;Decisión registrada para el paso.
+stage_steps;reference;VARCHAR(100);Sí;—;—;—;Número de resolución o acta indicado por el responsable.
+stage_steps;note;TEXT;Sí;—;—;—;Nota adicional del paso.
+stage_steps;completed_by_user_id;INTEGER;Sí;FK → users.id;—;—;Usuario que completó el paso.
+stage_steps;completed_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Fecha y hora de conclusión.
+stage_steps;created_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de creación.
+thesis_meetings;id;INTEGER;No;PK;Secuencia SERIAL (thesis_meetings_id_seq);—;Identificador primario del registro.
+thesis_meetings;thesis_id;INTEGER;No;"FK → theses.id; ON DELETE CASCADE";—;—;Expediente de tesis al que pertenece el registro.
+thesis_meetings;meeting_date;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de la reunión.
+thesis_meetings;agreement;TEXT;No;—;—;—;Acuerdo o compromiso registrado en reunión.
+thesis_meetings;advisor_signed;BOOLEAN;Sí;—;—;False;Indica conformidad/firma del asesor.
+thesis_meetings;student_signed;BOOLEAN;Sí;—;—;False;Indica conformidad/firma del tesista.
+thesis_meetings;created_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de creación.
+thesis_members;id;INTEGER;No;PK;Secuencia SERIAL (thesis_members_id_seq);—;Identificador primario del registro.
+thesis_members;thesis_id;INTEGER;No;FK → theses.id;—;—;Expediente de tesis al que pertenece el registro.
+thesis_members;student_id;INTEGER;No;FK → students.id;—;—;Tesista relacionado con el registro.
+thesis_members;position;INTEGER;No;—;—;2;Posición del integrante adicional en la tesis grupal.
+thesis_members;created_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de creación.
+thesis_stages;id;INTEGER;No;PK;Secuencia SERIAL (thesis_stages_id_seq);—;Identificador primario del registro.
+thesis_stages;thesis_id;INTEGER;No;"FK → theses.id; ON DELETE CASCADE";—;—;Expediente de tesis al que pertenece el registro.
+thesis_stages;code;VARCHAR(30);No;—;—;—;Código de etapa: PROYECTO, BORRADOR o SUSTENTACION.
+thesis_stages;name;VARCHAR(100);No;—;—;—;Nombre del registro o elemento.
+thesis_stages;order_index;INTEGER;No;—;—;—;Orden del paso o etapa en el flujo.
+thesis_stages;status;VARCHAR(20);Sí;—;—;pendiente;"Estado del registro; su dominio depende de la tabla y del servicio."
+thesis_stages;submitted_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Fecha y hora de envío a trámite/revisión.
+thesis_stages;completed_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Fecha y hora de conclusión.
+thesis_stages;subsanacion_due_date;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Vencimiento de subsanación de observaciones.
+thesis_stages;validated_by_user_id;INTEGER;Sí;FK → users.id;—;—;Usuario que validó la etapa.
+thesis_stages;validated_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Fecha y hora de validación.
+thesis_stages;created_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de creación.
+documents;id;INTEGER;No;PK;Secuencia SERIAL (documents_id_seq);—;Identificador primario del registro.
+documents;thesis_id;INTEGER;No;FK → theses.id;—;—;Expediente de tesis al que pertenece el registro.
+documents;name;VARCHAR(255);No;—;—;—;Nombre del registro o elemento.
+documents;type;VARCHAR(50);Sí;—;—;—;Tipo documental utilizado para clasificar el archivo.
+documents;file_path;VARCHAR(255);No;—;—;—;"Ruta del archivo físico; no contiene sus bytes."
+documents;thesis_stage_id;INTEGER;Sí;"FK → thesis_stages.id; ON DELETE SET NULL";—;—;"Etapa del documento o evento; NULL puede representar un registro sin etapa."
+documents;file_hash;VARCHAR(64);Sí;—;—;—;Huella SHA-256 para integridad del documento.
+documents;mime_type;VARCHAR(120);Sí;—;—;—;Tipo MIME del archivo.
+documents;uploaded_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de carga.
+stage_events;id;INTEGER;No;PK;Secuencia SERIAL (stage_events_id_seq);—;Identificador primario del registro.
+stage_events;thesis_id;INTEGER;No;"FK → theses.id; ON DELETE CASCADE";—;—;Expediente de tesis al que pertenece el registro.
+stage_events;thesis_stage_id;INTEGER;Sí;"FK → thesis_stages.id; ON DELETE SET NULL";—;—;"Etapa del documento o evento; NULL puede representar un registro sin etapa."
+stage_events;actor_user_id;INTEGER;Sí;FK → users.id;—;—;Usuario que ejecutó la acción.
+stage_events;actor_role;VARCHAR(20);Sí;—;—;—;Rol con el que se ejecutó la acción.
+stage_events;event_type;VARCHAR(50);No;—;—;—;Código del evento del flujo.
+stage_events;description;TEXT;No;—;—;—;Descripción del registro.
+stage_events;created_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de creación.
+stage_observations;id;INTEGER;No;PK;Secuencia SERIAL (stage_observations_id_seq);—;Identificador primario del registro.
+stage_observations;thesis_stage_id;INTEGER;No;"FK → thesis_stages.id; ON DELETE CASCADE";—;—;"Etapa del documento o evento; NULL puede representar un registro sin etapa."
+stage_observations;author_user_id;INTEGER;No;FK → users.id;—;—;Usuario autor de la observación.
+stage_observations;author_role;VARCHAR(20);No;—;—;—;Rol con el que se registró la observación.
+stage_observations;category;VARCHAR(30);Sí;—;—;general;"Categoría o clasificación del registro; ver reglas por tabla."
+stage_observations;content;TEXT;No;—;—;—;Texto de la observación de etapa.
+stage_observations;status;VARCHAR(20);Sí;—;—;activa;"Estado del registro; su dominio depende de la tabla y del servicio."
+stage_observations;created_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de creación.
+juries;id;INTEGER;No;PK;Secuencia SERIAL (juries_id_seq);—;Identificador primario del registro.
+juries;thesis_id;INTEGER;No;FK → theses.id;—;—;Expediente de tesis al que pertenece el registro.
+juries;teacher_id;INTEGER;No;FK → teachers.id;—;—;Docente designado para el expediente.
+juries;role;VARCHAR(50);No;—;—;—;Cargo designado: PRESIDENTE, SECRETARIO, VOCAL o ACCESITARIO.
+juries;assigned_date;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de designación.
+juries;status;VARCHAR(50);Sí;—;—;ASIGNADO;"Estado del registro; su dominio depende de la tabla y del servicio."
+juries;acceptance_date;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Fecha y hora de aceptación del cargo.
+juries;acceptance_document_id;INTEGER;Sí;"FK → documents.id; ON DELETE SET NULL";—;—;Documento de aceptación vinculado al cargo.
+juries;reserve_slot;SMALLINT;Sí;—;—;—;"Posición del accesitario: 1 o 2; NULL para titulares."
+juries;replaces_jury_id;INTEGER;Sí;"FK → juries.id; ON DELETE SET NULL";—;—;Designación del titular reemplazado.
+juries;substituted_role;VARCHAR(50);Sí;—;—;—;Cargo titular asumido por el accesitario activado.
+juries;activated_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Fecha y hora de activación formal del accesitario.
+juries;activation_reason;TEXT;Sí;—;—;—;Motivo obligatorio para la activación formal.
+evaluations;id;INTEGER;No;PK;Secuencia SERIAL (evaluations_id_seq);—;Identificador primario del registro.
+evaluations;jury_id;INTEGER;No;FK → juries.id;—;—;Designación de jurado responsable del dictamen.
+evaluations;eval_stage;VARCHAR(20);No;—;—;PROYECTO;"Etapa evaluada; evita mezclar dictámenes de Proyecto, Borrador y Sustentación."
+evaluations;status;VARCHAR(50);Sí;—;—;PENDIENTE;"Estado del registro; su dominio depende de la tabla y del servicio."
+evaluations;start_date;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de inicio de evaluación.
+evaluations;due_date;TIMESTAMP WITHOUT TIME ZONE;No;—;—;—;"Fecha y hora límite de evaluación; obligatoria."
+evaluations;completed_date;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;—;Fecha y hora de cierre del dictamen.
+evaluations;rubric_dominio;INTEGER;Sí;—;—;—;Puntuación de dominio en la rúbrica de sustentación.
+evaluations;rubric_metodologia;INTEGER;Sí;—;—;—;Puntuación de metodología en la rúbrica.
+evaluations;rubric_defensa;INTEGER;Sí;—;—;—;Puntuación de defensa en la rúbrica.
+evaluations;rubric_total;FLOAT;Sí;—;—;—;Total de la rúbrica calculado por el servicio.
+evaluations;comments;TEXT;Sí;—;—;—;Comentarios generales del evaluador.
+observations;id;INTEGER;No;PK;Secuencia SERIAL (observations_id_seq);—;Identificador primario del registro.
+observations;evaluation_id;INTEGER;No;FK → evaluations.id;—;—;Evaluación a la que pertenece la observación.
+observations;description;TEXT;No;—;—;—;Descripción del registro.
+observations;page_number;INTEGER;Sí;—;—;—;Página a la que se refiere la observación.
+observations;line_number;INTEGER;Sí;—;—;—;Línea a la que se refiere la observación.
+observations;eval_stage;VARCHAR(20);Sí;—;—;—;"Etapa evaluada; evita mezclar dictámenes de Proyecto, Borrador y Sustentación."
+observations;created_at;TIMESTAMP WITHOUT TIME ZONE;Sí;—;—;utcnow();Fecha y hora de creación.
+observations;status;VARCHAR(50);Sí;—;—;ACTIVA;"Estado del registro; su dominio depende de la tabla y del servicio."
