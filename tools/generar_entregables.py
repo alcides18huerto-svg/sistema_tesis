@@ -448,6 +448,7 @@ def main():
         write_word(out / (stem + ".md"), out / (stem + ".docx"), landscape)
 
     names = set(git("ls-files").splitlines())
+    names.update(git("ls-files", "--others", "--exclude-standard").splitlines())
     names.update({
         "tools/crear_administrador_inicial.py", "tools/generar_entregables.py",
         "tools/requirements-entregables.txt",
@@ -468,7 +469,14 @@ def main():
     manifest = {
         "proyecto": "SISTEMA-TESIS-UNHEVAL", "generado_utc": datetime.now(timezone.utc).isoformat(),
         "revision_git_referencia": revision,
-        "estado_git_al_generar": git("status", "--porcelain"),
+        "cambios_fuente_al_generar": sorted(
+            name for name in (
+                set(git("diff", "--name-only").splitlines())
+                | set(git("diff", "--cached", "--name-only").splitlines())
+                | set(git("ls-files", "--others", "--exclude-standard").splitlines())
+            )
+            if safe_source(name)
+        ),
         "tablas": len(tables), "campos": len(rows), "archivos_codigo_fuente": len(source_names),
         "origen": "Modelos SQLAlchemy actuales; sin conexión a la base de datos.",
         "sha256": {name: hashlib.sha256((out / name).read_bytes()).hexdigest() for name in filenames},
