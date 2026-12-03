@@ -16,7 +16,7 @@
 const STAGES = {
     PROYECTO: { order: 0, label: '1. Proyecto', fullLabel: 'Proyecto de Trabajo', days: 15, mode: 'observations', icon: 'file-edit' },
     BORRADOR: { order: 1, label: '2. Borrador', fullLabel: 'Borrador de Tesis', days: 15, mode: 'observations', icon: 'book-open', duration: '18 meses' },
-    SUSTENTACION: { order: 2, label: '3. Sustentación', fullLabel: 'Sustentación', days: 5, mode: 'rubric', icon: 'presentation' },
+    SUSTENTACION: { order: 2, label: '3. Sustentación', fullLabel: 'Sustentación', days: 15, mode: 'rubric', icon: 'presentation' },
 };
 const STAGE_KEYS = Object.keys(STAGES);
 
@@ -155,9 +155,7 @@ function renderThesesTable(list) {
     }
 
     tbody.innerHTML = list.map(t => {
-        const light = UI.normalizeTrafficLight(t.traffic_light);
-        const stageCfg = STAGES[t.current_stage] || STAGES.PROYECTO;
-        const dl = UI.deadlineState(light.remaining_days, stageCfg.days);
+        const dl = UI.reviewDeadlineInfo(t);
         const code = UI.expedientCode(t.id);
         const evalDone = ['APROBADO', 'OBSERVADO', 'RECHAZADO'].includes(t.my_evaluation_status);
         const stageBadge = renderStageBadge(t.current_stage);
@@ -183,7 +181,7 @@ function renderThesesTable(list) {
                     <span class="badge ${dl.badge}">
                         <i data-lucide="clock"></i> ${UI.escapeHTML(dl.label)}
                     </span>
-                    <div class="progress is-${dl.tone}"><span style="width:${dl.progress}%"></span></div>
+                    ${dl.hasDeadline ? `<div class="progress is-${dl.tone}"><span style="width:${dl.progress}%"></span></div>` : ''}
                 </div>
             </td>
             <td class="col-actions is-wrap">
@@ -380,17 +378,14 @@ function renderThesisMeta(t) {
     setText('thesisProgram', t.program_type || '—');
     setText('thesisSubmissionDate', UI.formatDateTime(t.submission_date));
 
-    const stage = getActiveStage() || t.current_stage || 'PROYECTO';
-    const stageCfg = STAGES[stage] || STAGES.PROYECTO;
-
     // Plazo restante (dinámico por etapa)
-    const light = UI.normalizeTrafficLight(t.traffic_light);
-    const dl = UI.deadlineState(light.remaining_days, stageCfg.days);
+    const dl = UI.reviewDeadlineInfo(t);
 
     setText('thesisDeadlineText', dl.label);
 
     const bar = document.getElementById('thesisDeadlineBar');
     if (bar) {
+        bar.hidden = !dl.hasDeadline;
         bar.className = `progress is-${dl.tone}`;
         const fill = bar.querySelector('span');
         if (fill) fill.style.width = `${dl.progress}%`;
@@ -562,7 +557,10 @@ async function prepareDocumentLink(elementId, documentId, asDownload) {
 /* ===================================================================== */
 
 /** Estado de la vista de evaluación. */
-const EvaluationState = { thesisId: null, evaluation: null, stage: null, signedReportId: null };
+const EvaluationState = {
+    thesisId: null, evaluation: null, stage: null, signedReportId: null,
+    readOnly: false, observationSaving: false, dictamenSaving: false,
+};
 
 async function initEvaluationView() {
     const params = new URLSearchParams(window.location.search);
@@ -656,6 +654,7 @@ async function resolvePendingEvaluation(thesisId, stage) {
 
     const isClosed = !!evaluation.completed_date
         || evaluation.status === 'APROBADO'
+        || evaluation.status === 'OBSERVADO'
         || evaluation.status === 'RECHAZADO';
 
     EvaluationState.evaluation = evaluation;
@@ -711,6 +710,7 @@ function rotateObservationInput(status) {
 }
 
 function disableEvaluationForm(disabled) {
+    EvaluationState.readOnly = disabled;
     const button = document.getElementById('btnSubmitEval');
     if (button) button.disabled = disabled;
     const add = document.getElementById('addObsBtn');
@@ -719,6 +719,9 @@ function disableEvaluationForm(disabled) {
     document.querySelectorAll('.rubric-input').forEach(el => { el.disabled = disabled; });
     const comments = document.getElementById('comments');
     if (comments) comments.disabled = disabled;
+    document.querySelectorAll(
+        '#obsInput, #obsPage, #signedReportFile, input[name="result"], .obs-remove'
+    ).forEach(el => { el.disabled = disabled; });
 }
 
 /** Carga las observaciones ya registradas en el backend. */
@@ -730,7 +733,9 @@ async function loadObservations(evaluationId) {
     list.innerHTML = '';
 
     if (Array.isArray(data)) {
-        data.forEach(obs => list.appendChild(createObservationNode(obs.description, obs.page_number, obs.id)));
+        data.forEach(obs => list.appendChild(createObservationNode(
+            obs.description, obs.page_number, obs.id, obs.can_delete === true,
+        )));
     }
 
     refreshObservationsState();
@@ -750,40 +755,49 @@ async function addObservation() {
         return;
     }
 
-    if (!EvaluationState.evaluation) {
+    if (!EvaluationState.evaluation || EvaluationState.readOnly) {
         UI.notify('No hay una evaluación activa para registrar observaciones.', 'error');
         return;
     }
+    if (EvaluationState.observationSaving || EvaluationState.dictamenSaving) return;
 
     const pageNumber = pageInput && pageInput.value ? Number(pageInput.value) : null;
-
-    UI.setLoading(button, true, 'Guardando…');
-
-    const response = await api.post(
-        `/evaluations/${EvaluationState.evaluation.id}/observations`,
-        { description, page_number: pageNumber }
-    );
-
-    UI.setLoading(button, false);
-
-    if (response && response.error) {
-        UI.notify(`No se pudo registrar la observación: ${response.error}`, 'error');
+    if (pageNumber !== null && (!Number.isInteger(pageNumber) || pageNumber < 1)) {
+        UI.notify('La página debe ser un entero positivo.', 'error');
         return;
     }
 
-    const list = document.getElementById('obsList');
-    list?.appendChild(createObservationNode(description, pageNumber, response.observation_id));
-
-    if (input) input.value = '';
-    if (pageInput) pageInput.value = '';
-
-    refreshObservationsState();
-    UI.refreshIcons();
-    UI.notify('Observación registrada correctamente.', 'success');
+    EvaluationState.observationSaving = true;
+    UI.setLoading(button, true, 'Guardando…');
+    try {
+        const response = await api.post(
+            `/evaluations/${EvaluationState.evaluation.id}/observations`,
+            { description, page_number: pageNumber }
+        );
+        if (!response || response.error || !response.observation_id) {
+            throw new Error(response?.error || 'Respuesta inválida del servidor.');
+        }
+        EvaluationState.evaluation.status = response.evaluation_status || 'EN_CURSO';
+        const list = document.getElementById('obsList');
+        list?.appendChild(createObservationNode(
+            description, pageNumber, response.observation_id, response.can_delete === true,
+        ));
+        if (input) input.value = '';
+        if (pageInput) pageInput.value = '';
+        refreshObservationsState();
+        UI.refreshIcons();
+        UI.notify('Observación preliminar guardada. Envíe el dictamen para finalizar la revisión.', 'success');
+    } catch (err) {
+        UI.notify(`No se pudo registrar la observación: ${err.message}`, 'error');
+    } finally {
+        EvaluationState.observationSaving = false;
+        UI.setLoading(button, false);
+        if (button) button.disabled = EvaluationState.readOnly;
+    }
 }
 
 /** Nodo de lista para una observación (nueva o existente). */
-function createObservationNode(description, pageNumber, id) {
+function createObservationNode(description, pageNumber, id, canDelete = false) {
     const li = document.createElement('li');
     li.className = 'list-item';
     if (id) li.dataset.observationId = id;
@@ -802,13 +816,32 @@ function createObservationNode(description, pageNumber, id) {
                 <span class="text-muted" style="font-size:.6875rem">${UI.escapeHTML(page)}</span>
             </div>
         </div>
-        <button type="button" class="btn btn-ghost btn-icon btn-ghost-danger obs-remove shrink-0" title="Quitar de la lista">
+        ${canDelete && !EvaluationState.readOnly ? `<button type="button"
+            class="btn btn-ghost btn-icon btn-ghost-danger obs-remove shrink-0"
+            title="Eliminar observación preliminar" aria-label="Eliminar observación preliminar">
             <i data-lucide="trash-2" width="15" height="15"></i>
-        </button>`;
+        </button>` : ''}`;
 
-    li.querySelector('.obs-remove')?.addEventListener('click', () => {
-        li.remove();
-        refreshObservationsState();
+    const evaluationId = EvaluationState.evaluation?.id;
+    li.querySelector('.obs-remove')?.addEventListener('click', async (event) => {
+        if (!evaluationId || !id || EvaluationState.readOnly
+                || EvaluationState.observationSaving || EvaluationState.dictamenSaving) return;
+        const button = event.currentTarget;
+        EvaluationState.observationSaving = true;
+        UI.setLoading(button, true);
+        try {
+            const response = await api.delete(`/evaluations/${evaluationId}/observations/${id}`);
+            if (!response || response.error) throw new Error(response?.error || 'Respuesta inválida del servidor.');
+            li.remove();
+            refreshObservationsState();
+            UI.notify('Observación preliminar eliminada.', 'success');
+        } catch (err) {
+            UI.notify(`No se pudo eliminar la observación: ${err.message}`, 'error');
+        } finally {
+            EvaluationState.observationSaving = false;
+            UI.setLoading(button, false);
+            button.disabled = EvaluationState.readOnly;
+        }
     });
 
     return li;
@@ -963,6 +996,11 @@ async function uploadSignedStageReport() {
 }
 
 async function submitDictamen() {
+    if (EvaluationState.readOnly || EvaluationState.dictamenSaving) return;
+    if (EvaluationState.observationSaving) {
+        UI.notify('Espere a que termine de guardar o eliminar la observación.', 'info');
+        return;
+    }
     const selected = document.querySelector('input[name="result"]:checked');
     if (!selected) {
         UI.notify('Seleccione un resultado para el dictamen.', 'error');
@@ -1013,22 +1051,23 @@ async function submitDictamen() {
         if (Object.keys(rubric).length > 0) payload.rubric = rubric;
     }
 
-    const response = await api.post(
-        `/evaluations/${EvaluationState.evaluation.id}/complete`,
-        payload
-    );
-
-    UI.setLoading(button, false);
-
-    if (response && response.error) {
-        UI.notify(`No se pudo registrar el dictamen: ${response.error}`, 'error');
-        return;
+    EvaluationState.dictamenSaving = true;
+    try {
+        const response = await api.post(
+            `/evaluations/${EvaluationState.evaluation.id}/complete`, payload
+        );
+        if (!response || response.error) throw new Error(response?.error || 'Respuesta inválida del servidor.');
+        EvaluationState.evaluation.status = result;
+        UI.notify(`Dictamen "${result}" registrado exitosamente para ${stageCfg.fullLabel}.`, 'success');
+        disableEvaluationForm(true);
+        setTimeout(() => { window.location.href = 'listado.php'; }, 1200);
+    } catch (err) {
+        UI.notify(`No se pudo registrar el dictamen: ${err.message}`, 'error');
+    } finally {
+        EvaluationState.dictamenSaving = false;
+        UI.setLoading(button, false);
+        if (button) button.disabled = EvaluationState.readOnly;
     }
-
-    UI.notify(`Dictamen "${result}" registrado exitosamente para ${stageCfg.fullLabel}.`, 'success');
-
-    disableEvaluationForm(true);
-    setTimeout(() => { window.location.href = 'listado.php'; }, 1200);
 }
 
 /* ===================================================================== */

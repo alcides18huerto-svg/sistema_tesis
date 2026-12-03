@@ -118,7 +118,7 @@ include '../includes/sidebar.php';
      role="dialog" aria-modal="true" aria-labelledby="agendaActaTitle">
     <div class="relative w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
         <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
-            <div class="section-title"><i data-lucide="file-signature" width="17" height="17" style="color:var(--c-primary)"></i>Acta de sustentación</div>
+            <div id="agendaActaTitle" class="section-title"><i data-lucide="file-signature" width="17" height="17" style="color:var(--c-primary)"></i>Acta de sustentación</div>
             <button type="button" class="btn btn-outline btn-icon btn-sm" onclick="closeAgendaActa()" aria-label="Cerrar"><i data-lucide="x" width="16" height="16"></i></button>
         </div>
         <div id="agendaActaBody" class="card-body stack-sm" style="padding:1.25rem"></div>

@@ -166,13 +166,13 @@
         const total = totalDays || 15;
 
         if (remainingDays === null || remainingDays === undefined) {
-            return { tone: 'success', badge: 'badge-success', label: 'Plazo vigente', progress: 100 };
+            return { tone: 'neutral', badge: 'badge-neutral', label: 'Sin plazo asignado', progress: 0 };
         }
 
         const pct = Math.max(0, Math.min(100, Math.round((remainingDays / total) * 100)));
 
         if (remainingDays <= 0) {
-            return { tone: 'danger', badge: 'badge-danger', label: 'Plazo vencido', progress: 0 };
+            return { tone: 'warning', badge: 'badge-warning', label: '0 días hábiles restantes', progress: 0 };
         }
         if (remainingDays <= 2) {
             return { tone: 'danger', badge: 'badge-danger', label: `Crítico · ${remainingDays} día(s)`, progress: pct };
@@ -183,18 +183,57 @@
         return { tone: 'success', badge: 'badge-success', label: `${remainingDays} días restantes`, progress: pct };
     }
 
-    /**
-     * Semáforo del plazo ya resuelto según el estado del expediente.
-     * Un expediente dictaminado (aprobado/rechazado) o sin evaluaciones
-     * asignadas no tiene plazo vigente: devuelve null para no mostrar días.
-     * @returns {{tone:string, badge:string, label:string, progress:number}|null}
+    /** Presentación compartida del vencimiento resuelto por el backend.
+     * Ausencia de plazo NO equivale a cero días; cero NO equivale a vencido.
      */
-    function reviewDeadline(thesis) {
+    function reviewDeadlineInfo(thesis) {
         const status = String((thesis && thesis.status) || '').toUpperCase();
-        if (status === 'APROBADO' || status === 'RECHAZADO') return null;
-        const light = normalizeTrafficLight(thesis && thesis.traffic_light);
-        if (light.remaining_days === null || light.remaining_days === undefined) return null;
-        return deadlineState(light.remaining_days, 15);
+        const light = thesis && thesis.traffic_light;
+        const closed = status === 'RECHAZADO' || status === 'SUSTENTADO';
+        if (closed || !light || typeof light !== 'object'
+                || !Number.isFinite(light.remaining_days) || light.remaining_days < 0) {
+            const reviewed = closed || status === 'APROBADO';
+            return {
+                hasDeadline: false, tone: reviewed ? 'success' : 'neutral',
+                badge: reviewed ? 'badge-success' : 'badge-neutral',
+                label: status === 'RECHAZADO' ? 'Trámite rechazado'
+                    : status === 'SUSTENTADO' ? 'Sustentación finalizada'
+                        : reviewed ? 'Revisado' : 'Sin plazo asignado',
+                remaining: null, elapsed: null, progress: 0, overdue: false, risk: false,
+            };
+        }
+        const configured = light.plazo_dias_habiles || light.business_days_deadline;
+        const total = Number.isInteger(configured) && configured > 0 ? configured : 15;
+        const remaining = light.remaining_days;
+        const elapsed = Math.max(0, Math.min(total, total - remaining));
+        const overdue = light.is_overdue === true || light.state === 'VENCIDO' || light.color === 'VENCIDO';
+        const dueToday = !overdue && (light.is_due_today === true
+            || (light.due_date && light.due_date === light.from_date));
+        const lateDays = Number.isFinite(light.overdue_days) ? Math.max(0, light.overdue_days) : 0;
+        const tone = overdue || remaining <= 2 ? 'danger' : remaining <= 5 ? 'warning' : 'success';
+        let label;
+        if (overdue) {
+            label = 'Plazo vencido' + (lateDays > 0
+                ? ` · ${lateDays} día${lateDays === 1 ? '' : 's'} hábil${lateDays === 1 ? '' : 'es'} de retraso` : '');
+        } else if (dueToday) {
+            label = 'Vence hoy';
+        } else if (remaining === 0) {
+            label = light.due_date
+                ? `0 días hábiles restantes · límite ${light.due_date}`
+                : '0 días hábiles restantes · consulte el vencimiento';
+        } else {
+            label = `${elapsed}/${total} días hábiles · ${remaining === 1 ? 'queda' : 'quedan'} ${remaining}`;
+        }
+        return {
+            hasDeadline: true, tone, badge: `badge-${tone}`, label,
+            elapsed, remaining, overdue, risk: !overdue && remaining <= 5,
+            progress: Math.round((elapsed / total) * 100),
+        };
+    }
+
+    function reviewDeadline(thesis) {
+        const info = reviewDeadlineInfo(thesis);
+        return info.hasDeadline ? info : null;
     }
 
     /** Badge de estado del expediente (EN_REVISION, APROBADO, ...). */
@@ -437,7 +476,7 @@
     // API pública
     window.UI = {
         escapeHTML, escapeAttr, refreshIcons, notify, toastHost,
-        normalizeTrafficLight, deadlineState, reviewDeadline, statusBadge,
+        normalizeTrafficLight, deadlineState, reviewDeadline, reviewDeadlineInfo, statusBadge,
         initials, formatDate, formatDateTime, expedientCode, expedienteCode,
         currentStage, STAGE_CODES,
         emptyState, setLoading, session,

@@ -147,6 +147,26 @@ class BusinessDaysService:
         }
 
     @classmethod
+    def deadline_status(cls, due_datetime: datetime, now: datetime = None) -> dict:
+        """Respeta el mismo instante UTC persistido que bloquea un dictamen.
+
+        Cero días hábiles no implica vencimiento: puede vencer hoy, quedar
+        horas disponibles o no haber días hábiles entre dos fechas.
+        """
+        now = now or datetime.utcnow()
+        info = cls.business_day_status(due_datetime.date(), now.date())
+        overdue = now > due_datetime
+        if overdue:
+            info.update(state="VENCIDO", color="VENCIDO", badge="🔴 Vencido")
+        info.update({
+            "is_overdue": overdue,
+            "is_due_today": not overdue and due_datetime.date() == now.date(),
+            "due_datetime": due_datetime.strftime("%Y-%m-%d %H:%M"),
+            "plazo_dias_habiles": cls.get_business_days_deadline(),
+        })
+        return info
+
+    @classmethod
     def get_traffic_light_status(cls, due_date: date, from_date: date = None) -> dict:
         """Alias de retrocompatibilidad: conserva color/badge/remaining_days."""
         return cls.business_day_status(due_date, from_date)

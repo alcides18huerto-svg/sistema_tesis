@@ -3,8 +3,9 @@ from backend.models.thesis import Thesis
 from backend.models.student import Student
 from backend.models.teacher import Teacher
 from backend.models.evaluation import Evaluation
+from backend.models.jury import Jury
 from backend.models.user import User
-from backend.services.business_days_service import BusinessDaysService
+from backend.services.deadline_service import DeadlineService
 from backend.utils.decorators import token_required, role_required
 from backend.utils.constants import ROLE_ADMIN, ROLE_SECRETARIA
 from sqlalchemy import func
@@ -22,10 +23,7 @@ def get_overview():
     total_students = Student.query.count()
     total_teachers = Teacher.query.count()
 
-    overdue_evaluations = Evaluation.query.filter(
-        Evaluation.due_date < func.now(),
-        Evaluation.status.in_(["PENDIENTE", "EN_CURSO"])
-    ).count()
+    overdue_evaluations = len(DeadlineService.overdue_evaluations())
 
     return jsonify({
         "total_theses": total_theses,
@@ -41,16 +39,12 @@ def get_overview():
 def get_traffic_light_report():
     # Solo expedientes con el plazo aún vigente: uno ya dictaminado (aprobado
     # o rechazado) no debe aparecer con "días restantes".
-    theses = Thesis.query.filter(Thesis.status.in_(["EN_REVISION", "REGISTRADO"])).all()
+    theses = Thesis.query.filter(
+        Thesis.status.in_(["EN_REVISION", "REGISTRADO", "OBSERVADO", "APROBADO"])
+    ).all()
     result = []
     for t in theses:
-        traffic_light = None
-        for jury in t.juries:
-            evaluations = jury.evaluations or []
-            eval_entry = evaluations[0] if evaluations else None
-            if eval_entry and eval_entry.due_date:
-                traffic_light = BusinessDaysService.get_traffic_light_status(eval_entry.due_date.date())
-                break
+        traffic_light = DeadlineService.review_deadline(t)
 
         author_name = "N/A"
         if t.author and t.author.user:
@@ -186,17 +180,12 @@ def export_pdf(report_type):
         titulo = 'Reporte de Control de Plazos Normativos'
         lines.append(f"{'ID':<6}{'ESTADO':<14}{'SEMAFORO':<12}TITULO")
         lines.append('-' * 90)
-        for t in Thesis.query.filter(Thesis.status.in_(['EN_REVISION', 'REGISTRADO'])).all():
+        for t in Thesis.query.filter(
+                Thesis.status.in_(['EN_REVISION', 'REGISTRADO', 'OBSERVADO', 'APROBADO'])).all():
             light = '-'
-            for jury in t.juries:
-                ev = (jury.evaluations or [None])[0]
-                if ev and ev.due_date:
-                    info = BusinessDaysService.get_traffic_light_status(ev.due_date.date())
-                    if isinstance(info, dict):
-                        light = info.get('badge') or info.get('color') or info.get('label') or str(info)
-                    else:
-                        light = str(info)
-                    break
+            info = DeadlineService.review_deadline(t)
+            if info:
+                light = info.get('badge') or info.get('color') or '-'
             lines.append(f"{t.id:<6}{(t.status or '-'):<14}{str(light):<12}{(t.title or '')[:50]}")
 
     elif tipo == 'auditoria':
@@ -262,19 +251,17 @@ def _compute_posgrado_stats():
     stages_data = {i: {"total": 0, "in_time": 0, "overdue": 0} for i in range(1, 7)}
 
     now = datetime.utcnow()
+    overdue_evals = DeadlineService.overdue_evaluations(now)
+    overdue_thesis_ids = {
+        jury.thesis_id for ev in overdue_evals
+        if (jury := Jury.query.get(ev.jury_id)) is not None
+    }
     for t in all_theses:
         stg = getattr(t, 'stage', 1) or 1
         if stg not in stages_data:
             stg = 1
 
-        is_overdue = False
-        # Plazo de revisión de jurados o tiempo general
-        if t.juries:
-            for j in t.juries:
-                eval_entry = j.evaluations[0] if j.evaluations else None
-                if eval_entry and eval_entry.due_date and eval_entry.due_date < now and eval_entry.status in ('PENDIENTE', 'EN_CURSO'):
-                    is_overdue = True
-                    break
+        is_overdue = t.id in overdue_thesis_ids
 
         stages_data[stg]["total"] += 1
         if is_overdue:
@@ -284,10 +271,6 @@ def _compute_posgrado_stats():
 
     # Alertas y Cuellos de Botella
     # Jurados con retraso > 15 días hábiles
-    overdue_evals = Evaluation.query.filter(
-        Evaluation.due_date < now,
-        Evaluation.status.in_(["PENDIENTE", "EN_CURSO"])
-    ).all()
     overdue_teachers = set()
     for ev in overdue_evals:
         jury = Jury.query.get(ev.jury_id)

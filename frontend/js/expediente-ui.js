@@ -119,10 +119,10 @@
         const dueText = due ? ` · vence ${due}` : '';
 
         if (state === 'VENCIDO' || deadline.is_overdue) {
-            const days = overdue || 1;
+            const days = Math.max(0, overdue);
             return {
                 tone: 'danger',
-                label: `Vencido hace ${days} día${days === 1 ? '' : 's'} hábil${days === 1 ? '' : 'es'}`,
+                label: days > 0 ? `Vencido hace ${days} día${days === 1 ? '' : 's'} hábil${days === 1 ? '' : 'es'}` : 'Plazo vencido',
                 detail: `Plazo de ${total} días hábiles${dueText}`,
                 icon: 'alarm-clock',
                 days: 0
@@ -132,7 +132,9 @@
         if (state === 'POR_VENCER') {
             const critical = String(deadline.color || '').toUpperCase() === 'ROJO'
                 || remaining <= 2;
-            const label = remaining === 0
+            const dueToday = deadline.is_due_today === true
+                || (deadline.due_date && deadline.due_date === deadline.from_date);
+            const label = remaining === 0 && dueToday
                 ? 'Vence hoy'
                 : `Quedan ${remaining} día${remaining === 1 ? '' : 's'} hábil${remaining === 1 ? '' : 'es'}`;
             return {

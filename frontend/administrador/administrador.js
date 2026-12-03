@@ -849,26 +849,7 @@ function initSupervisionView() {
 }
 
 function supervisionDeadline(t) {
-    const light = (t && t.traffic_light && typeof t.traffic_light === 'object') ? t.traffic_light : {};
-    const status = String((t && t.status) || '').toUpperCase();
-    if (['APROBADO', 'SUSTENTADO', 'RECHAZADO'].includes(status)) {
-        return { badge: 'badge-success', label: 'Revisado', overdue: false, risk: false };
-    }
-    if (light.remaining_days === undefined || light.remaining_days === null) {
-        return { badge: 'badge-neutral', label: 'Sin plazo asignado', overdue: false, risk: false };
-    }
-    const remaining = Math.max(0, Number(light.remaining_days) || 0);
-    const total = Math.max(1, Number(light.plazo_dias_habiles || light.business_days_deadline || 15));
-    const transcurridos = Math.max(0, Math.min(total, total - remaining));
-    const overdue = !!light.is_overdue || light.state === 'VENCIDO' || light.color === 'VENCIDO';
-    return {
-        badge: overdue ? 'badge-danger' : (remaining <= 5 ? 'badge-warning' : 'badge-success'),
-        label: overdue
-            ? `Vencido · ${total}/${total} días`
-            : `${transcurridos}/${total} días · quedan ${remaining}`,
-        overdue,
-        risk: !overdue && remaining <= 5,
-    };
+    return UI.reviewDeadlineInfo(t);
 }
 
 async function loadSupervision() {

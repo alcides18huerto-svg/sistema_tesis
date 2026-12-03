@@ -246,26 +246,8 @@ class StageFlowService:
         revisión: una terna designada antes de la presentación no debe
         arrancar el conteo de días hábiles.
         """
-        from backend.models.evaluation import Evaluation
-        from backend.services.evaluation_service import EvaluationService
-        from backend.services.business_days_service import BusinessDaysService
-        stage = ThesisStage.query.filter_by(thesis_id=thesis.id, code=stage_code).first()
-        if stage is None or stage.submitted_at is None:
-            return None
-        evaluations = EvaluationService.get_by_thesis(thesis.id, stage=stage_code)
-        if not evaluations:
-            return None
-        dues = [e.due_date for e in evaluations if e.due_date]
-        if not dues:
-            return None
-        due = min(dues)
-        info = BusinessDaysService.business_day_status(due.date())
-        info.update({
-            "due_datetime": due.strftime("%Y-%m-%d %H:%M"),
-            "plazo_dias_habiles": BusinessDaysService.get_business_days_deadline(),
-            "stage": stage_code,
-        })
-        return info
+        from backend.services.deadline_service import DeadlineService
+        return DeadlineService.review_deadline(thesis, stage_code)
 
     @staticmethod
     def _subsanacion_deadline(stage):
@@ -273,7 +255,7 @@ class StageFlowService:
         from backend.services.business_days_service import BusinessDaysService
         if stage.status != "observado" or not stage.subsanacion_due_date:
             return None
-        info = BusinessDaysService.business_day_status(stage.subsanacion_due_date.date())
+        info = BusinessDaysService.deadline_status(stage.subsanacion_due_date)
         info.update({
             "due_datetime": stage.subsanacion_due_date.strftime("%Y-%m-%d %H:%M"),
             "plazo_dias_habiles": BusinessDaysService.get_business_days_deadline(),

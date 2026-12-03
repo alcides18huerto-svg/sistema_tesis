@@ -116,21 +116,59 @@ def add_observation(evaluation_id):
         return jsonify({"error": "No puede registrar observaciones en esta etapa: la etapa anterior no ha sido aprobada."}), 409
 
     data = request.get_json() or {}
-    description = data.get('description', '').strip()
+    raw_description = data.get('description', '')
+    if not isinstance(raw_description, str):
+        return jsonify({"error": "La descripción de la observación debe ser texto."}), 400
+    description = raw_description.strip()
     page_number = data.get('page_number')
     line_number = data.get('line_number')
 
     if not description:
         return jsonify({"error": "La descripción de la observación es requerida"}), 400
+    for value in (page_number, line_number):
+        if value is not None and (type(value) is not int or value < 1):
+            return jsonify({"error": "La página y la línea deben ser enteros positivos."}), 400
 
     obs, error = EvaluationService.add_observation(evaluation_id, description, page_number, line_number)
     if error:
         return jsonify({"error": error}), 400
+    AuditService.log(
+        f"Jurado guardó observación preliminar ID {obs.id} de evaluación {evaluation_id}",
+        entity_type="OBSERVATION", entity_id=obs.id,
+    )
 
     return jsonify({
         "message": "Observación registrada exitosamente",
-        "observation_id": obs.id
+        "observation_id": obs.id,
+        "evaluation_status": "EN_CURSO",
+        "can_delete": EvaluationService.can_remove_draft_observation(obs, evaluation),
     }), 201
+
+
+@evaluation_bp.route('/<int:evaluation_id>/observations/<int:observation_id>', methods=['DELETE'])
+@role_required(ROLE_JURADO)
+def delete_draft_observation(evaluation_id, observation_id):
+    """Solo el jurado propietario puede quitar una nota del ciclo abierto."""
+    allowed, error = _assigned_teacher_can_edit(evaluation_id)
+    if not allowed:
+        return jsonify({"error": error}), 403 if error != "Evaluación no encontrada." else 404
+    from backend.models.observation import Observation
+    from backend.extensions import db
+    obs = Observation.query.filter_by(id=observation_id, evaluation_id=evaluation_id).first()
+    if not obs:
+        return jsonify({"error": "Observación no encontrada en esta evaluación."}), 404
+    evaluation = EvaluationService.get_by_id(evaluation_id)
+    if not EvaluationService.can_remove_draft_observation(obs, evaluation):
+        return jsonify({
+            "error": "Solo puede eliminar observaciones preliminares del ciclo actual, dentro del plazo y antes de dictaminar."
+        }), 409
+    db.session.delete(obs)
+    db.session.commit()
+    AuditService.log(
+        f"Jurado eliminó observación preliminar ID {observation_id} de evaluación {evaluation_id}",
+        entity_type="OBSERVATION", entity_id=observation_id,
+    )
+    return jsonify({"message": "Observación preliminar eliminada."}), 200
 
 
 @evaluation_bp.route('/<int:evaluation_id>/complete', methods=['POST'])

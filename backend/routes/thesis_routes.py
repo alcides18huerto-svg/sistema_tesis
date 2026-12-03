@@ -14,7 +14,6 @@ from backend.models.jury import Jury
 from backend.models.role import Role
 from backend.models.thesis_stage import ThesisStage
 from backend.services.thesis_service import ThesisService
-from backend.services.business_days_service import BusinessDaysService
 from backend.services.evaluation_service import EvaluationService
 from backend.services.document_service import (
     REQUIRED_REQUEST_TYPES,
@@ -53,7 +52,6 @@ from backend.extensions import db
 thesis_bp = Blueprint('thesis_bp', __name__)
 
 # Estados de tesis en los que el expediente ya no tiene plazo de revisión.
-CLOSED_THESIS_STATUSES = ("APROBADO", "RECHAZADO")
 
 # Alias legados aceptados únicamente para que clientes antiguos queden
 # protegidos: ahora se convierten en accesitarios de reserva, no en
@@ -163,38 +161,10 @@ def _deny_unless_can_access(thesis):
     return None
 
 
-def _is_thesis_closed(thesis):
-    """True si la tesis ya fue revisada/dictaminada y por tanto no tiene plazo."""
-    return (thesis.status or "").upper() in CLOSED_THESIS_STATUSES
-
-
-def _thesis_traffic_light(thesis):
-    """Semáforo de 15 días hábiles contados desde la asignación de la terna."""
-    if _is_thesis_closed(thesis):
-        return None
-    if not thesis.juries:
-        # Sin jurados asignados el plazo aún no ha empezado.
-        return None
-    current_stage = getattr(thesis, 'current_stage', 'PROYECTO') or 'PROYECTO'
-    for jury in thesis.juries:
-        if not is_active_jury(jury):
-            continue
-        stage_eval = next(
-            (e for e in jury.evaluations if getattr(e, 'eval_stage', 'PROYECTO') == current_stage),
-            None
-        )
-        evaluation = stage_eval
-        if not evaluation:
-            continue
-        # start_date se registra al asignar la terna: ahí inicia el cómputo.
-        start = evaluation.start_date or thesis.submission_date
-        if not start:
-            continue
-        start = start.date() if hasattr(start, 'date') else start
-        due = BusinessDaysService.calculate_due_date(
-            start, BusinessDaysService.get_business_days_deadline())
-        return BusinessDaysService.get_traffic_light_status(due)
-    return None
+def _thesis_traffic_light(thesis, stage_code=None):
+    """Semáforo de la fase solicitada, desde su due_date persistido."""
+    from backend.services.deadline_service import DeadlineService
+    return DeadlineService.review_deadline(thesis, stage_code)
 
 @thesis_bp.route('/academic-config', methods=['GET'])
 def get_academic_config():
@@ -453,7 +423,7 @@ def get_thesis(thesis_id):
             "uploaded_at": d.uploaded_at.strftime("%Y-%m-%d %H:%M") if d.uploaded_at else None
         })
 
-    traffic_light = _thesis_traffic_light(t)
+    traffic_light = _thesis_traffic_light(t, active_stage)
     cut = getattr(t, 'cut_code', None) or (f"CUT-{t.submission_date.year if t.submission_date else 2026}-{str(t.id).zfill(4)}" if t.id else None)
     resolution_num = getattr(t, 'resolution_number', None) or (f"RD-{str(t.id).zfill(3)}-{t.submission_date.year if t.submission_date else 2026}-D-FPSI-UNHEVAL" if t.status in ('EN_REVISION', 'APROBADO', 'SUSTENTADO') else None)
     meetings_data = [m.to_dict() for m in getattr(t, 'meetings', [])]

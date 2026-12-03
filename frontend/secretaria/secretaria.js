@@ -335,10 +335,8 @@ function expGoToPage(page) {
 
 /** Semáforo de 15 días hábiles restantes. */
 function computeUrgency(t) {
-    const isClosed = ['APROBADO', 'RECHAZADO', 'SUSTENTADO'].includes(t.status);
-    if (isClosed) return { tone: 'success', days: 0, label: 'Revisado' };
     const info = businessDaysInfo(t);
-    return { tone: info.tone, days: info.remaining, label: info.label };
+    return { tone: info.tone, days: info.remaining ?? Infinity, label: info.label };
 }
 
 function rankUrgency(u) {
@@ -375,22 +373,7 @@ window.expGoToPage = expGoToPage;
 
 /** Semáforo de 15 días hábiles con días transcurridos y restantes. */
 function businessDaysInfo(thesis) {
-    const light = (thesis && thesis.traffic_light) || {};
-    const total = 15;
-    const remaining = Number(light.remaining_days || 0);
-    const overdue = Number(light.overdue_days || 0);
-    const isOverdue = !!light.is_overdue || light.state === 'VENCIDO';
-    const elapsed = isOverdue ? total + overdue : Math.max(0, total - remaining);
-    let badge = 'badge-success', tone = 'success';
-    if (isOverdue) { badge = 'badge-danger'; tone = 'danger'; }
-    else if (remaining <= 5) { badge = 'badge-warning'; tone = 'warning'; }
-    return {
-        badge, tone, elapsed, remaining,
-        label: isOverdue
-            ? `${elapsed}/15 días · vencido`
-            : `${elapsed}/15 días · quedan ${remaining}`,
-        progress: Math.min(100, Math.round((elapsed / total) * 100)),
-    };
+    return UI.reviewDeadlineInfo(thesis);
 }
 
 function renderExpedientes(list) {
@@ -487,10 +470,11 @@ function renderSlaBanner(thesis) {
         <div class="row-between">
             <span class="badge badge-${info.tone}"><span class="status-dot"></span>${UI.escapeHTML(info.label)}</span>
         </div>
-        <div class="progress is-${info.tone}" style="height:.375rem"><span style="width:${info.progress}%"></span></div>
+        ${info.hasDeadline ? `<div class="progress is-${info.tone}" style="height:.375rem"><span style="width:${info.progress}%"></span></div>` : ''}
         <p class="text-muted" style="font-size:.6875rem">
             ${thesis.traffic_light && thesis.traffic_light.state ? `Estado del plazo: ${UI.escapeHTML(thesis.traffic_light.state)}` : ''}
-            ${thesis.due_date ? ` · Vencimiento: ${UI.escapeHTML(thesis.due_date)}` : ''}
+            ${thesis.traffic_light?.due_datetime || thesis.traffic_light?.due_date
+                ? ` · Vencimiento: ${UI.escapeHTML(thesis.traffic_light.due_datetime || thesis.traffic_light.due_date)}` : ''}
         </p>`;
     UI.refreshIcons();
 }

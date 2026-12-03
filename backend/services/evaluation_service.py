@@ -107,7 +107,8 @@ class EvaluationService:
             return None, "El plazo de revisión venció; no es posible iniciar la evaluación."
 
         evaluation.status = "EN_CURSO"
-        evaluation.start_date = datetime.utcnow()
+        if evaluation.start_date is None:
+            evaluation.start_date = datetime.utcnow()
         db.session.commit()
         return evaluation, None
 
@@ -119,24 +120,53 @@ class EvaluationService:
         return (now or datetime.utcnow()) > evaluation.due_date
 
     @staticmethod
-    def add_observation(evaluation_id: int, description: str, page_number: int = None, line_number: int = None):
-        evaluation = Evaluation.query.get(evaluation_id)
+    def observation_edit_error(evaluation):
+        """Precondiciones de edición de notas preliminares, sin reabrir dictámenes."""
         if not evaluation:
-            return None, "Evaluación no encontrada."
-        if evaluation.status in TERMINAL_EVAL_STATUSES:
-            return None, "La evaluación ya está finalizada; no se pueden agregar observaciones."
+            return "Evaluación no encontrada."
+        if evaluation.completed_date or evaluation.status in TERMINAL_EVAL_STATUSES:
+            return "La evaluación ya está finalizada; no se pueden editar observaciones."
+        if evaluation.status not in ("PENDIENTE", "EN_CURSO"):
+            return "La evaluación no está abierta para registrar observaciones."
         if EvaluationService.is_overdue(evaluation):
-            return None, "El plazo de revisión venció; no se pueden registrar observaciones."
-
+            return "El plazo de revisión venció; no se pueden editar observaciones."
         jury = Jury.query.get(evaluation.jury_id)
         if not jury or not is_active_jury(jury):
-            return None, "El jurado no tiene permiso activo para registrar observaciones."
+            return "El jurado no tiene permiso activo para registrar observaciones."
         thesis = Thesis.query.get(jury.thesis_id) if jury else None
         if not thesis:
-            return None, "El expediente asociado a la evaluación no existe."
+            return "El expediente asociado a la evaluación no existe."
         if ThesisStateMachine.is_terminal(thesis):
-            return None, "El expediente ya está dictaminado; no admite observaciones."
+            return "El expediente ya está dictaminado; no admite observaciones."
+        if evaluation.eval_stage != (thesis.current_stage or "PROYECTO"):
+            return "Solo puede editar observaciones de la etapa actual."
+        return None
 
+    @staticmethod
+    def can_remove_draft_observation(observation, evaluation):
+        if not observation or not evaluation or observation.evaluation_id != evaluation.id:
+            return False
+        if EvaluationService.observation_edit_error(evaluation):
+            return False
+        if observation.status != "ACTIVA" or observation.eval_stage != evaluation.eval_stage:
+            return False
+        jury = Jury.query.get(evaluation.jury_id)
+        stage = ThesisStage.query.filter_by(
+            thesis_id=jury.thesis_id, code=evaluation.eval_stage,
+        ).first()
+        # Una reevaluación reutiliza la fila Evaluation. Las observaciones de
+        # ciclos anteriores son historial, aunque la fila vuelva a PENDIENTE.
+        dates = [d for d in (
+            evaluation.start_date, stage.submitted_at if stage else None,
+        ) if d is not None]
+        return bool(dates and observation.created_at and observation.created_at >= max(dates))
+
+    @staticmethod
+    def add_observation(evaluation_id: int, description: str, page_number: int = None, line_number: int = None):
+        evaluation = Evaluation.query.get(evaluation_id)
+        error = EvaluationService.observation_edit_error(evaluation)
+        if error:
+            return None, error
         obs = Observation(
             evaluation_id=evaluation_id,
             description=description,
@@ -146,22 +176,10 @@ class EvaluationService:
         )
         db.session.add(obs)
 
-        evaluation.status = "OBSERVADO"
-
-        # El expediente también pasa a OBSERVADO para que el tesista lo vea.
-        if ThesisStateMachine.can_transition(thesis, THESIS_STATUS_OBSERVADO):
-            ThesisStateMachine.transition(thesis, THESIS_STATUS_OBSERVADO)
-        # Actualizar stage_status de la tesis
-        thesis.stage_status = "OBSERVADO"
+        # Guardar una nota NO es emitir dictamen. Mantener abierta la revisión
+        # permite añadir más notas y cerrar con complete_evaluation().
+        evaluation.status = "EN_CURSO"
         db.session.commit()
-
-        if jury:
-            if thesis and thesis.author and thesis.author.user_id:
-                NotificationService.send(
-                    thesis.author.user_id,
-                    f"Se registró una observación en su tesis '{thesis.title}' (etapa {evaluation.eval_stage}): {description[:80]}"
-                )
-
         return obs, None
 
     @staticmethod
@@ -401,12 +419,8 @@ class EvaluationService:
 
     @staticmethod
     def get_overdue_evaluations():
-        now = datetime.utcnow()
-        candidates = Evaluation.query.filter(
-            Evaluation.due_date < now,
-            Evaluation.status.in_(["PENDIENTE", "EN_CURSO"])
-        ).all()
-        return [e for e in candidates if e.jury and is_active_jury(e.jury)]
+        from backend.services.deadline_service import DeadlineService
+        return DeadlineService.overdue_evaluations()
 
     @staticmethod
     def get_status_summary(thesis_id: int, stage: str = None):

@@ -16,6 +16,10 @@ const Agenda = {
     modalCandidates: [],
     page: 1,
     pageSize: 12,
+    actaThesisId: null,
+    actaRequest: 0,
+    actaCanSubmit: false,
+    actaSubmitting: false,
 };
 
 function initAgenda() {
@@ -127,8 +131,6 @@ function renderAgenda() {
 
 function agendaRowHtml(t) {
     const isSustentado = t.status === 'SUSTENTADO';
-    const juryFinished = t.status === 'APROBADO'
-        && String(t.stage_status || '').toUpperCase() === 'APROBADO';
     const badge = isSustentado
         ? '<span class="badge badge-success"><i data-lucide="file-check-2" class="w-3 h-3"></i> Sustentada</span>'
         : (t.defense_date
@@ -349,47 +351,117 @@ function closeAgendaProgramar() {
 /* Acta final                                                          */
 /* ------------------------------------------------------------------ */
 
-function verSustentacion(id) {
-    const thes = Agenda.all.find(t => String(t.id) === String(id));
+function canRegisterAgendaActa(thesis, summary) {
+    if (!thesis || thesis.status !== 'APROBADO' || thesis.defense_act_signed) return false;
+    if (!summary || summary.total !== 3 || summary.aprobados !== 3) return false;
+    const active = (Array.isArray(thesis.juries) ? thesis.juries : []).filter(j => j.is_active === true);
+    const roles = new Set(['PRESIDENTE', 'SECRETARIO', 'VOCAL']);
+    return active.length === 3
+        && new Set(active.map(j => String(j.teacher_id))).size === 3
+        && new Set(active.map(j => j.effective_role || j.role)).size === 3
+        && active.every(j => Number(j.teacher_id) > 0
+            && roles.has(j.effective_role || j.role)
+            && j.evaluation_status === 'APROBADO');
+}
+
+function setAgendaActaEditable(editable) {
+    updateActaScoreRequirement();
+    const result = document.getElementById('agendaActaResult');
+    const score = document.getElementById('agendaActaScore');
+    const submit = document.getElementById('agendaActaSubmit');
+    if (result) result.disabled = !editable;
+    if (score) score.disabled = !editable || !result?.value;
+    if (submit) submit.disabled = !editable;
+}
+
+async function verSustentacion(id) {
+    if (Agenda.actaSubmitting) {
+        UI.notify('Espere a que termine el registro del acta.', 'info');
+        return;
+    }
+    let thes = Agenda.all.find(t => String(t.id) === String(id));
     if (!thes) { UI.notify('Expediente no encontrado en la agenda', 'error'); return; }
     const body = document.getElementById('agendaActaBody');
     const footer = document.getElementById('agendaActaFooter');
-    if (!body) return;
-
-    const resultField = document.getElementById('agendaActaResult');
-    const scoreField = document.getElementById('agendaActaScore');
-    if (resultField) resultField.value = thes.defense_result || '';
-    if (scoreField) scoreField.value = thes.defense_score ?? '';
-    updateActaScoreRequirement();
-
-    body.innerHTML = `
-        <div class="agenda-acta">
-            <p><strong>Expediente:</strong> ${UI.escapeHTML(thes.expediente_code || UI.expedientCode(thes.id))}</p>
-            <p><strong>Tesista:</strong> ${UI.escapeHTML(thes.author || '—')}</p>
-            <p><strong>Fecha / hora:</strong> ${UI.escapeHTML(thes.defense_date || 'sin programar')}</p>
-            <p><strong>Modalidad:</strong> ${UI.escapeHTML(thes.defense_modality || '—')}</p>
-            <p><strong>Aula o enlace:</strong> ${UI.escapeHTML(thes.defense_location || '—')}</p>
-            <p><strong>Estado:</strong>
-                <span class="badge ${thes.defense_act_signed ? 'badge-success' : 'badge-neutral'}">
-                    ${thes.defense_act_signed ? 'Acta registrada' : 'Sin acta'}
-                </span>
-            </p>
-        </div>`;
+    const modal = document.getElementById('agendaActaModal');
+    if (!body || !footer || !modal) return;
+    const requestId = ++Agenda.actaRequest;
+    Agenda.actaThesisId = String(id);
+    Agenda.actaCanSubmit = false;
     footer.innerHTML = `
-        ${!thes.defense_act_signed && !juryFinished ? `
-            <p class="text-xs text-amber-700">
-                El acta se habilitará cuando los tres jurados registren su dictamen final.
-            </p>` : ''}
-        <button type="button" class="btn btn-primary"
-                ${thes.status === 'SUSTENTADO' || !juryFinished ? 'disabled' : ''}
+        <p id="agendaActaStatus" class="text-xs text-slate-600" role="status" aria-live="polite">Verificando los dictámenes de Sustentación…</p>
+        <button type="button" id="agendaActaSubmit" class="btn btn-primary" disabled
                 onclick="registrarActa('${encodeURIComponent(id)}')">
             <i data-lucide="file-signature" width="15" height="15"></i><span>Registrar acta de sustentación</span>
         </button>`;
-    document.getElementById('agendaActaModal')?.classList.remove('hidden');
+    setAgendaActaEditable(false);
+    modal.setAttribute('aria-busy', 'true');
+    modal.classList.remove('hidden');
+
+    const renderDetail = () => {
+        const resultField = document.getElementById('agendaActaResult');
+        const scoreField = document.getElementById('agendaActaScore');
+        if (resultField) resultField.value = thes.defense_result || '';
+        if (scoreField) scoreField.value = thes.defense_score ?? '';
+
+        body.innerHTML = `
+            <div class="agenda-acta">
+                <p><strong>Expediente:</strong> ${UI.escapeHTML(thes.expediente_code || UI.expedientCode(thes.id))}</p>
+                <p><strong>Tesista:</strong> ${UI.escapeHTML(thes.author || '—')}</p>
+                <p><strong>Fecha / hora:</strong> ${UI.escapeHTML(thes.defense_date || 'sin programar')}</p>
+                <p><strong>Modalidad:</strong> ${UI.escapeHTML(thes.defense_modality || '—')}</p>
+                <p><strong>Aula o enlace:</strong> ${UI.escapeHTML(thes.defense_location || '—')}</p>
+                <p><strong>Estado:</strong>
+                    <span class="badge ${thes.defense_act_signed ? 'badge-success' : 'badge-neutral'}">
+                        ${thes.defense_act_signed ? 'Acta registrada' : 'Sin acta'}
+                    </span>
+                </p>
+            </div>`;
+    };
+    renderDetail();
     UI.refreshIcons();
+    try {
+        // Consultar la fase explícita: APROBADO en Proyecto o Borrador no
+        // habilita el acta. El backend sigue siendo la autoridad al guardar.
+        const [detail, summary] = await Promise.all([
+            api.get(`/theses/${encodeURIComponent(id)}?stage=SUSTENTACION`),
+            api.get(`/evaluations/summary/${encodeURIComponent(id)}?stage=SUSTENTACION`),
+        ]);
+        if (requestId !== Agenda.actaRequest) return;
+        if (!detail || detail.error || !summary || summary.error
+                || String(detail.id) !== String(id)
+                || !Array.isArray(detail.juries)
+                || !Number.isInteger(summary.total) || !Number.isInteger(summary.aprobados)) {
+            throw new Error('No se pudieron verificar los dictámenes.');
+        }
+        thes = detail;
+        renderDetail();
+        const juryFinished = canRegisterAgendaActa(detail, summary);
+        Agenda.actaCanSubmit = juryFinished;
+        document.getElementById('agendaActaStatus').textContent =
+            detail.status === 'SUSTENTADO' || detail.defense_act_signed
+                ? 'Acta registrada. Consulta de solo lectura.'
+                : juryFinished
+                    ? 'Los tres jurados aprobaron Sustentación. Puede registrar el acta.'
+                    : 'El acta se habilitará cuando el expediente esté aprobado y los tres jurados activos aprueben Sustentación.';
+        setAgendaActaEditable(juryFinished);
+    } catch (_err) {
+        if (requestId !== Agenda.actaRequest) return;
+        Agenda.actaCanSubmit = false;
+        document.getElementById('agendaActaStatus').textContent =
+            'No se pudieron verificar los dictámenes. Cierre y vuelva a abrir el acta para reintentar.';
+        setAgendaActaEditable(false);
+    } finally {
+        if (requestId === Agenda.actaRequest) modal.setAttribute('aria-busy', 'false');
+    }
 }
 
 async function registrarActa(id) {
+    if (Agenda.actaSubmitting) return;
+    if (Agenda.actaThesisId !== String(id) || !Agenda.actaCanSubmit) {
+        UI.notify('Verifique primero las tres aprobaciones de Sustentación desde el modal del acta.', 'error');
+        return;
+    }
     const result = document.getElementById('agendaActaResult')?.value;
     const scoreInput = document.getElementById('agendaActaScore');
     const score = scoreInput?.value;
@@ -401,14 +473,23 @@ async function registrarActa(id) {
         UI.notify('Registre la nota para un resultado aprobatorio.', 'error');
         return;
     }
-    const res = await api.post(`/theses/${encodeURIComponent(id)}/defense-act`, {
-        result,
-        score: score === '' || score === undefined ? null : Number(score),
-    });
-    if (res && res.error) { UI.notify(res.error, 'error'); return; }
-    UI.notify(res.message || 'Acta de sustentación registrada y firmada', 'success');
-    loadAgenda();
-    closeAgendaActa();
+    Agenda.actaSubmitting = true;
+    setAgendaActaEditable(false);
+    try {
+        const res = await api.post(`/theses/${encodeURIComponent(id)}/defense-act`, {
+            result,
+            score: score === '' || score === undefined ? null : Number(score),
+        });
+        if (!res || res.error) throw new Error(res?.error || 'No se pudo registrar el acta.');
+        UI.notify(res.message || 'Acta de sustentación registrada', 'success');
+        if (Agenda.actaThesisId === String(id)) closeAgendaActa();
+        await loadAgenda();
+    } catch (err) {
+        UI.notify(err.message || 'No se pudo registrar el acta.', 'error');
+    } finally {
+        Agenda.actaSubmitting = false;
+        if (Agenda.actaThesisId === String(id)) setAgendaActaEditable(Agenda.actaCanSubmit);
+    }
 }
 
 function updateActaScoreRequirement() {
@@ -425,5 +506,10 @@ function updateActaScoreRequirement() {
 }
 
 function closeAgendaActa() {
+    ++Agenda.actaRequest;
+    Agenda.actaThesisId = null;
+    Agenda.actaCanSubmit = false;
+    setAgendaActaEditable(false);
     document.getElementById('agendaActaModal')?.classList.add('hidden');
+    document.getElementById('agendaActaModal')?.setAttribute('aria-busy', 'false');
 }

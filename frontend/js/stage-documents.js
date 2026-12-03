@@ -789,10 +789,16 @@
         let message = `Plazo normativo de ${deadline.plazo_dias_habiles || 15} días hábiles · quedan ${days} días hábiles.`;
         if (deadline.state === 'POR_VENCER') {
             tone = 'border-amber-200 bg-amber-50 text-amber-800';
-            message = `Por vencer: quedan ${days} días hábiles del plazo de ${deadline.plazo_dias_habiles || 15}.`;
+            const dueToday = deadline.is_due_today === true
+                || (deadline.due_date && deadline.due_date === deadline.from_date);
+            message = days === 0 && dueToday
+                ? 'Vence hoy. Aún puede presentar dentro de la hora límite.'
+                : `Por vencer: quedan ${days} días hábiles del plazo de ${deadline.plazo_dias_habiles || 15}.`;
         } else if (deadline.state === 'VENCIDO') {
             tone = 'border-rose-200 bg-rose-50 text-rose-800';
-            message = `Plazo vencido hace ${overdue} días hábiles. Regularice su situación con Secretaría.`;
+            message = overdue > 0
+                ? `Plazo vencido hace ${overdue} días hábiles. Regularice su situación con Secretaría.`
+                : 'Plazo vencido. Regularice su situación con Secretaría.';
         }
         return `<div class="mb-4 rounded-xl border ${tone} p-3 text-xs flex items-start gap-2">
             <i data-lucide="calendar-clock" class="w-4 h-4 shrink-0 mt-0.5"></i>

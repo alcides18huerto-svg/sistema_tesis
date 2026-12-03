@@ -239,11 +239,13 @@ class TestEvaluationStateIntegration(Phase1Base):
         self.assertIsNone(result)
         self.assertIn('informe firmado', error.lower())
 
-    def test_observation_moves_thesis_to_observado(self):
+    def test_draft_observation_does_not_close_evaluation_or_change_thesis(self):
         _, evaluation = self.make_jury(due_date=_hoy() + timedelta(days=5))
         EvaluationService.add_observation(evaluation.id, 'Corregir la metodología', 12)
         db.session.refresh(self.thesis)
-        self.assertEqual(self.thesis.status, 'OBSERVADO')
+        self.assertEqual(self.thesis.status, 'EN_REVISION')
+        self.assertEqual(evaluation.status, 'EN_CURSO')
+        self.assertIsNone(evaluation.completed_date)
 
     def test_last_approval_closes_the_expediente(self):
         self.thesis.current_stage = 'SUSTENTACION'

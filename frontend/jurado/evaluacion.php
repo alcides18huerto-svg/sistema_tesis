@@ -129,6 +129,29 @@ include '../includes/sidebar.php';
                         </div>
 
                         <div class="field">
+                            <label class="label" for="obsInput">
+                                Observaciones preliminares
+                                <span id="obsCount" class="badge badge-neutral">0</span>
+                            </label>
+                            <textarea id="obsInput" class="textarea" rows="3"
+                                      placeholder="Detalle la corrección que debe realizarse…"></textarea>
+                            <div class="row gap-2 row-wrap">
+                                <input type="number" id="obsPage" class="input" min="1" step="1"
+                                       aria-label="Página observada" placeholder="Página (opcional)" style="max-width:12rem">
+                                <button type="button" id="addObsBtn" class="btn btn-outline btn-sm">
+                                    <i data-lucide="plus" width="14" height="14"></i>
+                                    <span>Guardar observación</span>
+                                </button>
+                            </div>
+                            <p class="text-xs text-slate-500">
+                                Guardar una observación no envía el dictamen. Puede registrar varias y luego finalizar la revisión.
+                                Solo puede eliminar notas preliminares del ciclo actual.
+                            </p>
+                            <p id="obsEmptyState" class="text-xs text-slate-500">No hay observaciones registradas.</p>
+                            <ul id="obsList" class="stack-sm"></ul>
+                        </div>
+
+                        <div class="field">
                             <label class="label" for="comments">Comentarios generales <span class="text-muted" style="font-weight:400">(opcional)</span></label>
                             <textarea id="comments" class="textarea" rows="4"
                                 placeholder="Escriba sus comentarios y recomendaciones generales para el tesista…"></textarea>

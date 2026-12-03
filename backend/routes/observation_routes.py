@@ -16,6 +16,7 @@ observation_bp = Blueprint('observation_bp', __name__)
 @observation_bp.route('/evaluation/<int:evaluation_id>', methods=['GET'])
 @token_required
 def get_observations_by_evaluation(evaluation_id):
+    from backend.services.evaluation_service import EvaluationService
     evaluation = Evaluation.query.get(evaluation_id)
     if not evaluation:
         return jsonify({"error": "Evaluación no encontrada"}), 404
@@ -31,6 +32,11 @@ def get_observations_by_evaluation(evaluation_id):
             "page_number": o.page_number,
             "line_number": getattr(o, 'line_number', None),
             "status": o.status,
+            "can_delete": (
+                get_request_role() == ROLE_JURADO
+                and can_modify_observation(get_request_user(), get_request_role(), o)
+                and EvaluationService.can_remove_draft_observation(o, evaluation)
+            ),
             "created_at": o.created_at.strftime("%Y-%m-%d %H:%M") if o.created_at else None
         })
     return jsonify(result), 200
