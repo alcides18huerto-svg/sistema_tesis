@@ -34,16 +34,27 @@ class StageFlowService:
         if stages:
             project = next((stage for stage in stages if stage.order_index == 1), None)
             draft = next((stage for stage in stages if stage.order_index == 2), None)
-            # Compatibilidad con envíos de Borrador realizados antes de
-            # incorporar la autorización previa de Secretaría.
+            # Compatibilidad: los borradores que quedaron esperando una
+            # autorización de Secretaría se liberan a los titulares, pues esta
+            # etapa se envía directamente al jurado al completar sus requisitos.
             for stage in stages:
                 if (stage.code == "BORRADOR"
-                        and stage.status == "en_revision"
-                        and stage.submitted_at
-                        and not stage.validated_at):
-                    stage.status = "pendiente_secretaria"
-                    thesis.current_stage = stage.code
-                    thesis.stage_status = "PENDIENTE_SECRETARIA"
+                        and stage.status == "pendiente_secretaria"
+                        and stage.submitted_at):
+                    from backend.services.evaluation_service import EvaluationService
+                    voting = EvaluationService.voting_juries(thesis.id)
+                    if len(voting) == 3:
+                        EvaluationService._create_stage_evaluations(thesis, stage.code)
+                        stage.status = "en_revision"
+                        thesis.current_stage = stage.code
+                        thesis.stage_status = "EN_REVISION"
+                        if ThesisStateMachine.can_transition(thesis, "EN_REVISION"):
+                            ThesisStateMachine.transition(thesis, "EN_REVISION")
+                        StageFlowService._event(
+                            thesis.id, stage.id, None, "SISTEMA",
+                            "borrador_enviado_directo_jurado",
+                            "Borrador habilitado para los tres jurados activos",
+                        )
                 # Sustentación ya no requiere autorización previa. Si quedó
                 # retenida por la regla anterior, se reabre para que el tesista
                 # la envíe directamente al jurado.
@@ -353,23 +364,24 @@ class StageFlowService:
         stage.submitted_at = datetime.utcnow()
         stage.subsanacion_due_date = None
 
-        # Proyecto es la única etapa donde Secretaría conforma la terna.
-        # Borrador requiere autorización previa. Además, toda subsanación debe
-        # volver a Secretaría para que esta habilite una nueva revisión del
-        # jurado. Sustentación conserva el envío directo únicamente en su
-        # primera presentación.
+        # La Etapa 1 llega a Secretaría para que asigne la terna. El Borrador
+        # va directamente a los tres jurados activos; una subsanación de
+        # Proyecto sí vuelve a Secretaría para que habilite la nueva revisión.
         if stage.code in ("BORRADOR", "SUSTENTACION") and not thesis.juries:
             raise StageFlowError(
                 "El expediente no tiene el jurado asignado en la Etapa 1.",
                 409,
             )
-        if stage.code == "BORRADOR" or is_subsanacion:
+        if (
+            (stage.code == "PROYECTO" and not thesis.juries)
+            or (is_subsanacion and stage.code != "BORRADOR")
+        ):
             stage.status = "pendiente_secretaria"
             thesis.current_stage = stage.code
             thesis.stage_status = "PENDIENTE_SECRETARIA"
             StageFlowService._event(
                 thesis.id, stage.id, user.id, role,
-                "envio_subsanacion_secretaria" if is_subsanacion else "envio_secretaria",
+                    "envio_subsanacion_secretaria" if is_subsanacion else "envio_secretaria",
                 (
                     f"Tesista envió la subsanación de '{stage.name}' para "
                     "habilitación de Secretaría"
@@ -389,6 +401,16 @@ class StageFlowService:
             )
             db.session.commit()
             return stage
+
+        if stage.code == "BORRADOR":
+            from backend.services.evaluation_service import EvaluationService
+            voting_juries = EvaluationService.voting_juries(thesis.id)
+            if len(voting_juries) != 3:
+                raise StageFlowError(
+                    "No se puede enviar el Borrador: deben estar activos los tres "
+                    "jurados titulares o sus reemplazos habilitados por Secretaría.",
+                    409,
+                )
 
         stage.status = "en_revision"
         from backend.services.evaluation_service import EvaluationService
@@ -412,22 +434,23 @@ class StageFlowService:
         advisor_uid = thesis.advisor.user_id if getattr(thesis, "advisor", None) else None
         StageFlowService._notify([advisor_uid], f"Nuevo envío a revisión: {stage.name} ({thesis.title[:60]})")
         # El jurado recibe el aviso al crearse o reiniciarse sus evaluaciones.
-        # Secretaría también debe conocer el envío sin depender de que consulte
-        # manualmente la bandeja de expedientes.
-        from backend.models.role import Role
-        from backend.models.user import User
-        secretaria_role = Role.query.filter_by(name="SECRETARIA").first()
-        secretaria_ids = (
-            [staff.id for staff in User.query.filter_by(
-                role_id=secretaria_role.id, is_active=True
-            ).all()]
-            if secretaria_role else []
-        )
-        StageFlowService._notify(
-            secretaria_ids,
-            f"Nuevo envío del tesista: '{thesis.title[:80]}' · {stage.name}. "
-            "El expediente está listo para seguimiento.",
-        )
+        if stage.code != "BORRADOR":
+            # Secretaría recibe los envíos que requieren su gestión; el
+            # Borrador se deriva directamente a los jurados activos.
+            from backend.models.role import Role
+            from backend.models.user import User
+            secretaria_role = Role.query.filter_by(name="SECRETARIA").first()
+            secretaria_ids = (
+                [staff.id for staff in User.query.filter_by(
+                    role_id=secretaria_role.id, is_active=True
+                ).all()]
+                if secretaria_role else []
+            )
+            StageFlowService._notify(
+                secretaria_ids,
+                f"Nuevo envío del tesista: '{thesis.title[:80]}' · {stage.name}. "
+                "El expediente está listo para seguimiento.",
+            )
         AuditService.log(f"Etapa '{stage.name}' enviada a revisión (tesis {thesis.id})",
                          entity_type="THESIS_STAGE", entity_id=stage.id)
         db.session.commit()
@@ -523,6 +546,12 @@ class StageFlowService:
     @staticmethod
     def secretaria_validate(thesis, stage, user, role):
         if stage.status == "pendiente_secretaria":
+            if stage.code == "BORRADOR":
+                raise StageFlowError(
+                    "El Borrador se envía directamente a los jurados activos; "
+                    "Secretaría solo habilita accesitarios cuando corresponde.",
+                    409,
+                )
             from backend.services.business_days_service import BusinessDaysService
             from backend.services.evaluation_service import EvaluationService
             from backend.utils.constants import WORKING_DAYS_DEADLINE

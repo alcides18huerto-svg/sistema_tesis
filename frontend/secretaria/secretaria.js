@@ -260,9 +260,12 @@ function applyExpFilters() {
         // Comparación tolerante: sin espacios, guiones ni mayúsculas de más.
         const norm = s => String(s || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
         const thesisStatus = norm(t.status) || 'REGISTRADO';
+        const stageStatus = norm(t.stage_status);
         const matchesStatus = !status
             || thesisStatus === status
-            || thesisStatus.replace(/_/g, '') === status.replace(/_/g, '');
+            || stageStatus === status
+            || thesisStatus.replace(/_/g, '') === status.replace(/_/g, '')
+            || stageStatus.replace(/_/g, '') === status.replace(/_/g, '');
         return matchesTerm && matchesStatus;
     });
 
@@ -419,11 +422,17 @@ function renderExpedientes(list) {
         SUSTENTACION: 'Etapa 3 · Sustentación',
     };
     tbody.innerHTML = list.map(t => {
-        const isUnassigned = t.status === 'REGISTRADO';
+        const isUnassigned = t.status === 'REGISTRADO'
+            && t.current_stage === 'PROYECTO'
+            && !(Array.isArray(t.jury_teacher_ids) && t.jury_teacher_ids.length);
         const isClosed = ['APROBADO', 'RECHAZADO', 'SUSTENTADO'].includes(t.status);
         const stageName = STAGE_LABELS[t.current_stage] || `Etapa ${t.stage || 1}`;
-        const needsFormal = (t.formal_review_status || 'PENDIENTE') === 'PENDIENTE';
+        const needsFormal = t.current_stage === 'PROYECTO'
+            && t.status === 'REGISTRADO'
+            && (t.formal_review_status || 'PENDIENTE') === 'PENDIENTE';
         const isSustentacion = t.current_stage === 'SUSTENTACION';
+        const stageStatus = String(t.stage_status || '').trim().toUpperCase();
+        const shownStatus = stageStatus || t.status;
 
         return `
         <tr>
@@ -439,9 +448,9 @@ function renderExpedientes(list) {
                 </div>
             </td>
             <td><span class="badge badge-neutral">${UI.escapeHTML(stageName)}</span></td>
-            <td>${t.status === 'EN_REVISION'
+            <td>${shownStatus === 'EN_REVISION'
                 ? `<button type="button" class="badge badge-primary" style="cursor:pointer" onclick="openExpedienteJurados('${encodeURIComponent(t.id)}')" title="Ver jurados asignados">En revisi&oacute;n</button>`
-                : UI.statusBadge(t.status)}</td>
+                : UI.statusBadge(shownStatus)}</td>
             ${slaCellHtml(t)}
             <td class="col-actions">
                 <div class="row gap-2 row-wrap">
@@ -573,13 +582,28 @@ function renderEstadoFlujo(thesis) {
         const stages = Array.isArray(flow?.stages) ? flow.stages : [];
         box.innerHTML = stages.map(stage => {
             const status = String(stage.status || '').toLowerCase();
-            const actionable = status === 'pendiente_secretaria'
-                || status === 'observado_secretaria'
-                || status === 'en_revision';
-            const label = status === 'observado_secretaria'
+            const code = String(stage.code || '').toUpperCase();
+            const thesisStatus = String(thesis.status || '').toUpperCase();
+            const activePrincipals = (Array.isArray(thesis.juries) ? thesis.juries : [])
+                .filter(j => j.is_active
+                    && ['PRESIDENTE', 'SECRETARIO', 'VOCAL'].includes(
+                        String(j.effective_role || j.role || '').toUpperCase()
+                    ));
+            const allJurorsApproved = activePrincipals.length === 3
+                && activePrincipals.every(j =>
+                    String(j.evaluation_status || '').toUpperCase() === 'APROBADO'
+                );
+            const canDerive = status === 'observado_secretaria';
+            const canAuthorizeCorrection = status === 'pendiente_secretaria'
+                && code === 'PROYECTO'
+                && thesisStatus === 'OBSERVADO'
+                && activePrincipals.length === 3;
+            const canGiveApproval = status === 'en_revision' && allJurorsApproved;
+            const actionable = canDerive || canAuthorizeCorrection || canGiveApproval;
+            const label = canDerive
                 ? 'Derivar a subsanación'
-                : status === 'pendiente_secretaria' ? 'Autorizar y enviar al jurado'
-                : status === 'en_revision' ? 'Dar visto bueno' : '';
+                : canAuthorizeCorrection ? 'Habilitar revisión del Proyecto'
+                : canGiveApproval ? 'Dar visto bueno' : '';
             return `<div class="flow-status-row">
                 <span class="flow-label">${UI.escapeHTML(stage.name || stage.code || 'Etapa')}</span>
                 <span class="row gap-2">

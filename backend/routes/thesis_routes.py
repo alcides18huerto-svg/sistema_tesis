@@ -12,7 +12,7 @@ from backend.models.user import User
 from backend.models.teacher import Teacher
 from backend.models.jury import Jury
 from backend.models.role import Role
-from backend.models.thesis_stage import ThesisStage
+from backend.models.thesis_stage import ThesisStage, StageEvent
 from backend.services.thesis_service import ThesisService
 from backend.services.business_days_service import BusinessDaysService
 from backend.services.evaluation_service import EvaluationService
@@ -292,6 +292,7 @@ def list_theses():
         my_jury_id = None
         my_jury_status = None
         if role == ROLE_JURADO and teacher:
+            has_current_evaluation = False
             for j in t.juries:
                 if j.teacher_id == teacher.id and is_active_jury(j):
                     my_role = j.effective_role
@@ -306,6 +307,7 @@ def list_theses():
                         None
                     )
                     my_eval_status = stage_eval.status if stage_eval else None
+                    has_current_evaluation = stage_eval is not None
                     break
             if not my_role and t.advisor_teacher_id == teacher.id:
                 my_role = "DOCENTE ASESOR"
@@ -403,7 +405,10 @@ def get_thesis(thesis_id):
         can_activate = bool(
             has_reserve_accesitario
             and eff_role in ('PRESIDENTE', 'SECRETARIO', 'VOCAL')
-            and (active or (j.status or '').upper() == 'RECHAZADO')
+            and (
+                is_overdue
+                or (j.status or '').upper() == 'RECHAZADO'
+            )
             and not (stage_eval and stage_eval.status in ('APROBADO', 'RECHAZADO'))
         )
         juries_data.append({
@@ -705,6 +710,23 @@ def assign_jury(thesis_id):
 
     try:
         assigned = ThesisService.assign_juries(thesis_id=thesis_id, juries_list=juries_list)
+        project_stage = ThesisStage.query.filter_by(
+            thesis_id=thesis.id, code="PROYECTO"
+        ).first()
+        if project_stage and project_stage.status == "pendiente_secretaria":
+            project_stage.status = "en_revision"
+            project_stage.validated_by_user_id = get_request_user().id
+            project_stage.validated_at = datetime.utcnow()
+            thesis.current_stage = "PROYECTO"
+            thesis.stage_status = "EN_REVISION"
+            db.session.add(StageEvent(
+                thesis_id=thesis.id,
+                thesis_stage_id=project_stage.id,
+                actor_user_id=get_request_user().id,
+                actor_role=get_request_role(),
+                event_type="terna_asignada_revision_habilitada",
+                description="Secretaría asignó los jurados y habilitó la revisión del Proyecto",
+            ))
         # Avanzar a Etapa 2 y generar número de Resolución Decanal oficial.
         if getattr(thesis, 'stage', 1) < 2:
             thesis.stage = 2
