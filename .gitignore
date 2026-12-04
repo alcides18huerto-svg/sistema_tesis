@@ -9,6 +9,19 @@ env/
 
 # Environment variables
 .env
+.env.*
+!.env.example
+
+# Caches de pruebas y analisis
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Cache IA generada localmente (puede contener texto de documentos)
+backend/ai/data/cache/
 
 # IDE
 .vscode/

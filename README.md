@@ -1,142 +1,137 @@
-# SISTEMA-TESIS-UNHEVAL
+# Sistema de Gestión de Tesis — UNHEVAL
 
-Sistema Integral de Gestión, Revisión y Evaluación de Tesis de la Universidad Nacional Hermilio Valdizán (UNHEVAL) — Facultad de Psicología, Posgrado.
+**Gestión, seguimiento, revisión y evaluación de tesis de Posgrado de la Facultad de Psicología de la Universidad Nacional Hermilio Valdizán.**
 
-## 🏗️ Arquitectura
+[Instalación](entregables/01_MANUAL_INSTALACION_CONFIGURACION.md) · [Documentación](docs/README.md) · [Entregables](entregables/README.md) · [Contribuir](CONTRIBUTING.md)
 
-| Capa | Tecnología | Descripción |
-|------|-----------|-------------|
-| **Backend** | Python 3 + Flask | API REST con JWT, SQLAlchemy, Flask-Migrate, Flask-Limiter, Flask-CORS |
-| **Frontend** | PHP 8 + Tailwind CSS | Portal servido por Apache/XAMPP, consume la API vía `proxy.php` |
-| **Base de datos** | PostgreSQL | Esquema en `database/schema.sql` |
-| **IA / ML** | scikit-learn, Pandas, NumPy | Predicción de aprobación, NLP (keywords, similitud), extracción de texto |
+## Qué incluye
 
-## 📂 Estructura del proyecto
+- Gestión de usuarios y permisos para Administración, Secretaría, Jurado y Tesista.
+- Registro de expedientes y seguimiento de proyecto, borrador y sustentación.
+- Asignación de jurados, observaciones, dictámenes y documentos.
+- Agenda, plazos de días hábiles, feriados y notificaciones.
+- Reportes, auditoría y herramientas de apoyo con inteligencia artificial.
 
+## Tecnologías y arquitectura
+
+| Componente | Tecnología | Responsabilidad |
+|---|---|---|
+| Portal web | PHP 8, JavaScript y Tailwind CSS | Interfaz y sesión del usuario |
+| API | Python y Flask | Autorización, reglas de negocio y servicios |
+| Persistencia | PostgreSQL y SQLAlchemy | Registros del sistema |
+| IA | scikit-learn, Pandas, NumPy y NLP | Análisis de documentos y apoyo a la revisión |
+| Servidor local | Apache / XAMPP | Publicación del portal PHP |
+
+```text
+Navegador → Apache / PHP → API Flask → PostgreSQL
+                               └── Documentos en backend/uploads/
 ```
+
+La sesión del portal se gestiona en PHP; la API aplica permisos mediante JWT. Los documentos físicos se respaldan por separado de la base de datos.
+
+## Estructura del repositorio
+
+```text
 SISTEMA-TESIS-UNHEVAL/
-├── backend/              # API Flask (Python)
-│   ├── app.py            # Factoría de aplicación
-│   ├── config.py         # Configuración (.env, CORS, JWT, SMTP)
-│   ├── extensions.py     # Extensiones Flask
-│   ├── routes/           # 13 blueprints (auth, thesis, jury, evaluation, ai, reports, stages, etc.)
-│   ├── models/           # Modelos SQLAlchemy (User, Role, Thesis, Jury, Evaluation, Observation, etc.)
-│   ├── services/         # Lógica de negocio (auth, evaluation, business_days, teacher, document, etc.)
-│   ├── utils/            # Utilidades (decoradores, acceso, validación, seguridad, constantes)
-│   ├── ai/               # Módulo IA/ML (sklearn, nlp, pandas, tensorflow, pytorch, cv, viz)
-│   ├── database/         # schema.sql + init.js
-│   ├── uploads/          # Almacenamiento de documentos (no se versiona)
-│   └── tests/            # Pruebas
-├── frontend/             # Portal PHP (XAMPP/Apache)
-│   ├── administrador/, tesista/, jurado/, secretaria/, tesis/, ia/, reportes/, dashboard/
-│   ├── js/               # Cliente API (api.js, auth.js, validators, etc.)
-│   ├── assets/           # CSS, fuentes, iconos, imágenes, vendor
-│   ├── includes/         # header, footer, navbar, sidebar
-│   ├── login_process.php, logout.php, recuperar.php, proxy.php, api_token.php
-│   └── index.php
-├── database/             # schema.sql, seed.sql, migrations, apply_posgrado_schema.py
-├── ml/                   # datasets, notebooks, trained_models
-├── java-oracle/          # Integración Oracle (legacy / futura)
-├── tools/                # Scripts de utilidad (check_schema, probe, seed)
-├── .env.example          # Plantilla de variables de entorno
-├── .gitignore
-├── package.json          # Tailwind CSS (build/watch)
+├── backend/                 # API Flask
+│   ├── app.py               # Creación y arranque de la aplicación
+│   ├── models/              # Modelos SQLAlchemy
+│   ├── routes/              # Endpoints por módulo
+│   ├── services/            # Reglas de negocio y flujos
+│   ├── utils/               # Validaciones, permisos y utilidades
+│   ├── ai/                  # Análisis e inteligencia artificial
+│   ├── tests/               # Pruebas automatizadas Python
+│   └── uploads/             # Archivos locales y plantilla de informe
+├── frontend/                # Portal PHP, organizado por roles
+│   ├── administrador/
+│   ├── secretaria/
+│   ├── jurado/
+│   ├── tesista/
+│   ├── posgrado/
+│   ├── dashboard/, tesis/, reportes/
+│   ├── includes/            # Componentes PHP compartidos
+│   ├── js/                  # Cliente API, servicios y utilidades
+│   └── assets/              # Estilos, imágenes, fuentes y plantillas
+├── database/                # SQL y migraciones históricas
+├── docs/                    # Índice documental y organización técnica
+├── entregables/             # Manuales, diccionario, SQL consolidado y ZIP
+├── tools/                   # Administración, generación y pruebas auxiliares
+├── ml/                      # Espacio para datasets, notebooks y modelos
+├── java-oracle/             # Código complementario Java / Oracle
+├── .env.example             # Plantilla de configuración, sin secretos reales
+├── package.json             # Comandos principales de compilación CSS
+├── pytest.ini               # Configuración de pruebas Python
 └── README.md
 ```
 
-## 🚀 Instalación y despliegue
+Consulta [la guía de organización](docs/ESTRUCTURA.md) para conocer qué se versiona y qué carpetas son complementarias.
 
-### 1. Backend (Flask)
+## Instalación local
 
-```bash
-# Clonar el repositorio
-git clone <repositorio>
-cd SISTEMA-TESIS-UNHEVAL
+Entorno de referencia: Windows, XAMPP con PHP 8, Python 3.12, PostgreSQL 18 y Node.js 20 o superior. Son versiones de referencia, no una certificación de todas las combinaciones.
 
-# Crear entorno virtual
-python -m venv venv
-venv\Scripts\activate      # Windows
-source venv/bin/activate   # Linux/Mac
+```powershell
+Set-Location C:\xampp\htdocs
+git clone https://github.com/alcides18huerto-svg/sistema_tesis.git SISTEMA-TESIS-UNHEVAL
+Set-Location SISTEMA-TESIS-UNHEVAL
 
-# Instalar dependencias
-pip install -r backend/requirements.txt
+py -3.12 -m venv venv
+.\venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+Copy-Item .env.example .env
 
-# Copiar variables de entorno
-cp .env.example .env
-# Editar .env con tus propios valores (SECRET_KEY, JWT_SECRET_KEY, DB_PASSWORD, etc.)
-
-# Inicializar la base de datos (PostgreSQL)
-# Crear la BD tesis_unheval_db y aplicar el esquema:
-psql -U postgres -d tesis_unheval_db -f database/schema.sql
-
-# Ejecutar el backend
-flask --app backend/app.py run
-# o
-python backend/app.py
+npm ci
+npm run build:css
 ```
 
-El backend escucha en `http://0.0.0.0:5000` por defecto.
+Antes de iniciar:
 
-### 2. Frontend (PHP / XAMPP)
+1. Configura `.env` con credenciales locales y claves aleatorias distintas para `SECRET_KEY` y `JWT_SECRET_KEY`.
+2. Crea una **base PostgreSQL nueva** y aplica `entregables/04_BASE_DATOS_POSTGRESQL.sql`, siguiendo el manual.
+3. Crea el primer administrador con `.\venv\Scripts\python.exe tools\crear_administrador_inicial.py`.
+4. Inicia Apache y ejecuta `.\venv\Scripts\python.exe backend\app.py`.
+5. Abre `http://localhost/SISTEMA-TESIS-UNHEVAL/frontend/index.php`.
 
-1. Instalar XAMPP y colocar el proyecto en `htdocs\SISTEMA-TESIS-UNHEVAL\frontend`.
-2. Asegurar que el backend Flask esté corriendo en el puerto 5000.
-3. Acceder a `http://localhost/SISTEMA-TESIS-UNHEVAL/frontend/index.php`.
-4. El `proxy.php` reenvía las peticiones a Flask evitando CORS y exposición del puerto 5000.
-5. (Opcional) Para desplegar el backend en otro host/puerto, define `BACKEND_BASE_URL` en `.env` (por defecto `http://127.0.0.1:5000`). El proxy PHP y los scripts JS usan `frontend/includes/app_config.php` y `frontend/js/config.js`.
+**[Seguir el manual completo de instalación →](entregables/01_MANUAL_INSTALACION_CONFIGURACION.md)**
 
-### 3. CSS (Tailwind)
+> No ejecutes el instalador sobre una base existente ni apliques todas las migraciones históricas indiscriminadamente. `database/seed.sql` es histórico y no debe usarse para crear cuentas en una instalación nueva.
 
-```bash
-cd frontend
-npm install
-npm run build:css      # Compila app.css
-npm run watch:css      # Observa cambios en desarrollo
-```
+> PHP no carga automáticamente el `.env` de Python. Si cambias el host o puerto de Flask, configura también `BACKEND_BASE_URL` en el entorno de Apache, como explica el manual.
 
-## 🔐 Roles de usuario
+## Comandos de desarrollo
 
-| Rol | Acceso principal |
-|-----|-----------------|
-| `ADMINISTRADOR` | Usuarios, roles, auditoría, modelos IA, reportes, feriados |
-| `SECRETARIA` | Expedientes, asignación de jurados, estudiantes, docentes, reportes |
-| `JURADO` | Listado de tesis asignadas, evaluaciones, observaciones, bitácora de reuniones |
-| `TESISTA` | Registro de tesis, seguimiento, historial, documentos, reuniones |
+Desde la raíz del repositorio:
 
-## 🔑 Seguridad
+| Comando | Uso |
+|---|---|
+| `npm ci` | Instalar dependencias CSS del archivo de bloqueo |
+| `npm run build:css` | Compilar `frontend/assets/css/app.css` |
+| `npm run watch:css` | Recompilar CSS durante el desarrollo |
+| `.\venv\Scripts\python.exe backend\app.py` | Iniciar la API |
+| `.\venv\Scripts\python.exe -m pytest` | Ejecutar pruebas del backend |
+| `node --test tools/tests/*.test.cjs` | Ejecutar pruebas auxiliares Node |
 
-- **JWT** solo en cabecera `Authorization: Bearer` (nunca en query string ni cookies).
-- **Bloqueo escalonado** por intentos fallidos de login (30s → 1h → suspensión por admin).
-- **Rate-limit** en login, recuperación y restablecimiento de contraseña.
-- **Control de acceso (anti-IDOR)** por ID real, nunca por nombres de texto.
-- **Validación de contenido** de archivos subidos (firma PDF/DOC/DOCX, no solo extensión).
-- **Hash SHA-256** de integridad de documentos.
-- **Headers de seguridad** (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`).
-- **CSRF token** en formularios PHP de login.
+Las pruebas de navegador y sus requisitos se describen en [tools/tests/README.md](tools/tests/README.md). No ejecutes scripts de siembra o eliminación sobre datos reales sin revisar su alcance.
 
-> ⚠️ **Importante:** Nunca subas el archivo `.env` real al repositorio. Contiene secretos de firma de JWT y contraseñas de base de datos. Usa `.env.example` como plantilla.
+## Documentación y entregables
 
-## 📊 Módulo IA
+| Recurso | Enlace |
+|---|---|
+| Índice de documentación | [docs/README.md](docs/README.md) |
+| Instalación y configuración | [Manual técnico](entregables/01_MANUAL_INSTALACION_CONFIGURACION.md) |
+| Guía del código fuente | [Guía técnica](entregables/02_GUIA_CODIGO_FUENTE.md) |
+| Diccionario de datos | [Tablas y campos](entregables/03_DICCIONARIO_DATOS.md) |
+| Manual de usuario | [Documento Word](Manual_Usuario_Sistema_Tesis_UNHEVAL.docx) |
+| Paquete de entrega | [Contenido y regeneración](entregables/README.md) |
 
-- `/api/ai/stats` — Estadísticas descriptivas del dataset de tesis.
-- `/api/ai/predict` — Probabilidad de aprobación (Random Forest).
-- `/api/ai/nlp/keywords` — Extracción de palabras clave (español).
-- `/api/ai/nlp/similarity` — Similitud Jaccard entre dos textos.
-- `/api/ai/review/<id>` — Revisión completa: estructura, keywords, similitud, predicción.
-- `/api/ai/train` — Reentrenamiento del modelo (solo ADMINISTRADOR).
-- `/api/ai/structures` — Gestión del corpus de documentos de estructura.
+Los ZIP y el manifiesto corresponden a una entrega concreta; no se actualizan automáticamente con cada commit. Para consultar el código más reciente, usa la rama `main`.
 
-## 📚 Documentación adicional
+## Seguridad y datos locales
 
-- `procedimientos_de_gesti_n_de_tesis_psicolog_a_posgrado.md` — Manual de procedimientos de Posgrado Psicología (6 etapas).
-- `database/schema.sql` — Esquema completo de la base de datos.
+- No publiques `.env`, contraseñas, tokens, documentos de tesistas ni respaldos con datos personales.
+- Los entornos virtuales, dependencias, logs y cachés generados quedan fuera de Git.
+- La plantilla `backend/uploads/templates/informe_jurado.docx` sí forma parte del código.
+- Antes de producción, revisa configuración, acceso a archivos, permisos y respaldos conforme al manual.
 
-## 🧪 Herramientas (tools/)
+## Uso
 
-- `check_schema.py` — Verificación de esquema de BD.
-- `probe_theses_endpoint.py` — Sonda de endpoint de tesis.
-- `seed_5_tesistas.py` — Siembra de 5 tesistas de prueba.
-
-## 📄 Licencia
-
-Uso académico interno — UNHEVAL.
+Proyecto de uso académico interno — UNHEVAL. Esta indicación no constituye una licencia de software libre.
