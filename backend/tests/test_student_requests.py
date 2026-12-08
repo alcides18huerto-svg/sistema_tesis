@@ -142,6 +142,45 @@ class TestRequestDocumentFormats(RequestDocsBase):
         self.assertEqual(DocumentService.infer_doc_type('borrador.docx'), 'WORD_TESIS')
 
 
+class TestSustentacionDocuments(RequestDocsBase):
+    REQUIRED_TYPES = (
+        'SOLICITUD_SUSTENTACION', 'RECIBO_SUSTENTACION',
+        'APROBACION_JURADO_1', 'APROBACION_JURADO_2', 'APROBACION_JURADO_3',
+    )
+
+    def test_requires_exactly_five_documents(self):
+        from backend.models.thesis_stage import STAGE_REQUIRED_DOCS
+
+        requirements = STAGE_REQUIRED_DOCS['SUSTENTACION']
+        self.assertEqual(tuple(item[0] for item in requirements), self.REQUIRED_TYPES)
+        self.assertTrue(all(not optional for _, _, optional in requirements))
+        for doc_type in self.REQUIRED_TYPES:
+            self.assertEqual(DocumentService.infer_doc_type('archivo.pdf', doc_type), doc_type)
+
+    def test_each_document_is_required_to_complete_checklist(self):
+        from backend.models.document import Document
+        from backend.models.thesis_stage import ThesisStage
+        from backend.services.stage_flow_service import StageFlowService
+
+        thesis = self.make_thesis(self.owner)
+        stage = ThesisStage(thesis_id=thesis.id, code='SUSTENTACION',
+                            name='Sustentación', order_index=3, status='en_proceso')
+        db.session.add(stage)
+        db.session.commit()
+        for doc_type in self.REQUIRED_TYPES:
+            db.session.add(Document(thesis_id=thesis.id, thesis_stage_id=stage.id,
+                                    name=f'{doc_type}.pdf', type=doc_type, file_path='test.pdf'))
+        db.session.commit()
+        self.assertTrue(StageFlowService._checklist(thesis, stage)['complete'])
+        for doc in stage.documents:
+            original_type = doc.type
+            doc.type = 'TESIS_FINAL'
+            checklist = StageFlowService._checklist(thesis, stage)
+            self.assertFalse(checklist['complete'], original_type)
+            self.assertEqual(len(checklist['missing']), 1)
+            doc.type = original_type
+
+
 class TestThesisModality(RequestDocsBase):
     """Requisito 2: modalidad individual o grupal (dos tesistas)."""
 

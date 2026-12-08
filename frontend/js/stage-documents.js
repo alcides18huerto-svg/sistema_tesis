@@ -49,8 +49,9 @@
         SUSTENTACION: [
             { type: 'SOLICITUD_SUSTENTACION', label: 'FUT completado y firmado', ...OFIMATICA, hint: 'Complete y adjunte el FUT correspondiente a la sustentación de tesis' },
             { type: 'RECIBO_SUSTENTACION', label: 'Recibo final de pago por sustentación', ...OFIMATICA },
-            { type: 'TESIS_FINAL', label: 'Ejemplar listo para defensa (PDF final)', ...PDF, hint: 'Versión definitiva aprobada con firmas y hojas preliminares' },
-            { type: 'DIAPOSITIVAS', label: 'Diapositivas de exposición (opcional)', optional: true, ...PDF },
+            { type: 'APROBACION_JURADO_1', label: 'Aprobación del jurado 1', ...OFIMATICA },
+            { type: 'APROBACION_JURADO_2', label: 'Aprobación del jurado 2', ...OFIMATICA },
+            { type: 'APROBACION_JURADO_3', label: 'Aprobación del jurado 3', ...OFIMATICA },
         ],
     };
     const STAGE_LABELS = {

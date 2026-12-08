@@ -33,8 +33,9 @@ STAGE_REQUIRED_DOCS = {
     "SUSTENTACION": [
         ("SOLICITUD_SUSTENTACION", "FUT completado y firmado", False),
         ("RECIBO_SUSTENTACION", "Recibo final de pago por sustentación", False),
-        ("TESIS_FINAL", "Ejemplar listo para defensa (PDF final)", False),
-        ("DIAPOSITIVAS", "Diapositivas de exposición (opcional)", True),
+        ("APROBACION_JURADO_1", "Aprobación del jurado 1", False),
+        ("APROBACION_JURADO_2", "Aprobación del jurado 2", False),
+        ("APROBACION_JURADO_3", "Aprobación del jurado 3", False),
     ],
 }
 STAGE_STATUSES = (

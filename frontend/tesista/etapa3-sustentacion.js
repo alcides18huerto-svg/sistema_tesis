@@ -17,7 +17,7 @@ const Etapa3Sustentacion = (() => {
         { n: 1,  title: 'Ingresar a su expediente',                      type: 'info',  done: false },
         { n: 2,  title: 'Consultar el informe favorable del jurado',     type: 'query', done: false },
         { n: 3,  title: 'Preparar los documentos de sustentación',       type: 'info',  done: false },
-        { n: 4,  title: 'Adjuntar el ejemplar listo para defensa',        type: 'upload',done: false },
+        { n: 4,  title: 'Adjuntar las tres aprobaciones del jurado',      type: 'upload',done: false },
         { n: 5,  title: 'Adjuntar el recibo final de pago',               type: 'upload',done: false },
         { n: 6,  title: 'Presentar la solicitud de sustentación',         type: 'upload', done: false },
         { n: 7,  title: 'Consultar el estado de su solicitud',           type: 'query', done: false },
@@ -32,9 +32,10 @@ const Etapa3Sustentacion = (() => {
     // Referencia documental de la etapa (la fuente de verdad es stage-documents.js).
     const REQUIRED_DOCS = [
         { key: 'SOLICITUD_SUSTENTACION', label: 'FUT completado y firmado', step: 6 },
-        { key: 'RECIBO_SUSTENTACION',    label: 'Recibo final de pago',       step: 8 },
-        { key: 'TESIS_FINAL',            label: 'Ejemplar listo para defensa', step: 4 },
-        { key: 'DIAPOSITIVAS',           label: 'Diapositivas (opcional)',    step: 5 },
+        { key: 'RECIBO_SUSTENTACION',    label: 'Recibo final de pago',       step: 5 },
+        { key: 'APROBACION_JURADO_1',    label: 'Aprobación del jurado 1',     step: 4 },
+        { key: 'APROBACION_JURADO_2',    label: 'Aprobación del jurado 2',     step: 4 },
+        { key: 'APROBACION_JURADO_3',    label: 'Aprobación del jurado 3',     step: 4 },
     ];
 
     async function init() {
@@ -262,7 +263,8 @@ const Etapa3Sustentacion = (() => {
         states[1] = thesisId ? 'completado' : 'pendiente';
         states[2] = (stageStatus === 'en_proceso' || stageStatus === 'en_revision' || stageStatus === 'completado') ? 'completado' : 'pendiente';
         states[3] = thesisId ? 'completado' : 'pendiente';
-        states[4] = hasDoc('TESIS_FINAL') ? 'completado' : 'actual';
+        states[4] = REQUIRED_DOCS.filter(d => d.step === 4).every(d => hasDoc(d.key))
+            ? 'completado' : 'actual';
         states[5] = hasDoc('RECIBO_SUSTENTACION') ? 'completado' : 'pendiente';
         states[6] = hasDoc('SOLICITUD_SUSTENTACION') ? 'completado' : 'pendiente';
         states[7] = thesisId ? 'completado' : 'pendiente';
@@ -369,19 +371,21 @@ const Etapa3Sustentacion = (() => {
     }
 
     function renderStep4Upload() {
-        const doc = findDoc('TESIS_FINAL');
-        return `
+        return REQUIRED_DOCS.filter(d => d.step === 4).map(required => {
+            const doc = findDoc(required.key);
+            return `
         <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
             <div class="field">
                 <label class="dropzone" data-dropzone tabindex="0" role="button">
                     <div class="dropzone-icon"><i data-lucide="file-check-2" class="w-5 h-5 text-[#14532d]"></i></div>
-                    <p class="dropzone-title">Ejemplar listo para defensa</p>
-                    <p class="dropzone-hint">PDF · Máx. 150 MB</p>
-                    <input type="file" accept=".pdf,application/pdf" data-file-input data-doc-type="TESIS_FINAL">
+                    <p class="dropzone-title">${esc(required.label)}</p>
+                    <p class="dropzone-hint">PDF, DOC o DOCX · Máx. 150 MB</p>
+                    <input type="file" accept=".pdf,.doc,.docx" data-file-input data-doc-type="${required.key}">
                 </label>
             </div>
             ${doc ? renderDocPreview(doc) : ''}
         </div>`;
+        }).join('');
     }
 
     function renderStep5Upload() {
